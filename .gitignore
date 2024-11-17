@@ -1,0 +1,11 @@
+*.o
+*.d
+
+webserv
+webser_debug
+
+cgi_tester
+*.pdf
+tester
+ubuntu_cgi_tester
+ubuntu_tester
