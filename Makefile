@@ -27,7 +27,6 @@ SRCS            := $(SRCS:%=$(SRC_DIR)/%)
 OBJS            := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEPS			:= $(OBJS:.o=.d)
 
-
 CPP				:= c++
 CPPFLAGS		:= -Wall -Wextra -Werror -std=c++98 -I$(INC_DIR) -MMD -MP
 
