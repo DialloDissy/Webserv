@@ -1,15 +1,15 @@
-NAME			:= webserv
-NAME_DEBUG		:= $(NAME)_debug
+NAME		:= webserv
+NAME_DEBUG	:= $(NAME)_debug
 
 #--------------------------------------------------------------------------------#
 #   INGREDIENTS                                                                  #
 #--------------------------------------------------------------------------------#
 
-SRC_DIR			:= ./
-INC_DIR			:= ./
+SRC_DIR		:= ./
+INC_DIR		:= ./
 
-OBJ				:= obj
-OBJ_DEBUG		:= obj_debug
+OBJ		:= obj
+OBJ_DEBUG	:= obj_debug
 
 DEBUG           ?= 0
 # Conditional settings based on DEBUG value
@@ -18,21 +18,21 @@ ifeq ($(DEBUG), 1)
     OBJ_DIR     := $(OBJ_DEBUG)
     CPPFLAGS    += -g
 else
-    PROG		:= $(NAME)
+    PROG	:= $(NAME)
     OBJ_DIR     := $(OBJ)
 endif
 
 
-SRCS			:= \
+SRCS		:= \
 	main.cpp \
 
 SRCS            := $(SRCS:%=$(SRC_DIR)/%)
 OBJS            := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
-DEPS			:= $(OBJS:.o=.d)
+DEPS		:= $(OBJS:.o=.d)
 
 
-CPP				:= c++
-CPPFLAGS		+= -Wall -Wextra -Werror -std=c++98 -I$(INC_DIR) -MMD -MP
+CPP		:= c++
+CPPFLAGS	+= -Wall -Wextra -Werror -std=c++98 -I$(INC_DIR) -MMD -MP
 
 #--------------------------------------------------------------------------------#
 #   UTENSILS                                                                     #
