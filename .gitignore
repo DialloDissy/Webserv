@@ -2,7 +2,7 @@
 *.d
 
 webserv
-webser_debug
+webserv_debug
 
 cgi_tester
 *.pdf
