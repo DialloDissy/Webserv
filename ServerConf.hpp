@@ -13,17 +13,40 @@
 #ifndef SERVERCONF_HPP
 # define SERVERCONF_HPP
 # include <iostream>
+# include <map>
+# include <vector>
+# include <fstream>
+# include <exception>
+
 class ServerConf
 {
     public:
         ServerConf();
         ~ServerConf();
         ServerConf(const ServerConf &other);
-        ServerConf  &operator=(const ServerConf & rhs);
-        
+        ServerConf& operator=(const ServerConf & rhs);
+        ServerConf(std::ifstream& ifs);
 
+        class ParsingConfException: public std::exception {
+            public:
+                virtual const char*	what() const throw();
+            };
+        
     private:
-        std::string listen;
+        std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
+        // TODO: peut-etre gerer la limite port TCP dans le parsing
+        std::string server_name_;
+        int         client_max_body_size_;
+        std::string allowed_methods_;
+        std::string root_;
+        std::string autoindex_;
+        std::map<unsigned int, std::string> error_pages_;
+        std::map<std::string, std::map<std::string,std::string> > location_;
+        bool    parse_status_;
+        
+        
+        bool parseConf_(std::ifstream& ifs);
+
             
     
     
