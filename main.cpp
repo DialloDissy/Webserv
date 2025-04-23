@@ -8,16 +8,16 @@
 
 int main()
 {
-    std::ifstream   ifs;
+    std::ifstream   ifs("myconf.conf");
     std::vector<ServerConf> conf;
     try
     {
-        std::string line;
-        while (getline(ifs, line))
-        {
-            if (line.find("server:") != std::string::npos)
-                break;
-        }
+        // std::string line;
+        // while (getline(ifs, line))
+        // {
+        //     if (line.find("server:") != std::string::npos)
+        //         break;
+        // }
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
             conf.push_back(server_conf);

@@ -23,10 +23,16 @@ ServerConf &ServerConf::operator=(const ServerConf &rhs)
     return(*this);
 }
 
-ServerConf::ServerConf(std::ifstream& ifs): parse_status_(true), autoindex_("off"), parse_stat_(0)
+ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(true), parse_stat_(0)
 {
     if(!parseConf_(ifs))
         throw ServerConf::ParsingConfException();
+    for (std::map<std::string, std::map<std::string, std::string> >::const_iterator it = location_.begin(); it != location_.end(); ++it) {
+        std::cout << "Location: " << it->first << std::endl;
+        for (std::map<std::string, std::string>::const_iterator inner_it = it->second.begin(); inner_it != it->second.end(); ++inner_it) {
+            std::cout << "  " << inner_it->first << ":" << inner_it->second << std::endl;
+        }
+    }
 }
 
 const char* ServerConf::ParsingConfException::what() const throw() {
@@ -38,7 +44,7 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     std::string     line;
     while(getline(ifs,line))
     {
-        if (parse_stat_ == 1 || line.find("location:"))
+        if (parse_stat_ == 1 || line.find("location:") != std::string::npos)
             parseLocationEntry_(line);
         // else if (line.find("listen:"))
         //     yyuuuu(line);
@@ -63,27 +69,30 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
 
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
-    std::istringstream  iss(line);
+    std::stringstream  ss(line);
     std::string         word;
-    static std::string  main_key;
+    static std::string  route;
 
+    // std::cout << "line: " << line << std::endl;
     if (parse_stat_ != 1) {
-        iss >> word;
+        // std::cout << "location parsing start..." << std::endl;
+        ss >> word;
         if (word != "location:") {
             parse_status_ = false;
             parse_stat_ = -1;
+            std::cerr << "location: bad format: '" << word << "'" << std::endl;
             return ;
         }
-        iss >> word;
+        ss >> word;
         // NOTE: For now, I don't accept { to be stick to a location like so: /blog/{
         if (word.find("{") != std::string::npos) {
             parse_status_ = false;
             parse_stat_ = -1;
             return ;
         }
-        main_key = word;
-        iss >> word;
-        if (word == "{" && !iss.eof()) {
+        route = word;
+        ss >> word;
+        if (word == "{" && !ss.eof()) {
             parse_status_ = false;
             parse_stat_ = -1;
             return ;
@@ -91,14 +100,19 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         parse_stat_ = 1;
         return ;
     }
+    ss >> word;
+    if (word == "}" && ss.eof()) {
+        parse_stat_ = 0;
+        return ;
+    }
     std::string key, value;
-    iss >> key;
-    size_t value_idx = iss.str().find_first_not_of(' ');
-    if (value_idx == std::string::npos) {
+    key = word;
+    ss >> std::ws;
+    getline(ss, value);
+    if (value.empty()) {
         parse_status_ = false;
         parse_stat_ = -1;
         return ;
     }
-    value = iss.str().substr(value_idx);
-    location_[main_key][key] = value;
+    location_[route][key] = value;
 }
