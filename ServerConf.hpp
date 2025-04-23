@@ -43,12 +43,11 @@ class ServerConf
         std::map<unsigned int, std::string> error_pages_;
         std::map<std::string, std::map<std::string,std::string> > location_;
         bool    parse_status_;
+        int     parse_stat_;
         
         
-        bool parseConf_(std::ifstream& ifs);
-
-            
-    
+        bool    parseConf_(std::ifstream& ifs);
+        void    parseLocationEntry_(const std::string& line);
     
 };
 
