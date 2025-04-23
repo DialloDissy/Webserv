@@ -28,9 +28,9 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
     if(!parseConf_(ifs))
         throw ServerConf::ParsingConfException();
     for (std::map<std::string, std::map<std::string, std::string> >::const_iterator it = location_.begin(); it != location_.end(); ++it) {
-        std::cout << "Location: " << it->first << std::endl;
+        std::cout << "location: " << it->first << std::endl;
         for (std::map<std::string, std::string>::const_iterator inner_it = it->second.begin(); inner_it != it->second.end(); ++inner_it) {
-            std::cout << "  " << inner_it->first << ":" << inner_it->second << std::endl;
+            std::cout << "  " << inner_it->first << ": '" << inner_it->second << "'" << std::endl;
         }
     }
 }
@@ -67,6 +67,10 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
+// TODO: check if keys are valid before adding them to the map
+// TODO: handle case with spaces after '{'
+// TODO: handle trailing spaces in the value pair
+// TODO: handle newlines inside location {}
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
     std::stringstream  ss(line);
@@ -91,7 +95,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
             return ;
         }
         route = word;
-        ss >> word;
+        ss >> word >> std::ws;
         if (word == "{" && !ss.eof()) {
             parse_status_ = false;
             parse_stat_ = -1;
