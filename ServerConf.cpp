@@ -100,7 +100,8 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         parse_stat_ = 1;
         return ;
     }
-    ss >> word;
+    ss >> std::ws;
+    getline(ss, word, ':');
     if (word == "}" && ss.eof()) {
         parse_stat_ = 0;
         return ;
