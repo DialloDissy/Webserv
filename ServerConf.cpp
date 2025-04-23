@@ -68,7 +68,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
 }
 
 // TODO: check if keys are valid before adding them to the map
-// TODO: handle case with spaces after '{'
 // TODO: handle trailing spaces in the value pair
 // TODO: handle newlines inside location {}
 void    ServerConf::parseLocationEntry_(const std::string& line)
