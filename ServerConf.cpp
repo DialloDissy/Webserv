@@ -114,8 +114,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
-// TODO: 
-// TODO: handle file paths with spaces
 // TODO: handle newlines inside location {}
 // TODO: handle location duplicate
 // TODO: handle duplicates rules inside locations
@@ -173,5 +171,27 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         return ;
     }
     value = value.substr(0, value.find_last_not_of(' ') + 1);
+    if (key == KEY_ROOT || key == KEY_RETURN || key == KEY_INDEX) {
+        std::cout << "route:"  << route << ", key: " << key << ", value: " << value << std::endl;
+        std::string::size_type  first_double_quote_idx = value.find_first_of('"');
+        std::string::size_type  second_double_quote_idx = value.find_first_of('"', first_double_quote_idx + 1);
+        if ((first_double_quote_idx != std::string::npos && second_double_quote_idx == std::string::npos) ||
+            (first_double_quote_idx != std::string::npos && second_double_quote_idx != std::string::npos &&
+                (second_double_quote_idx != value.length() - 1 ||
+                 value.find_first_of('"', second_double_quote_idx + 1) != std::string::npos))) {
+            parse_status_ = false;
+            parse_stat_ = -1;
+            return ;
+        }
+        if (first_double_quote_idx != std::string::npos) {
+            std::stringstream   ss2(value);
+            std::string tmp, chunk;
+            getline(ss2, chunk, '"');
+            tmp += chunk;
+            getline(ss2, chunk, '"');
+            tmp += chunk;
+            value = tmp;
+        }
+    }
     location_[route][key] = value;
 }
