@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/04/16 19:42:28 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/04/23 19:05:59 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,6 +17,10 @@
 # include <vector>
 # include <fstream>
 # include <exception>
+# include <sstream>
+# include <limits.h>
+# include <cstdlib>
+# include <cctype>
 
 class ServerConf
 {
@@ -39,13 +43,15 @@ class ServerConf
         int         client_max_body_size_;
         std::string allowed_methods_;
         std::string root_;
+        bool    parse_status_;
         std::string autoindex_;
         std::map<unsigned int, std::string> error_pages_;
         std::map<std::string, std::map<std::string,std::string> > location_;
-        bool    parse_status_;
         
         
         bool parseConf_(std::ifstream& ifs);
+        void handleListen_(std::string line);
+        bool  intType(const std::string &port);
 
             
     
