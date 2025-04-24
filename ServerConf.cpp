@@ -114,7 +114,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
-// TODO: handle duplicates rules inside locations
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
     std::stringstream  ss(line);
@@ -167,6 +166,12 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     if (!isValidLocationDirective_(key)) {
         parse_status_ = false;
         parse_stat_ = -1;
+        return ;
+    }
+    if (location_[route].count(key)) {
+        parse_status_ = false;
+        parse_stat_ = -1;
+        std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
         return ;
     }
     ss >> std::ws;
