@@ -114,6 +114,10 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
+// TODO: make the code cleaner
+// TODO: make display of error message more accurate & cleaner
+// TODO: check if error handling on function like getline, etc. is handled correctly
+// ENHANCEMENT: make {} position less rigid
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
     std::stringstream  ss(line);
