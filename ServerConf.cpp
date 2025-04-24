@@ -114,7 +114,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
-// TODO: handle location duplicate
 // TODO: handle duplicates rules inside locations
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
@@ -144,6 +143,11 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
             return ;
         }
         route = word;
+        if (location_.count(route)) {
+            parse_status_ = false;
+            parse_stat_ = -1;
+            std::cerr << "location: route duplicate '" << word << "'" << std::endl;
+        }
         ss >> word >> std::ws;
         if (word == "{" && !ss.eof()) {
             parse_status_ = false;
