@@ -114,7 +114,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
-// TODO: handle newlines inside location {}
 // TODO: handle location duplicate
 // TODO: handle duplicates rules inside locations
 void    ServerConf::parseLocationEntry_(const std::string& line)
@@ -122,6 +121,10 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     std::stringstream  ss(line);
     std::string         word;
     static std::string  route;
+
+    ss >> std::ws;
+    if (ss.eof())
+        return ;
 
     // std::cout << "line: " << line << std::endl;
     if (parse_stat_ != 1) {
@@ -150,7 +153,6 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         parse_stat_ = 1;
         return ;
     }
-    ss >> std::ws;
     getline(ss, word, ':');
     if (word == "}" && ss.eof()) {
         parse_stat_ = 0;
