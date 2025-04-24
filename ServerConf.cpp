@@ -1,6 +1,20 @@
 #include <ServerConf.hpp>
 #include <sstream>
 
+const std::string ServerConf::KEY_INDEX                = "index";
+const std::string ServerConf::KEY_LISTEN               = "listen";
+const std::string ServerConf::KEY_SERVER_NAME          = "server_name";
+const std::string ServerConf::KEY_CLIENT_MAX_BODY_SIZE = "client_max_body_size";
+const std::string ServerConf::KEY_ALLOWED_METHODS      = "allowed_methods";
+const std::string ServerConf::KEY_ROOT                 = "root";
+const std::string ServerConf::KEY_ERROR_PAGE           = "error_page";
+const std::string ServerConf::KEY_AUTOINDEX            = "autoindex";
+const std::string ServerConf::KEY_RETURN               = "return";
+const std::string ServerConf::KEY_LOCATION             = "location";
+
+
+
+
 ServerConf::ServerConf(){};
 ServerConf::~ServerConf(){};
 ServerConf::ServerConf(const ServerConf &other)
@@ -23,10 +37,12 @@ ServerConf &ServerConf::operator=(const ServerConf &rhs)
     return(*this);
 }
 
+
 ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(true), parse_stat_(0)
 {
     if(!parseConf_(ifs))
         throw ServerConf::ParsingConfException();
+
     for (std::map<std::string, std::map<std::string, std::string> >::const_iterator it = location_.begin(); it != location_.end(); ++it) {
         std::cout << "location: '" << it->first << "'" << std::endl;
         for (std::map<std::string, std::string>::const_iterator inner_it = it->second.begin(); inner_it != it->second.end(); ++inner_it) {
@@ -35,12 +51,43 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
     }
 }
 
+const std::map<std::string, bool>& ServerConf::getValidKeys() {
+    static std::map<std::string, bool> keys;
+    if (keys.empty()) {
+        keys[KEY_INDEX]                = true;
+        keys[KEY_LISTEN]               = true;
+        keys[KEY_SERVER_NAME]          = true;
+        keys[KEY_CLIENT_MAX_BODY_SIZE] = true;
+        keys[KEY_ALLOWED_METHODS]      = true;
+        keys[KEY_ROOT]                 = true;
+        keys[KEY_ERROR_PAGE]           = true;
+        keys[KEY_AUTOINDEX]            = true;
+        keys[KEY_RETURN]               = true;
+        keys[KEY_LOCATION]             = true;
+    }
+    return keys;
+}
+
+bool ServerConf::isValidKeyword_(const std::string& keyword) {
+    return getValidKeys().count(keyword) > 0;
+}
+
+bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
+    return
+        keyword == KEY_ALLOWED_METHODS ||
+        keyword == KEY_RETURN ||
+        keyword == KEY_ROOT ||
+        keyword == KEY_AUTOINDEX ||
+        keyword == KEY_INDEX
+    ;      
+}
+
 const char* ServerConf::ParsingConfException::what() const throw() {
     return "webserv: parsing conf error";
 }
 
 bool ServerConf::parseConf_(std::ifstream& ifs){
-
+    
     std::string     line;
     while(getline(ifs,line))
     {
@@ -67,9 +114,11 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
+// TODO: 
 // TODO: handle file paths with spaces
 // TODO: handle newlines inside location {}
-// TODO: check if keys are valid before adding them to the map
+// TODO: handle location duplicate
+// TODO: handle duplicates rules inside locations
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
     std::stringstream  ss(line);
@@ -111,6 +160,11 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     }
     std::string key, value;
     key = word;
+    if (!isValidLocationDirective_(key)) {
+        parse_status_ = false;
+        parse_stat_ = -1;
+        return ;
+    }
     ss >> std::ws;
     getline(ss, value);
     if (value.empty()) {

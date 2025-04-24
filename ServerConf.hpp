@@ -30,24 +30,44 @@ class ServerConf
         class ParsingConfException: public std::exception {
             public:
                 virtual const char*	what() const throw();
-            };
+        };
+
+        // Keywords
+
+        static const std::string KEY_INDEX;
+        static const std::string KEY_LISTEN;
+        static const std::string KEY_SERVER_NAME;
+        static const std::string KEY_CLIENT_MAX_BODY_SIZE;
+        static const std::string KEY_ALLOWED_METHODS;
+        static const std::string KEY_ROOT;
+        static const std::string KEY_ERROR_PAGE;
+        static const std::string KEY_AUTOINDEX;
+        static const std::string KEY_RETURN;
+        static const std::string KEY_LOCATION;
+
+        // Access to keyword dictionary
+        static const std::map<std::string, bool>& getValidKeys();
+
         
-    private:
-        std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
-        // TODO: peut-etre gerer la limite port TCP dans le parsing
-        std::string server_name_;
-        int         client_max_body_size_;
-        std::string allowed_methods_;
-        std::string root_;
-        std::string autoindex_;
-        std::map<unsigned int, std::string> error_pages_;
-        std::map<std::string, std::map<std::string,std::string> > location_;
-        bool    parse_status_;
-        int     parse_stat_;
-        
-        
-        bool    parseConf_(std::ifstream& ifs);
-        void    parseLocationEntry_(const std::string& line);
+        private:
+            std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
+            // TODO: peut-etre gerer la limite port TCP dans le parsing
+            std::string server_name_;
+            int         client_max_body_size_;
+            std::string allowed_methods_;
+            std::string root_;
+            std::string autoindex_;
+            std::map<unsigned int, std::string> error_pages_;
+            std::map<std::string, std::map<std::string,std::string> > location_;
+            bool    parse_status_;
+            int     parse_stat_;
+            
+            // Checks if a string is a valid keyword
+            static bool isValidKeyword_(const std::string& keyword);
+
+            bool    parseConf_(std::ifstream& ifs);
+            void    parseLocationEntry_(const std::string& line);
+            bool    isValidLocationDirective_(const std::string& keyword);
     
 };
 
