@@ -114,6 +114,9 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
+// TODO: remove support of spaces inside filepath & URI
+// TODO: remove support of double quotes as a metacharacter
+// TODO: refuse extra entries for index, root, return, allowed_methods, autoindex
 // TODO: make the code cleaner
 // TODO: make display of error message more accurate & cleaner
 // TODO: check if error handling on function like getline, etc. is handled correctly
@@ -186,7 +189,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         return ;
     }
     value = value.substr(0, value.find_last_not_of(' ') + 1);
-    if (key == KEY_ROOT || key == KEY_RETURN || key == KEY_INDEX) {
+    if (key == KEY_ROOT || key == KEY_INDEX) {
         std::cout << "route:"  << route << ", key: " << key << ", value: " << value << std::endl;
         std::string::size_type  first_double_quote_idx = value.find_first_of('"');
         std::string::size_type  second_double_quote_idx = value.find_first_of('"', first_double_quote_idx + 1);
