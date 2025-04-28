@@ -55,31 +55,18 @@ static bool check_format_ip(std::string const id_host)
         {
             if(!isdigit(id_host[i]) && id_host[i] != '.')
                 return(false);
-            else if(id_host[i] == '.')
+            if(id_host[i] == '.')
             {
-                if(!isdigit(id_host[i - 1]) && !isdigit(id_host[i + 1]))
+                if(!isdigit(id_host[i - 1]) || !isdigit(id_host[i + 1]) || id_host[i + 1] == '\0' )
                     return(false);
                 countnbr = 0;
                 countP++;
             }
-            else if(isdigit(id_host[i]))
+            if(isdigit(id_host[i]))
             {
                 countnbr ++ ;
                 if(countnbr > 3)
                     return(false);
-                else if(countnbr == 3)
-                {
-                    if(id_host[i + 1] != '.')
-                    {
-                        std::cout<< countP<< std::endl;
-                        std::cout<< countnbr<< std::endl;
-                        std::cout<< id_host[i]<< std::endl;
-                        return(false);
-                        
-                    }
-                    countnbr = 0;
-                }
-                std::cout<< countnbr<< std::endl;
             }
             i++;
         }
