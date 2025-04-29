@@ -17,6 +17,8 @@ int main()
         {
             if (line.find("server:") != std::string::npos)
                 break;
+            std::cout<<"je suis la "<< std::endl;
+            
         }
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
@@ -27,7 +29,6 @@ int main()
         std::cerr << e.what() << std::endl;
         return (1);
     }
-    std::cout << "Hello world!" << std::endl;
     return (0);
 }
 
