@@ -32,6 +32,23 @@ const char* ServerConf::ParsingConfException::what() const throw() {
     return "webserv: parsing conf error";
 }
 
+static bool checkIntSize(const long value)
+{
+    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+    {
+        if(value < 0 || value > 1024)
+         return false;
+        else 
+            return true;
+    }
+    else
+    {
+        return false;   
+    }
+}
+
+
+
 
 void ServerConf::client_body_size_(std::string line)
 {
@@ -41,7 +58,7 @@ void ServerConf::client_body_size_(std::string line)
     int i = 0;
     int countword = 0;
     long nbr = 0;
-    int *end;
+    char  *end;
     
     
     while(getline(iss,chunk,':'))
@@ -61,9 +78,13 @@ void ServerConf::client_body_size_(std::string line)
                 countword ++;
             if(countword == 1)
             {
-                nbr =strtol(chunk.c_str(), &end, 10);
-            
-                std::cout<<nbr<<std::endl;
+                nbr = strtol(chunk.c_str(), &end, 10);
+                if(!nbr)
+                    parse_status_ = false;
+            if(checkIntSize(nbr) == true && end[0] == '\0')
+                client_max_body_size_ = nbr;
+            else 
+                parse_status_ = false;
             }
             else if(countword > 1)
                 parse_status_ = false;    
