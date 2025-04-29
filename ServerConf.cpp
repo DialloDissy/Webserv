@@ -67,6 +67,7 @@ static bool check_format_ip(std::string const id_host)
                 countnbr ++ ;
                 if(countnbr > 3)
                     return(false);
+            }
             i++;
         }
     }
