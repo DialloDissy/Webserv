@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/04/23 19:05:59 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/04/29 13:47:53 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -30,6 +30,7 @@ class ServerConf
         ServerConf(const ServerConf &other);
         ServerConf& operator=(const ServerConf & rhs);
         ServerConf(std::ifstream& ifs);
+    
 
         class ParsingConfException: public std::exception {
             public:

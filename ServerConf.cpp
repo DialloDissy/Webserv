@@ -34,14 +34,20 @@ const char* ServerConf::ParsingConfException::what() const throw() {
 }
 
 
-// bool ServerConf::intType(const std::string &port)
-// {
-//     char    *end = 0;
-//     long    value = strtol(port.c_str(), &end, 10);
-//     if (end[0] == '\0' && value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
-//             return true;
-//     return false;
-// }
+bool static checkIntPort(const long value)
+{
+    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+    {
+        if(value < 0 || value > 65535)
+         return false;
+        else 
+            return true;
+    }
+    else
+    {
+        return false;   
+    }
+}
 
 
 static bool check_format_ip(std::string const id_host)
@@ -54,11 +60,11 @@ static bool check_format_ip(std::string const id_host)
         while(id_host[i])
         {
             if(!isdigit(id_host[i]) && id_host[i] != '.')
-                return(false);
+            return(false);
             if(id_host[i] == '.')
             {
                 if(!isdigit(id_host[i - 1]) || !isdigit(id_host[i + 1]) || id_host[i + 1] == '\0' )
-                    return(false);
+                return(false);
                 countnbr = 0;
                 countP++;
             }
@@ -66,7 +72,7 @@ static bool check_format_ip(std::string const id_host)
             {
                 countnbr ++ ;
                 if(countnbr > 3)
-                    return(false);
+                return(false);
             }
             i++;
         }
@@ -99,7 +105,7 @@ void ServerConf::handleListen_(std::string line)
         return;
     }
     while(isspace(line[i]))
-        i++; // skip les spaces
+    i++; // skip les spaces
     if(line[i] == '\n' || line[i]== '\0')
     {
         parse_status_ =  false;
@@ -137,20 +143,15 @@ void ServerConf::handleListen_(std::string line)
     }
     port = line.substr(i-j,j);
     value = strtol(port.c_str(), &end, 10);
-    if(end[0] == '\0' && value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+    if(checkIntPort(value) == true && end[0] == '\0')
     {
-        if(value < 0 || value > 65535)
-        {
-            parse_status_ = false;
-            return;
-        }
-    }
+        listen_[ip_host] = value;
+    }    
     else
     {
-        return; parse_status_ = false;   
+        parse_status_ = false;
+        return;
     }
-    listen_[ip_host] = value;
-
     std::map<std::string, unsigned int>::iterator it;
 
     for (it = listen_.begin(); it != listen_.end(); ++it) 
