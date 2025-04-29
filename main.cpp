@@ -6,9 +6,17 @@
 
 
 
-int main()
+int main(int ac,char **av, char **env)
 {
-    std::ifstream   ifs;
+    (void)ac;
+    (void)env;
+
+    
+    std::ifstream   ifs(av[1]);
+    if (!ifs.is_open()) {
+        std::cerr << "Erreur: impossible d'ouvrir le fichier " << av[1] << "\n";
+        return 1;
+    }
     std::vector<ServerConf> conf;
     try
     {
@@ -16,9 +24,7 @@ int main()
         while (getline(ifs, line))
         {
             if (line.find("server:") != std::string::npos)
-                break;
-            std::cout<<"je suis la "<< std::endl;
-            
+                break;  
         }
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);

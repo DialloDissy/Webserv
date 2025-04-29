@@ -166,11 +166,30 @@ void ServerConf::handleServerName_(std::string line)
 {
     std::istringstream iss(line);
     std::string chunk;
+    int i = 0;
+    int countword = 0;
 
-    while(getline(iss,chunk,';'))
+    while(getline(iss,chunk,':'))
     {
-        std::cout<<chunk<<std::endl;
+        i++;
+        if( i > 2)
+        {
+            parse_status_ = false;
+            break;
+        }
+        if(i == 2)
+        {
+            std::istringstream iss_chunk(chunk);
+            while(iss_chunk>>chunk)
+                countword ++;
+            if(countword == 1)
+                server_name_ = chunk;
+            else if(countword > 1)
+                parse_status_ = false;    
+        }
     }
+    if(i <=1)
+        parse_status_= false;
 
 }
 
@@ -192,7 +211,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         if(line.find("server_name") != std::string::npos)
         {
             handleServerName_(line);
-            std::cout<<"je suis la "<< std::endl;
         }
         // else if (line.find("listen"))
         //     yyuuuu(line);
