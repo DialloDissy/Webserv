@@ -40,7 +40,8 @@ void ServerConf::client_body_size_(std::string line)
     std::string chunk;
     int i = 0;
     int countword = 0;
-    int nbr = 0;
+    long nbr = 0;
+    int *end;
     
     
     while(getline(iss,chunk,':'))
@@ -60,9 +61,8 @@ void ServerConf::client_body_size_(std::string line)
                 countword ++;
             if(countword == 1)
             {
-                
-                // if(nbr <= 0 || nbr >= 1024)
-                    // parse_status_ = false;
+                nbr =strtol(chunk.c_str(), &end, 10);
+            
                 std::cout<<nbr<<std::endl;
             }
             else if(countword > 1)
