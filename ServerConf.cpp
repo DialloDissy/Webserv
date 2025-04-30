@@ -11,6 +11,7 @@ const std::string ServerConf::KEY_ERROR_PAGE           = "error_page";
 const std::string ServerConf::KEY_AUTOINDEX            = "autoindex";
 const std::string ServerConf::KEY_RETURN               = "return";
 const std::string ServerConf::KEY_LOCATION             = "location";
+const std::string ServerConf::KEY_CGI                  = "cgi";
 
 
 
@@ -64,6 +65,7 @@ const std::map<std::string, bool>& ServerConf::getValidKeys() {
         keys[KEY_AUTOINDEX]            = true;
         keys[KEY_RETURN]               = true;
         keys[KEY_LOCATION]             = true;
+        keys[KEY_CGI]             = true;
     }
     return keys;
 }
@@ -114,6 +116,38 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
+// TODO: do the parsing of the route around the : character
+std::string ServerConf::startNewLocation_(std::stringstream& ss)
+{
+    std::string word, route;
+
+    ss >> word;
+    if (word != "location:") {
+        parse_stat_ = PARSE_ERROR_;
+        std::cerr << "location: bad format: '" << word << "'" << std::endl;
+        return route;
+    }
+    ss >> word;
+    // NOTE: For now, I don't accept { to be stick to a location like so: /blog/{
+    if (word.find("{") != std::string::npos) {
+        parse_stat_ = PARSE_ERROR_;
+        return route;
+    }
+    route = word;
+    if (location_.count(route)) {
+        parse_stat_ = PARSE_ERROR_;
+        std::cerr << "location: route duplicate '" << word << "'" << std::endl;
+        return route;
+    }
+    ss >> word >> std::ws;
+    if (word == "{" && !ss.eof()) {
+        parse_stat_ = PARSE_ERROR_;
+        return route;
+    }
+    parse_stat_ = PARSE_LOCATION_ONGOING_;
+    return route;
+}
+
 // TODO: remove support of spaces inside filepath & URI
 // TODO: remove support of double quotes as a metacharacter
 // TODO: refuse extra entries for (index, root, allowed_methods), return, autoindex
@@ -137,36 +171,8 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     if (ss.eof()) // if the line was empty
         return ;
 
-    // std::cout << "line: " << line << std::endl;
-    if (parse_stat_ != 1) {
-        // std::cout << "location parsing start..." << std::endl;
-        ss >> word;
-        if (word != "location:") {
-            parse_status_ = false;
-            parse_stat_ = -1;
-            std::cerr << "location: bad format: '" << word << "'" << std::endl;
-            return ;
-        }
-        ss >> word;
-        // NOTE: For now, I don't accept { to be stick to a location like so: /blog/{
-        if (word.find("{") != std::string::npos) {
-            parse_status_ = false;
-            parse_stat_ = -1;
-            return ;
-        }
-        route = word;
-        if (location_.count(route)) {
-            parse_status_ = false;
-            parse_stat_ = -1;
-            std::cerr << "location: route duplicate '" << word << "'" << std::endl;
-        }
-        ss >> word >> std::ws;
-        if (word == "{" && !ss.eof()) {
-            parse_status_ = false;
-            parse_stat_ = -1;
-            return ;
-        }
-        parse_stat_ = 1;
+    if (parse_stat_ != PARSE_LOCATION_ONGOING_) {
+        route = startNewLocation_(ss);
         return ;
     }
     getline(ss, word, ':');

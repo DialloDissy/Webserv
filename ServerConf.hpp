@@ -44,6 +44,7 @@ class ServerConf
         static const std::string KEY_AUTOINDEX;
         static const std::string KEY_RETURN;
         static const std::string KEY_LOCATION;
+        static const std::string KEY_CGI;
 
         // Access to keyword dictionary
         static const std::map<std::string, bool>& getValidKeys();
@@ -62,12 +63,19 @@ class ServerConf
             bool    parse_status_;
             int     parse_stat_;
             
+            enum ParseState {
+                PARSE_ERROR_ = -1,
+                PARSE_OK_,
+                PARSE_LOCATION_ONGOING_
+            };
+            
             // Checks if a string is a valid keyword
             static bool isValidKeyword_(const std::string& keyword);
 
-            bool    parseConf_(std::ifstream& ifs);
-            void    parseLocationEntry_(const std::string& line);
-            bool    isValidLocationDirective_(const std::string& keyword);
+            bool        parseConf_(std::ifstream& ifs);
+            void        parseLocationEntry_(const std::string& line);
+            std::string startNewLocation_(std::stringstream& ss);
+            bool        isValidLocationDirective_(const std::string& keyword);
     
 };
 
