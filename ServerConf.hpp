@@ -47,7 +47,7 @@ class ServerConf
         static const char* KEY_CGI;
 
         // Access to keyword dictionary
-        static const std::map<std::string, bool>& getValidKeys();
+        // static const std::map<std::string, bool>& getValidKeys();
 
         
         private:
@@ -65,7 +65,7 @@ class ServerConf
             
             enum ParseState {
                 PARSE_ERROR_ = -1,
-                PARSE_NORMAL_STATE,
+                PARSE_NORMAL_STATE_,
                 PARSE_LOCATION_ONGOING_
             };
             

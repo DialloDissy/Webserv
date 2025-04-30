@@ -289,6 +289,7 @@ std::string ServerConf::handleReturn(const std::string& value)
 // TODO: refuse extra entries for (index, root, allowed_methods)
 // TODO: check if error handling on function like getline, etc. is handled correctly
 // ENHANCEMENT: make {} position less rigid
+// TODO: error nginx : nginx: [emerg] invalid number of arguments in "autoindex" directive in /etc/nginx/nginx.conf:24
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
 
@@ -313,7 +314,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
 
     // End location parsing
     if (word == "}" && ss.eof()) {
-        parse_state_ = PARSE_NORMAL_STATE;
+        parse_state_ = PARSE_NORMAL_STATE_;
         return ;
     }
     // Directive validation
@@ -332,19 +333,6 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         return ;
     }
     // Add directive
-    getline(ss, value, ':');
+    getline(ss, value);
     location_[route][key] = addLocationDirective_(key, value);
-
-    // ss >> std::ws;
-    // getline(ss, value);
-    // if (value.empty()) {
-    //     parse_status_ = false;
-    //     parse_state_ = PARSE_ERROR_;
-    //     std::cerr << "location: empty directive" << std::endl;
-    //     return ;
-    // }
-    // // Remove trailing spaces
-    // value = value.substr(0, value.find_last_not_of(' ') + 1);
-    // // Add directive
-    // location_[route][key] = value;
 }
