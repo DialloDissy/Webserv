@@ -34,17 +34,17 @@ class ServerConf
 
         // Keywords
 
-        static const std::string KEY_INDEX;
-        static const std::string KEY_LISTEN;
-        static const std::string KEY_SERVER_NAME;
-        static const std::string KEY_CLIENT_MAX_BODY_SIZE;
-        static const std::string KEY_ALLOWED_METHODS;
-        static const std::string KEY_ROOT;
-        static const std::string KEY_ERROR_PAGE;
-        static const std::string KEY_AUTOINDEX;
-        static const std::string KEY_RETURN;
-        static const std::string KEY_LOCATION;
-        static const std::string KEY_CGI;
+        static const char* KEY_INDEX;
+        static const char* KEY_LISTEN;
+        static const char* KEY_SERVER_NAME;
+        static const char* KEY_CLIENT_MAX_BODY_SIZE;
+        static const char* KEY_ALLOWED_METHODS;
+        static const char* KEY_ROOT;
+        static const char* KEY_ERROR_PAGE;
+        static const char* KEY_AUTOINDEX;
+        static const char* KEY_RETURN;
+        static const char* KEY_LOCATION;
+        static const char* KEY_CGI;
 
         // Access to keyword dictionary
         static const std::map<std::string, bool>& getValidKeys();

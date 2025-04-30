@@ -1,17 +1,17 @@
 #include <ServerConf.hpp>
 #include <sstream>
 
-const std::string ServerConf::KEY_INDEX                = "index";
-const std::string ServerConf::KEY_LISTEN               = "listen";
-const std::string ServerConf::KEY_SERVER_NAME          = "server_name";
-const std::string ServerConf::KEY_CLIENT_MAX_BODY_SIZE = "client_max_body_size";
-const std::string ServerConf::KEY_ALLOWED_METHODS      = "allowed_methods";
-const std::string ServerConf::KEY_ROOT                 = "root";
-const std::string ServerConf::KEY_ERROR_PAGE           = "error_page";
-const std::string ServerConf::KEY_AUTOINDEX            = "autoindex";
-const std::string ServerConf::KEY_RETURN               = "return";
-const std::string ServerConf::KEY_LOCATION             = "location";
-const std::string ServerConf::KEY_CGI                  = "cgi";
+const char* ServerConf::KEY_INDEX                = "index";
+const char* ServerConf::KEY_LISTEN               = "listen";
+const char* ServerConf::KEY_SERVER_NAME          = "server_name";
+const char* ServerConf::KEY_CLIENT_MAX_BODY_SIZE = "client_max_body_size";
+const char* ServerConf::KEY_ALLOWED_METHODS      = "allowed_methods";
+const char* ServerConf::KEY_ROOT                 = "root";
+const char* ServerConf::KEY_ERROR_PAGE           = "error_page";
+const char* ServerConf::KEY_AUTOINDEX            = "autoindex";
+const char* ServerConf::KEY_RETURN               = "return";
+const char* ServerConf::KEY_LOCATION             = "location";
+const char* ServerConf::KEY_CGI                  = "cgi";
 
 
 
@@ -52,27 +52,27 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
     }
 }
 
-const std::map<std::string, bool>& ServerConf::getValidKeys() {
-    static std::map<std::string, bool> keys;
-    if (keys.empty()) {
-        keys[KEY_INDEX]                = true;
-        keys[KEY_LISTEN]               = true;
-        keys[KEY_SERVER_NAME]          = true;
-        keys[KEY_CLIENT_MAX_BODY_SIZE] = true;
-        keys[KEY_ALLOWED_METHODS]      = true;
-        keys[KEY_ROOT]                 = true;
-        keys[KEY_ERROR_PAGE]           = true;
-        keys[KEY_AUTOINDEX]            = true;
-        keys[KEY_RETURN]               = true;
-        keys[KEY_LOCATION]             = true;
-        keys[KEY_CGI]                  = true;
-    }
-    return keys;
-}
+// const std::map<std::string, bool>& ServerConf::getValidKeys() {
+//     static std::map<std::string, bool> keys;
+//     if (keys.empty()) {
+//         keys[KEY_INDEX]                = true;
+//         keys[KEY_LISTEN]               = true;
+//         keys[KEY_SERVER_NAME]          = true;
+//         keys[KEY_CLIENT_MAX_BODY_SIZE] = true;
+//         keys[KEY_ALLOWED_METHODS]      = true;
+//         keys[KEY_ROOT]                 = true;
+//         keys[KEY_ERROR_PAGE]           = true;
+//         keys[KEY_AUTOINDEX]            = true;
+//         keys[KEY_RETURN]               = true;
+//         keys[KEY_LOCATION]             = true;
+//         keys[KEY_CGI]                  = true;
+//     }
+//     return keys;
+// }
 
-bool ServerConf::isValidKeyword_(const std::string& keyword) {
-    return getValidKeys().count(keyword) > 0;
-}
+// bool ServerConf::isValidKeyword_(const std::string& keyword) {
+//     return getValidKeys().count(keyword) > 0;
+// }
 
 bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
     return
