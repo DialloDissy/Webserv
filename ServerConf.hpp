@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/04/16 19:42:28 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/04/30 16:32:47 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,6 +17,9 @@
 # include <vector>
 # include <fstream>
 # include <exception>
+# include <sstream>
+# include <string>
+# include <stdlib.h>
 
 class ServerConf
 {
