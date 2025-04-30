@@ -209,7 +209,31 @@ std::string ServerConf::handleAllowedMethods(const std::string& value)
 
 std::string ServerConf::handleAutoindex(const std::string& value)
 {
-    return value;
+    std::stringstream ss(value);
+    std::string word;
+
+
+    ss >> word >> std::ws;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: empty directive" << std::endl;
+        return "";
+    }
+    if (!ss.eof()) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: autoindex: more than 2 value entries " << std::endl;
+        return "";
+    }
+    if (word != "on" && word != "off") {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: autoindex: invalid value '" << word << "'" << std::endl;
+        return "";
+    }
+    return word;
 }
 
 std::string ServerConf::handleReturn(const std::string& value)
@@ -257,14 +281,12 @@ std::string ServerConf::handleReturn(const std::string& value)
     return ret_val;
 }
 
-// TODO: refuse extra entries for (index, root, allowed_methods), return, autoindex
-// TODO: parsing of autoindex?
-// TODO: parsing of allowed method?
+// TODO: make display of error message more accurate & cleaner
+// TODO: make the code cleaner
+// TODO: integrate allowed method
 // TODO: integrate parsing of index
 // TODO: integrate parsing of root
-// TODO: parsing of return
-// TODO: make the code cleaner
-// TODO: make display of error message more accurate & cleaner
+// TODO: refuse extra entries for (index, root, allowed_methods)
 // TODO: check if error handling on function like getline, etc. is handled correctly
 // ENHANCEMENT: make {} position less rigid
 void    ServerConf::parseLocationEntry_(const std::string& line)
