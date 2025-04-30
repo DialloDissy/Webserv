@@ -148,6 +148,29 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
     return route;
 }
 
+std::string ServerConf::addLocationDirective_ (const std::string& key, const std::string& line)
+{
+    struct HandlerEntry {
+        const char* key;
+        std::string (ServerConf::*func)(const std::string&);
+    };
+    static const HandlerEntry handlers[] = {
+        { KEY_ROOT, &ServerConf::handleRoot },
+        { KEY_INDEX, &ServerConf::handleIndex },
+        { KEY_AUTOINDEX, &ServerConf::handleAutoindex },
+        { KEY_ALLOWED_METHODS, &ServerConf::handleAllowedMethods },
+        { KEY_RETURN, &ServerConf::handleReturn },
+        { 0, 0 } // sentinel
+    };
+
+    for (int i = 0; handlers[i].key; ++i) {
+        if (key == handlers[i].key) {
+            return (this->*handlers[i].func)(line);
+        }
+    }
+    return "";
+}
+
 // TODO: refuse extra entries for (index, root, allowed_methods), return, autoindex
 // TODO: parsing of autoindex?
 // TODO: parsing of allowed method?
@@ -160,6 +183,7 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
 // ENHANCEMENT: make {} position less rigid
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
+
     std::stringstream  ss(line);
     std::string         word;
     static std::string  route;
@@ -199,16 +223,19 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
         return ;
     }
-    ss >> std::ws;
-    getline(ss, value);
-    if (value.empty()) {
-        parse_status_ = false;
-        parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: empty directive" << std::endl;
-        return ;
-    }
-    // Remove trailing spaces
-    value = value.substr(0, value.find_last_not_of(' ') + 1);
     // Add directive
-    location_[route][key] = value;
+    location_[route][key] = addLocationDirective_(key, line);
+
+    // ss >> std::ws;
+    // getline(ss, value);
+    // if (value.empty()) {
+    //     parse_status_ = false;
+    //     parse_state_ = PARSE_ERROR_;
+    //     std::cerr << "location: empty directive" << std::endl;
+    //     return ;
+    // }
+    // // Remove trailing spaces
+    // value = value.substr(0, value.find_last_not_of(' ') + 1);
+    // // Add directive
+    // location_[route][key] = value;
 }
