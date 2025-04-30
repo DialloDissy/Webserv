@@ -116,7 +116,12 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
 
 // TODO: remove support of spaces inside filepath & URI
 // TODO: remove support of double quotes as a metacharacter
-// TODO: refuse extra entries for index, root, return, allowed_methods, autoindex
+// TODO: refuse extra entries for (index, root, allowed_methods), return, autoindex
+// TODO: parsing of autoindex?
+// TODO: parsing of allowed method?
+// TODO: integrate parsing of index
+// TODO: integrate parsing of root
+// TODO: parsing of return
 // TODO: make the code cleaner
 // TODO: make display of error message more accurate & cleaner
 // TODO: check if error handling on function like getline, etc. is handled correctly
@@ -127,8 +132,9 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     std::string         word;
     static std::string  route;
 
+    // Skip leading spaces
     ss >> std::ws;
-    if (ss.eof())
+    if (ss.eof()) // if the line was empty
         return ;
 
     // std::cout << "line: " << line << std::endl;
