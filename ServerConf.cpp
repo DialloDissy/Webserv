@@ -99,8 +99,13 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
         //     yyuuuu(line);
         if (has_exact_key(line,"index"))
         {
-            index = handleIndex_(line);
-            std::cout<<index<<std::endl;
+            if(index.empty())
+            {
+                index = handleIndex_(line);
+                std::cout<<index<<std::endl;
+            }
+            /// else pour les autres index
+
         }
         // else if (line.find("listen"))
         //     yyuuuu(line);
