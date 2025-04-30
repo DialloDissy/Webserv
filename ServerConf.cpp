@@ -171,6 +171,45 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
     return "";
 }
 
+std::string ServerConf::handleReturn(const std::string& value)
+{
+    std::stringstream   ss(value);
+    std::string         word, ret_val;
+    std::string         valid_code("301 302 303 307 308");
+
+    ss >> word;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: empty directive" << std::endl;
+        return "";
+    }
+    if (valid_code.find(word) == std::string::npos) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: return: invalid code '" << word << "'" << std::endl;
+        return "";
+    }
+    ret_val += word + " ";
+    ss >> word;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: return: missing url" << std::endl;
+        return "";
+    }
+    if (!isValidURL(word)) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: return: invalid url: " << word << std::endl;
+        return "";
+    }
+    ret_val += word;
+    return ret_val;
+}
+
 // TODO: refuse extra entries for (index, root, allowed_methods), return, autoindex
 // TODO: parsing of autoindex?
 // TODO: parsing of allowed method?

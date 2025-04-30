@@ -82,7 +82,9 @@ class ServerConf
             std::string handleIndex(const std::string& line);
             std::string handleAutoindex(const std::string& line);
             std::string handleAllowedMethods(const std::string& line);
-            std::string handleReturn(const std::string& line);
+            std::string handleReturn(const std::string& value);
+
+            bool        isValidURL(const std::string& url);
     
 };
 
