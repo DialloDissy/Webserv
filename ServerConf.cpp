@@ -65,7 +65,7 @@ const std::map<std::string, bool>& ServerConf::getValidKeys() {
         keys[KEY_AUTOINDEX]            = true;
         keys[KEY_RETURN]               = true;
         keys[KEY_LOCATION]             = true;
-        keys[KEY_CGI]             = true;
+        keys[KEY_CGI]                  = true;
     }
     return keys;
 }
@@ -80,7 +80,8 @@ bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
         keyword == KEY_RETURN ||
         keyword == KEY_ROOT ||
         keyword == KEY_AUTOINDEX ||
-        keyword == KEY_INDEX
+        keyword == KEY_INDEX ||
+        keyword == KEY_CGI
     ;      
 }
 
@@ -93,7 +94,7 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     std::string     line;
     while(getline(ifs,line))
     {
-        if (parse_stat_ == 1 || line.find("location:") != std::string::npos)
+        if (parse_stat_ == PARSE_LOCATION_ONGOING_ || line.find("location:") != std::string::npos)
             parseLocationEntry_(line);
         // else if (line.find("listen:"))
         //     yyuuuu(line);
@@ -166,6 +167,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     std::string         word;
     static std::string  route;
 
+    // std::cout << "line: " << line << std::endl;
     // Skip leading spaces
     ss >> std::ws;
     if (ss.eof()) // if the line was empty
@@ -173,6 +175,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
 
     if (parse_stat_ != PARSE_LOCATION_ONGOING_) {
         route = startNewLocation_(ss);
+        parse_status_ = !(parse_stat_ == PARSE_ERROR_);
         return ;
     }
     getline(ss, word, ':');
@@ -202,7 +205,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     }
     value = value.substr(0, value.find_last_not_of(' ') + 1);
     if (key == KEY_ROOT || key == KEY_INDEX) {
-        std::cout << "route:"  << route << ", key: " << key << ", value: " << value << std::endl;
+        // std::cout << "route:"  << route << ", key: " << key << ", value: " << value << std::endl;
         std::string::size_type  first_double_quote_idx = value.find_first_of('"');
         std::string::size_type  second_double_quote_idx = value.find_first_of('"', first_double_quote_idx + 1);
         if ((first_double_quote_idx != std::string::npos && second_double_quote_idx == std::string::npos) ||
