@@ -148,8 +148,6 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
     return route;
 }
 
-// TODO: remove support of spaces inside filepath & URI
-// TODO: remove support of double quotes as a metacharacter
 // TODO: refuse extra entries for (index, root, allowed_methods), return, autoindex
 // TODO: parsing of autoindex?
 // TODO: parsing of allowed method?
@@ -172,26 +170,32 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     if (ss.eof()) // if the line was empty
         return ;
 
+    // Start location parsing
     if (parse_state_ != PARSE_LOCATION_ONGOING_) {
         route = startNewLocation_(ss);
         parse_status_ = !(parse_state_ == PARSE_ERROR_);
         return ;
     }
+    // Directive parsing
     getline(ss, word, ':');
+
+    // End location parsing
     if (word == "}" && ss.eof()) {
         parse_state_ = PARSE_NORMAL_STATE;
         return ;
     }
+    // Directive validation
     std::string key, value;
     key = word;
     if (!isValidLocationDirective_(key)) {
         parse_status_ = false;
-        parse_state_ = -1;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: invalid directive: '" << key << "'" << std::endl;
         return ;
     }
     if (location_[route].count(key)) {
         parse_status_ = false;
-        parse_state_ = -1;
+        parse_state_ = PARSE_ERROR_;
         std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
         return ;
     }
@@ -199,31 +203,12 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     getline(ss, value);
     if (value.empty()) {
         parse_status_ = false;
-        parse_state_ = -1;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: empty directive" << std::endl;
         return ;
     }
+    // Remove trailing spaces
     value = value.substr(0, value.find_last_not_of(' ') + 1);
-    if (key == KEY_ROOT || key == KEY_INDEX) {
-        // std::cout << "route:"  << route << ", key: " << key << ", value: " << value << std::endl;
-        std::string::size_type  first_double_quote_idx = value.find_first_of('"');
-        std::string::size_type  second_double_quote_idx = value.find_first_of('"', first_double_quote_idx + 1);
-        if ((first_double_quote_idx != std::string::npos && second_double_quote_idx == std::string::npos) ||
-            (first_double_quote_idx != std::string::npos && second_double_quote_idx != std::string::npos &&
-                (second_double_quote_idx != value.length() - 1 ||
-                 value.find_first_of('"', second_double_quote_idx + 1) != std::string::npos))) {
-            parse_status_ = false;
-            parse_state_ = -1;
-            return ;
-        }
-        if (first_double_quote_idx != std::string::npos) {
-            std::stringstream   ss2(value);
-            std::string tmp, chunk;
-            getline(ss2, chunk, '"');
-            tmp += chunk;
-            getline(ss2, chunk, '"');
-            tmp += chunk;
-            value = tmp;
-        }
-    }
+    // Add directive
     location_[route][key] = value;
 }
