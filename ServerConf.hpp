@@ -78,13 +78,11 @@ class ServerConf
             bool        isValidLocationDirective_(const std::string& keyword);
             std::string addLocationDirective_ (const std::string& key, const std::string& line);
 
-            std::string handleRoot(const std::string& line);
-            std::string handleIndex(const std::string& line);
-            std::string handleAutoindex(const std::string& line);
-            std::string handleAllowedMethods(const std::string& line);
+            std::string handleRoot(const std::string& value);
+            std::string handleIndex(const std::string& value);
+            std::string handleAutoindex(const std::string& value);
+            std::string handleAllowedMethods(const std::string& value);
             std::string handleReturn(const std::string& value);
-
-            bool        isValidURL(const std::string& url);
     
 };
 

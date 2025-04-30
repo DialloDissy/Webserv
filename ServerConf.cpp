@@ -171,6 +171,47 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
     return "";
 }
 
+
+static  bool isValidUriChar(char c) {
+    return (std::isalnum(static_cast<unsigned char>(c)) ||
+            c == '-' || c == '.' || c == '_' || c == '~' ||
+            c == ':' || c == '/' || c == '?' || c == '#' ||
+            c == '[' || c == ']' || c == '@' ||
+            c == '!' || c == '$' || c == '&' || c == '\'' ||
+            c == '(' || c == ')' || c == '*' || c == '+' ||
+            c == ',' || c == ';' || c == '=');
+}
+
+// WARN: % is not handled
+static bool isValidURI(const std::string& uri) {
+
+    for (std::string::const_iterator it = uri.begin(); it != uri.end(); ++it) {
+        if (!isValidUriChar(*it))
+            return false;
+    }
+    return true;
+}
+
+std::string ServerConf::handleRoot(const std::string& value)
+{
+    return value;
+}
+
+std::string ServerConf::handleIndex(const std::string& value)
+{
+    return value;
+}
+
+std::string ServerConf::handleAllowedMethods(const std::string& value)
+{
+    return value;
+}
+
+std::string ServerConf::handleAutoindex(const std::string& value)
+{
+    return value;
+}
+
 std::string ServerConf::handleReturn(const std::string& value)
 {
     std::stringstream   ss(value);
@@ -188,22 +229,28 @@ std::string ServerConf::handleReturn(const std::string& value)
     if (valid_code.find(word) == std::string::npos) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: invalid code '" << word << "'" << std::endl;
+        std::cerr << "location: return: unsuported code '" << word << "'" << std::endl;
         return "";
     }
     ret_val += word + " ";
-    ss >> word;
+    ss >> word >> std::ws;
     if (word.empty())
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: missing url" << std::endl;
+        std::cerr << "location: return: missing uri" << std::endl;
         return "";
     }
-    if (!isValidURL(word)) {
+    if (!isValidURI(word)) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: invalid url: " << word << std::endl;
+        std::cerr << "location: return: invalid uri: " << word << std::endl;
+        return "";
+    }
+    if (!ss.eof()) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: return: more than 2 value entries " << std::endl;
         return "";
     }
     ret_val += word;
@@ -263,7 +310,8 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         return ;
     }
     // Add directive
-    location_[route][key] = addLocationDirective_(key, line);
+    getline(ss, value, ':');
+    location_[route][key] = addLocationDirective_(key, value);
 
     // ss >> std::ws;
     // getline(ss, value);
