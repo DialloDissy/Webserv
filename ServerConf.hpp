@@ -61,11 +61,11 @@ class ServerConf
             std::map<unsigned int, std::string> error_pages_;
             std::map<std::string, std::map<std::string,std::string> > location_;
             bool    parse_status_;
-            int     parse_stat_;
+            int     parse_state_;
             
             enum ParseState {
                 PARSE_ERROR_ = -1,
-                PARSE_OK_,
+                PARSE_NORMAL_STATE,
                 PARSE_LOCATION_ONGOING_
             };
             

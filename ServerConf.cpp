@@ -39,7 +39,7 @@ ServerConf &ServerConf::operator=(const ServerConf &rhs)
 }
 
 
-ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(true), parse_stat_(0)
+ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(true), parse_state_(0)
 {
     if(!parseConf_(ifs))
         throw ServerConf::ParsingConfException();
@@ -94,7 +94,7 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     std::string     line;
     while(getline(ifs,line))
     {
-        if (parse_stat_ == PARSE_LOCATION_ONGOING_ || line.find("location:") != std::string::npos)
+        if (parse_state_ == PARSE_LOCATION_ONGOING_ || line.find("location:") != std::string::npos)
             parseLocationEntry_(line);
         // else if (line.find("listen:"))
         //     yyuuuu(line);
@@ -117,35 +117,34 @@ bool ServerConf::parseConf_(std::ifstream& ifs){
     return true;
 }
 
-// TODO: do the parsing of the route around the : character
 std::string ServerConf::startNewLocation_(std::stringstream& ss)
 {
     std::string word, route;
 
-    ss >> word;
-    if (word != "location:") {
-        parse_stat_ = PARSE_ERROR_;
+    getline(ss, word, ':');
+    if (word != KEY_LOCATION) {
+        parse_state_ = PARSE_ERROR_;
         std::cerr << "location: bad format: '" << word << "'" << std::endl;
         return route;
     }
     ss >> word;
     // NOTE: For now, I don't accept { to be stick to a location like so: /blog/{
     if (word.find("{") != std::string::npos) {
-        parse_stat_ = PARSE_ERROR_;
+        parse_state_ = PARSE_ERROR_;
         return route;
     }
     route = word;
     if (location_.count(route)) {
-        parse_stat_ = PARSE_ERROR_;
+        parse_state_ = PARSE_ERROR_;
         std::cerr << "location: route duplicate '" << word << "'" << std::endl;
         return route;
     }
     ss >> word >> std::ws;
     if (word == "{" && !ss.eof()) {
-        parse_stat_ = PARSE_ERROR_;
+        parse_state_ = PARSE_ERROR_;
         return route;
     }
-    parse_stat_ = PARSE_LOCATION_ONGOING_;
+    parse_state_ = PARSE_LOCATION_ONGOING_;
     return route;
 }
 
@@ -173,26 +172,26 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     if (ss.eof()) // if the line was empty
         return ;
 
-    if (parse_stat_ != PARSE_LOCATION_ONGOING_) {
+    if (parse_state_ != PARSE_LOCATION_ONGOING_) {
         route = startNewLocation_(ss);
-        parse_status_ = !(parse_stat_ == PARSE_ERROR_);
+        parse_status_ = !(parse_state_ == PARSE_ERROR_);
         return ;
     }
     getline(ss, word, ':');
     if (word == "}" && ss.eof()) {
-        parse_stat_ = 0;
+        parse_state_ = PARSE_NORMAL_STATE;
         return ;
     }
     std::string key, value;
     key = word;
     if (!isValidLocationDirective_(key)) {
         parse_status_ = false;
-        parse_stat_ = -1;
+        parse_state_ = -1;
         return ;
     }
     if (location_[route].count(key)) {
         parse_status_ = false;
-        parse_stat_ = -1;
+        parse_state_ = -1;
         std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
         return ;
     }
@@ -200,7 +199,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     getline(ss, value);
     if (value.empty()) {
         parse_status_ = false;
-        parse_stat_ = -1;
+        parse_state_ = -1;
         return ;
     }
     value = value.substr(0, value.find_last_not_of(' ') + 1);
@@ -213,7 +212,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
                 (second_double_quote_idx != value.length() - 1 ||
                  value.find_first_of('"', second_double_quote_idx + 1) != std::string::npos))) {
             parse_status_ = false;
-            parse_stat_ = -1;
+            parse_state_ = -1;
             return ;
         }
         if (first_double_quote_idx != std::string::npos) {
