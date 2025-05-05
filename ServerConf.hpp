@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 14:48:45 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 15:09:15 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -49,6 +49,7 @@ class ServerConf
         std::string allowed_methods_;
         std::string root_;
         std::string autoindex_;
+        std::string index;
         std::map<unsigned int, std::string> error_pages_;
         std::map<std::string, std::map<std::string,std::string> > location_;
         
@@ -58,7 +59,7 @@ class ServerConf
         void handleListen_(std::string line);
         bool  intType(const std::string &port);
         void clientBodySize(std::string line);
-
+        std::string handleIndex_(std::string line);
             
     
     
