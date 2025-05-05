@@ -215,7 +215,7 @@ static bool checkIntSize(const long value)
 
 
 
-void ServerConf::client_body_size_(std::string line)
+void ServerConf::clientBodySize(std::string line)
 {
     // std::cout<<line<<std::endl;
     std::istringstream iss(line);
@@ -283,7 +283,8 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         
         if (line.find("client_max_body_size:") != std::string::npos)
         {
-            client_body_size_(line);
+            clientBodySize(line);
+            std::cout << client_max_body_size_ << std::endl;
         }
         //  if (line.find("listen:"))
         //     yyuuuu(line);
