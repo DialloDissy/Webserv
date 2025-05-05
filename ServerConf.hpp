@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 15:41:38 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 16:23:11 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,33 +41,67 @@ class ServerConf
         class ParsingConfException: public std::exception {
             public:
                 virtual const char*	what() const throw();
+        };
+
+        // Keywords
+
+        static const char* KEY_INDEX;
+        static const char* KEY_LISTEN;
+        static const char* KEY_SERVER_NAME;
+        static const char* KEY_CLIENT_MAX_BODY_SIZE;
+        static const char* KEY_ALLOWED_METHODS;
+        static const char* KEY_ROOT;
+        static const char* KEY_ERROR_PAGE;
+        static const char* KEY_AUTOINDEX;
+        static const char* KEY_RETURN;
+        static const char* KEY_LOCATION;
+        static const char* KEY_CGI;
+
+        // Access to keyword dictionary
+        // static const std::map<std::string, bool>& getValidKeys();
+
+        
+        private:
+            std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
+            // TODO: peut-etre gerer la limite port TCP dans le parsing
+            std::string autoindex_;
+            bool    parse_status_;
+            std::string server_name_;
+            int         client_max_body_size_;
+            std::string allowed_methods_;
+            std::string root_;
+            std::string index;
+            std::map<unsigned int, std::string> error_pages_;
+            std::map<std::string, std::map<std::string,std::string> > location_;
+                int     parse_state_;
+            
+            enum ParseState {
+                PARSE_ERROR_ = -1,
+                PARSE_NORMAL_STATE_,
+                PARSE_LOCATION_ONGOING_
             };
-        
-    private:
-        std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
-        // TODO: peut-etre gerer la limite port TCP dans le parsing
-        bool    parse_status_;
-        std::string autoindex_;
-        std::string server_name_;
-        int         client_max_body_size_;
-        std::string allowed_methods_;
-        std::string root_;
-        std::string index;
-        std::map<unsigned int, std::string> error_pages_;
-        std::map<std::string, std::map<std::string,std::string> > location_;
-        
-        
-        bool parseConf_(std::ifstream& ifs);
+            
+            // Checks if a string is a valid keyword
+            static bool isValidKeyword_(const std::string& keyword);
+
+            bool        parseConf_(std::ifstream& ifs);
         void handleServerName_(std::string line);
         void handleListen_(std::string line);
         bool  intType(const std::string &port);
         void clientBodySize(std::string line);
-        std::string handleIndex_(std::string line);        
-        std::string handleRoot(std::string line);        
-        std::string handleMethods_(std::string line);
-        void handleErrorPage_(std::string line);
-            
-    
+        // std::string handleIndex_(std::string line);        
+        // std::string handleRoot(std::string line);        
+        // std::string handleMethods_(std::string line);
+        void handleErrorPage_(std::string line);            void        parseLocationEntry_(const std::string& line);
+            std::string startNewLocation_(std::stringstream& ss);
+            bool        isValidLocationDirective_(const std::string& keyword);
+            std::string addLocationDirective_ (const std::string& key, const std::string& line);
+
+            std::string handleRoot_(const std::string& value);
+            std::string handleIndex_(const std::string& line);
+            std::string handleAutoindex_(const std::string& value);
+            std::string handleMethods_(const std::string& value);
+            std::string handleReturn(const std::string& value);
     
 };
 
