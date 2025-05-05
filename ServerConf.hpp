@@ -19,6 +19,9 @@
 # include <exception>
 # include <sstream>
 # include <string>
+# include <limits.h>
+# include <cstdlib>
+# include <cctype>
 
 class ServerConf
 {
@@ -28,6 +31,7 @@ class ServerConf
         ServerConf(const ServerConf &other);
         ServerConf& operator=(const ServerConf & rhs);
         ServerConf(std::ifstream& ifs);
+    
 
         class ParsingConfException: public std::exception {
             public:
@@ -42,6 +46,7 @@ class ServerConf
         std::string allowed_methods_;
         bool    parse_status_;
         std::string root_;
+        bool    parse_status_;
         std::string autoindex_;
         std::map<unsigned int, std::string> error_pages_;
         std::map<std::string, std::map<std::string,std::string> > location_;
@@ -49,7 +54,8 @@ class ServerConf
         
         bool parseConf_(std::ifstream& ifs);
         void handleServerName_(std::string line);
-
+        void handleListen_(std::string line);
+        bool  intType(const std::string &port);
             
     
     
