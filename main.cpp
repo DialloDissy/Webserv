@@ -29,6 +29,7 @@ int main(int ac, char **av, char **env)
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
             conf.push_back(server_conf);
+            std::cout << "-----------------------------" << std::endl;
         }
     }
     catch(std::exception &e){

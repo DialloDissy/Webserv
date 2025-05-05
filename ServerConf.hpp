@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 16:23:11 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 17:41:48 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -96,6 +96,7 @@ class ServerConf
             std::string startNewLocation_(std::stringstream& ss);
             bool        isValidLocationDirective_(const std::string& keyword);
             std::string addLocationDirective_ (const std::string& key, const std::string& line);
+
 
             std::string handleRoot_(const std::string& value);
             std::string handleIndex_(const std::string& line);

@@ -589,26 +589,23 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
             }
         }
           
-        if (line.find("server:") == 0)
+        if (has_exact_key(line,"server:"))
+        {
+            std::string value;
+            int i = 0;
+            std::stringstream iss(line);
+            while(iss >> value)
+                i++;
+            if (i > 1)
+              return(parse_status_ = false, false);
             break;
-        // else if (line.find("listen:"))
-        //     yyuuuu(line);
-        // else if (line.find("listen"))
-        //     yyuuuu(line);
-        // else if (line.find("listen"))
-        //     yyuuuu(line);
-        // else if (line.find("listen"))
-        //     yyuuuu(line);
-        // else if (line.find("listen"))
-        //     yyuuuu(line);
-        // else if (line.find("listen"))
-        //     yyuuuu(line);
-        // if (line.find("server:") == 0)
-        //     break;
+        }
+
         if(!parse_status_)
             return(false);
     }
-    
+    if (listen_.empty() || root_.empty())
+        return false;
     return true;
 }
 
