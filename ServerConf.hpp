@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 15:31:50 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 15:41:38 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -65,7 +65,7 @@ class ServerConf
         std::string handleIndex_(std::string line);        
         std::string handleRoot(std::string line);        
         std::string handleMethods_(std::string line);
-
+        void handleErrorPage_(std::string line);
             
     
     
