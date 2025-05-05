@@ -207,6 +207,7 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         if(line.find("server_name") != std::string::npos)
         {
             handleServerName_(line);
+            std::cout << server_name_ << std::endl;
         }
          if (line.find("listen:") != std::string::npos)
          {
