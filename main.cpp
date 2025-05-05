@@ -23,8 +23,7 @@ int main(int ac, char **av, char **env)
         while (getline(ifs, line))
         {
             if (line.find("server:") != std::string::npos)
-                break;
-            std::cout<< "un tour " <<std::endl;
+                break;  
         }
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
