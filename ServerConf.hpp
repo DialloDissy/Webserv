@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 15:22:12 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 15:31:50 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -62,7 +62,10 @@ class ServerConf
         void handleListen_(std::string line);
         bool  intType(const std::string &port);
         void clientBodySize(std::string line);
-        std::string handleIndex_(std::string line);        std::string handleRoot(std::string line);
+        std::string handleIndex_(std::string line);        
+        std::string handleRoot(std::string line);        
+        std::string handleMethods_(std::string line);
+
             
     
     
