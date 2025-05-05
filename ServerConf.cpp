@@ -197,10 +197,74 @@ void ServerConf::handleListen_(std::string line)
 
 
 
+static bool checkIntSize(const long value)
+{
+    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+    {
+        if(value < 0 || value > 1024)
+         return false;
+        else 
+            return true;
+    }
+    else
+    {
+        return false;   
+    }
+}
+
+
+
+
+void ServerConf::clientBodySize(std::string line)
+{
+    // std::cout<<line<<std::endl;
+    std::istringstream iss(line);
+    std::string chunk;
+    int i = 0;
+    int countword = 0;
+    long nbr = 0;
+    char  *end;
+    
+    
+    while(getline(iss,chunk,':'))
+    {
+        i++;
+        if( i > 2)
+        {
+            parse_status_ = false;
+            break;
+        }
+        if(i == 2)
+        {
+            std::string rest;
+            // std::cout<<chunk<<std::endl;
+            std::istringstream iss_chunk(chunk);
+            while(iss_chunk>>chunk)
+                countword ++;
+            if(countword == 1)
+            {
+                nbr = strtol(chunk.c_str(), &end, 10);
+                if(!nbr)
+                    parse_status_ = false;
+            if(checkIntSize(nbr) == true && end[0] == '\0')
+                client_max_body_size_ = nbr;
+            else 
+                parse_status_ = false;
+            }
+            else if(countword > 1)
+                parse_status_ = false;    
+        }
+    }
+    if(i <=1)
+        parse_status_= false;
+}
+
+
 bool ServerConf::parseConf_(std::ifstream& ifs)
 {
 
     std::string     line;
+    // std::cout<<line<<std::endl;
     while(getline(ifs,line))
     {
         // std::cout<< line <<std::endl;
@@ -216,6 +280,24 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
 
          }
 
+        
+        if (line.find("client_max_body_size:") != std::string::npos)
+        {
+            clientBodySize(line);
+            std::cout << client_max_body_size_ << std::endl;
+        }
+        //  if (line.find("listen:"))
+        //     yyuuuu(line);
+        // else if (line.find("listen"))
+        //     yyuuuu(line);
+        // else if (line.find("listen"))
+        //     yyuuuu(line);
+        // else if (line.find("listen"))
+        //     yyuuuu(line);
+        // else if (line.find("listen"))
+        //     yyuuuu(line);
+        // else if (line.find("listen"))
+        //     yyuuuu(line);
         if (line.find("server:") == 0)
             break;
         if(!parse_status_)

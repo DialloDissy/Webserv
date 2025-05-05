@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 14:05:20 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 14:48:45 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,9 +19,11 @@
 # include <exception>
 # include <sstream>
 # include <string>
-# include <limits.h>
 # include <cstdlib>
 # include <cctype>
+# include <sstream>
+# include <stdlib.h>
+# include <limits.h>
 
 class ServerConf
 {
@@ -43,8 +45,8 @@ class ServerConf
         // TODO: peut-etre gerer la limite port TCP dans le parsing
         std::string server_name_;
         int         client_max_body_size_;
-        std::string allowed_methods_;
         bool    parse_status_;
+        std::string allowed_methods_;
         std::string root_;
         std::string autoindex_;
         std::map<unsigned int, std::string> error_pages_;
@@ -55,6 +57,8 @@ class ServerConf
         void handleServerName_(std::string line);
         void handleListen_(std::string line);
         bool  intType(const std::string &port);
+        void clientBodySize(std::string line);
+
             
     
     

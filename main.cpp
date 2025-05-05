@@ -8,8 +8,9 @@
 
 int main(int ac, char **av, char **env)
 {
-    (void) env;
-    (void) ac;
+    (void)ac;
+    (void)env;
+
     std::vector<ServerConf> conf;
     
     std::ifstream   ifs(av[1]);
