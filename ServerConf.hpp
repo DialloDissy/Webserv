@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/04/30 15:29:24 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 15:22:12 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,6 +20,13 @@
 # include <sstream>
 # include <fstream>
 # include <exception>
+# include <sstream>
+# include <string>
+# include <cstdlib>
+# include <cctype>
+# include <sstream>
+# include <stdlib.h>
+# include <limits.h>
 
 class ServerConf
 {
@@ -29,6 +36,7 @@ class ServerConf
         ServerConf(const ServerConf &other);
         ServerConf& operator=(const ServerConf & rhs);
         ServerConf(std::ifstream& ifs);
+    
 
         class ParsingConfException: public std::exception {
             public:
@@ -44,12 +52,17 @@ class ServerConf
         int         client_max_body_size_;
         std::string allowed_methods_;
         std::string root_;
+        std::string index;
         std::map<unsigned int, std::string> error_pages_;
         std::map<std::string, std::map<std::string,std::string> > location_;
         
         
         bool parseConf_(std::ifstream& ifs);
-        std::string handleRoot(std::string line);
+        void handleServerName_(std::string line);
+        void handleListen_(std::string line);
+        bool  intType(const std::string &port);
+        void clientBodySize(std::string line);
+        std::string handleIndex_(std::string line);        std::string handleRoot(std::string line);
             
     
     
