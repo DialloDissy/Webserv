@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/04/16 19:42:28 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/05 16:23:11 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,8 +15,18 @@
 # include <iostream>
 # include <map>
 # include <vector>
+# include <stdlib.h>
+# include <string>
+# include <sstream>
 # include <fstream>
 # include <exception>
+# include <sstream>
+# include <string>
+# include <cstdlib>
+# include <cctype>
+# include <sstream>
+# include <stdlib.h>
+# include <limits.h>
 
 class ServerConf
 {
@@ -26,6 +36,7 @@ class ServerConf
         ServerConf(const ServerConf &other);
         ServerConf& operator=(const ServerConf & rhs);
         ServerConf(std::ifstream& ifs);
+    
 
         class ParsingConfException: public std::exception {
             public:
@@ -53,15 +64,16 @@ class ServerConf
         private:
             std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
             // TODO: peut-etre gerer la limite port TCP dans le parsing
+            std::string autoindex_;
+            bool    parse_status_;
             std::string server_name_;
             int         client_max_body_size_;
             std::string allowed_methods_;
             std::string root_;
-            std::string autoindex_;
+            std::string index;
             std::map<unsigned int, std::string> error_pages_;
             std::map<std::string, std::map<std::string,std::string> > location_;
-            bool    parse_status_;
-            int     parse_state_;
+                int     parse_state_;
             
             enum ParseState {
                 PARSE_ERROR_ = -1,
@@ -73,15 +85,22 @@ class ServerConf
             static bool isValidKeyword_(const std::string& keyword);
 
             bool        parseConf_(std::ifstream& ifs);
-            void        parseLocationEntry_(const std::string& line);
+        void handleServerName_(std::string line);
+        void handleListen_(std::string line);
+        bool  intType(const std::string &port);
+        void clientBodySize(std::string line);
+        // std::string handleIndex_(std::string line);        
+        // std::string handleRoot(std::string line);        
+        // std::string handleMethods_(std::string line);
+        void handleErrorPage_(std::string line);            void        parseLocationEntry_(const std::string& line);
             std::string startNewLocation_(std::stringstream& ss);
             bool        isValidLocationDirective_(const std::string& keyword);
             std::string addLocationDirective_ (const std::string& key, const std::string& line);
 
-            std::string handleRoot(const std::string& value);
-            std::string handleIndex(const std::string& value);
-            std::string handleAutoindex(const std::string& value);
-            std::string handleAllowedMethods(const std::string& value);
+            std::string handleRoot_(const std::string& value);
+            std::string handleIndex_(const std::string& line);
+            std::string handleAutoindex_(const std::string& value);
+            std::string handleMethods_(const std::string& value);
             std::string handleReturn(const std::string& value);
     
 };

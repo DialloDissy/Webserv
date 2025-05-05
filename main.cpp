@@ -1,23 +1,31 @@
 #include <iostream>
 #include <ServerConf.hpp>
 #include <exception>
+#include <sstream>
+#include <stdlib.h>
+#include <string>
 
 
-
-
-
-int main()
+int main(int ac, char **av, char **env)
 {
-    std::ifstream   ifs("myconf.conf");
+    (void)ac;
+    (void)env;
+
     std::vector<ServerConf> conf;
+    
+    std::ifstream   ifs(av[1]);
+    if (!ifs.is_open()) {
+        std::cerr << "Erreur: impossible d'ouvrir le fichier " << av[1] << "\n";
+        return 1;
+    }
     try
     {
-        // std::string line;
-        // while (getline(ifs, line))
-        // {
-        //     if (line.find("server:") != std::string::npos)
-        //         break;
-        // }
+        std::string line;
+        while (getline(ifs, line))
+        {
+            if (line.find("server:") != std::string::npos)
+                break;  
+        }
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
             conf.push_back(server_conf);
@@ -27,7 +35,8 @@ int main()
         std::cerr << e.what() << std::endl;
         return (1);
     }
-    std::cout << "Hello world!" << std::endl;
+    ifs.close();
     return (0);
 }
+
 
