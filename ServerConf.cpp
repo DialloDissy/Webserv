@@ -33,6 +33,43 @@ const char* ServerConf::ParsingConfException::what() const throw() {
     return "webserv: parsing conf error";
 }
 
+std::string ServerConf::handleRoot(std::string line)
+{
+    std::istringstream iss(line);
+    std::string chunk;
+    int i = 0;
+    int countword = 0;
+    while(getline(iss,chunk,':'))
+    {
+        i++;
+        if( i > 2)
+        {
+            parse_status_ = false;
+            break;
+        }
+        if(i == 2)
+        {
+            std::istringstream iss_chunk(chunk);
+            while(iss_chunk>>chunk)
+            countword ++;
+            if(countword == 1)
+            {
+                return(chunk);
+            }
+            else if(countword > 1)
+            {
+                parse_status_ = false;
+                return(NULL);    
+            }
+        }
+    }
+    if(i <=1)
+        parse_status_= false;
+    return(NULL);
+
+}
+
+
 
 static bool has_exact_key(const std::string& line, const std::string& key)
 {
@@ -318,6 +355,7 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
 
     std::string     line;
     // std::cout<<line<<std::endl;
+
     while(getline(ifs,line))
     {
         // std::cout<< line <<std::endl;
@@ -348,6 +386,17 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
             }
             /// else pour les autres index
 
+        }
+
+         if (line.find("root:") != std::string::npos)
+        {
+            if(root_.empty())
+            {
+                root_= handleRoot(line);
+                std::cout<<root_<<std::endl;
+            // else if (line.find("listen"))
+            //     yyuuuu(line);
+            }
         }
         if (line.find("server:") == 0)
             break;

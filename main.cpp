@@ -1,6 +1,9 @@
 #include <iostream>
 #include <ServerConf.hpp>
 #include <exception>
+#include <sstream>
+#include <stdlib.h>
+#include <string>
 
 
 int main(int ac, char **av, char **env)
