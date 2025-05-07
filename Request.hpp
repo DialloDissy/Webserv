@@ -1,0 +1,60 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   Request.hpp                                        :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
+/*   Updated: 2025/05/07 16:46:17 by sidiallo         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#ifndef REQUEST_HPP
+# define REQUEST_HPP
+# include <iostream>
+# include <map>
+# include <vector>
+# include <stdlib.h>
+# include <string>
+# include <sstream>
+# include <fstream>
+# include <exception>
+# include <sstream>
+# include <string>
+# include <cstdlib>
+# include <cctype>
+# include <sstream>
+# include <stdlib.h>
+# include <limits.h>
+# include <sys/stat.h>
+# include <fcntl.h>
+# include <unistd.h>
+
+class Request
+{
+    public:
+        Request();
+        ~Request();
+        Request(const Request &other);
+        Request& operator=(const Request & rhs);
+        
+        const std::string &getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); } const
+        const std::string &getMessageBody()const { return message_body_; }
+        const std::string &getMethod()const { return method_;}
+        const std::string &getHttpVersion()const { return http_version_; }
+        const std::string &getRequestUri()const { return request_uri_; }
+        bool testRequest( const char *fd);
+        
+        
+        
+        
+    private:
+        std::map<std::string,std::string> header_fields_;
+        std::string message_body_;
+        std::string method_;
+        std::string http_version_;
+        std::string request_uri_;
+};
+
+#endif
