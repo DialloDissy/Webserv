@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/07 16:44:40 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/12 16:39:37 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -35,19 +35,29 @@ Request &Request::operator=(const Request &rhs)
 }
 
 
-bool Request::testRequest(const char *fd)
+bool Request::testRequest(const char *av)
 {
     char buff[BUFFER_SIZE];
     ssize_t read_fd;
-    int socket = open(fd,O_NONBLOCK , O_RDONLY );
-    if(fd < 0)
+    int socket_fd = open(av,O_NONBLOCK , O_RDONLY );
+    if(socket_fd < 0)
         return(false);
 
-    read_fd = read(socket,buff, BUFFER_SIZE);
+    read_fd = read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
         return(false);
     std::string buffer = buff;
     
+    std::cout<< buffer <<std::endl;
+
+    std::istringstream iss(buffer);
+    
+    if(!parseRequestLine_(iss))
+        return(false);
+    if(!parseHeaderFields_(iss))
+        return(false);
+    if(!parseBody_(iss))
+        return(false);
     
     return(true);
     

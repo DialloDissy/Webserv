@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/07 16:46:17 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/12 16:36:25 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -39,12 +39,12 @@ class Request
         Request(const Request &other);
         Request& operator=(const Request & rhs);
         
-        const std::string &getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); } const
-        const std::string &getMessageBody()const { return message_body_; }
-        const std::string &getMethod()const { return method_;}
-        const std::string &getHttpVersion()const { return http_version_; }
-        const std::string &getRequestUri()const { return request_uri_; }
-        bool testRequest( const char *fd);
+        std::string getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); }
+        const std::string &getMessageBody() const { return message_body_; }
+        const std::string &getMethod() const { return method_;}
+        const std::string &getHttpVersion() const { return http_version_; }
+        const std::string &getRequestUri() const { return request_uri_; }
+        bool testRequest( const char *av);
         
         
         
@@ -55,6 +55,12 @@ class Request
         std::string method_;
         std::string http_version_;
         std::string request_uri_;
+        bool parseRequestLine_(std::istringstream &iss);
+        bool parseHeaderFields_(std::istringstream &iss);
+        bool parseBody_(std::istringstream &iss);
+        
+        
+        
 };
 
 #endif
