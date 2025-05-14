@@ -55,11 +55,21 @@ class Request
         std::string method_;
         std::string http_version_;
         std::string request_uri_;
-        bool parseRequestLine_(std::istringstream &iss);
-        bool parseHeaderFields_(std::istringstream &iss);
-        bool parseBody_(std::istringstream &iss);
+        bool parseRequestLine_();
+        bool parseHeaderFields_();
+        bool parseBody_();
+
+        enum ParseStatus {
+            REQUEST_LINE_,
+            HEADER_FIELDS_,
+            BODY_
+        };
+
+        int parse_status_;
+
+        std::string line_, buffer_;
         
-        
+        int getLineCRLF_();
         
 };
 

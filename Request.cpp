@@ -46,18 +46,30 @@ bool Request::testRequest(const char *av)
     read_fd = read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
         return(false);
-    std::string buffer = buff;
-    
-    std::cout<< buffer <<std::endl;
+    buffer_ = buff;
 
-    std::istringstream iss(buffer);
+    while (getLineCRLF_()) {
+
+        switch (parse_status_)
+        {
+            case REQUEST_LINE_:
+                if(!parseRequestLine_())
+                    return(false);
+                break;
+            case HEADER_FIELDS_:
+                if(!parseHeaderFields_())
+                    return(false);
+                break;
+            case BODY_:
+                if(!parseBody_())
+                    return(false);
+                break;
+            default:
+                break;
+        }
+    }
     
-    if(!parseRequestLine_(iss))
-        return(false);
-    if(!parseHeaderFields_(iss))
-        return(false);
-    if(!parseBody_(iss))
-        return(false);
+    std::cout<< buffer_ <<std::endl;  
     
     return(true);
     
