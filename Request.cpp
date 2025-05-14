@@ -65,8 +65,8 @@ bool Request::testRequest(const char *av)
                 break;
             default:
                 break;
-            }
         }
+    }
     if (parse_status_ == BODY_)
         if(!parseBody_())
             return(false);
@@ -85,7 +85,7 @@ int Request::getLineCRLF_()
     std::string chunk;
     while (getline(iss_, chunk, '\n')) {
         char last = chunk[chunk.length() - 1];
-        if(last == '\r' && !iss_.eof()) { // CRLF encoutered
+        if(last == '\r' && !iss_.eof()) { // CRLF reached
             line_ += chunk;
             return 1;
         }
