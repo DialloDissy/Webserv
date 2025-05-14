@@ -58,6 +58,10 @@ class Request
         bool parseRequestLine_(std::istringstream &iss);
         bool parseHeaderFields_(std::istringstream &iss);
         bool parseBody_(std::istringstream &iss);
+
+        static const char  SP_;
+        static const char  CR_;
+        static const char  LF_;
         
         
         
