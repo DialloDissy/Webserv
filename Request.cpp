@@ -14,7 +14,10 @@
 #define BUFFER_SIZE 1024
 
 
-Request::Request(){};
+Request::Request(): parse_status_(REQUEST_LINE_)
+{   
+}
+
 Request::~Request(){};
 Request::Request(const Request &other)
 {
@@ -60,17 +63,34 @@ bool Request::testRequest(const char *av)
                 if(!parseHeaderFields_())
                     return(false);
                 break;
-            case BODY_:
-                if(!parseBody_())
-                    return(false);
-                break;
             default:
                 break;
+            }
         }
-    }
-    
+    if (parse_status_ == BODY_)
+        if(!parseBody_())
+            return(false);
     std::cout<< buffer_ <<std::endl;  
     
     return(true);
     
+}
+
+int Request::getLineCRLF_()
+{
+    if (iss_.str().empty()) {
+        iss_.str(buffer_);
+    }
+
+    std::string chunk;
+    while (getline(iss_, chunk, '\n')) {
+        char last = chunk[chunk.length() - 1];
+        if(last == '\r' && !iss_.eof()) { // CRLF encoutered
+            line_ += chunk;
+            return 1;
+        }
+        line_ += "\n";
+    }
+    iss_.clear();
+    return 0;
 }

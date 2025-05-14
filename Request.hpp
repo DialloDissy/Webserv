@@ -62,12 +62,14 @@ class Request
         enum ParseStatus {
             REQUEST_LINE_,
             HEADER_FIELDS_,
-            BODY_
+            BODY_,
+            NONE_
         };
 
         int parse_status_;
 
         std::string line_, buffer_;
+        std::istringstream  iss_;
         
         int getLineCRLF_();
         
