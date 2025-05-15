@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/12 16:39:37 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/15 14:23:55 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,7 +14,10 @@
 #define BUFFER_SIZE 1024
 
 
-Request::Request(){};
+Request::Request(): parse_status_(REQUEST_LINE_)
+{   
+}
+
 Request::~Request(){};
 Request::Request(const Request &other)
 {
@@ -35,7 +38,7 @@ Request &Request::operator=(const Request &rhs)
 }
 
 
-bool Request::testRequest(const char *av)
+bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
     ssize_t read_fd;
@@ -46,19 +49,55 @@ bool Request::testRequest(const char *av)
     read_fd = read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
         return(false);
-    std::string buffer = buff;
-    
-    std::cout<< buffer <<std::endl;
+    buffer_ = buff;
 
-    std::istringstream iss(buffer);
-    
-    if(!parseRequestLine_(iss))
-        return(false);
-    if(!parseHeaderFields_(iss))
-        return(false);
-    if(!parseBody_(iss))
-        return(false);
+    int j = 0;
+    while (getLineCRLF_()) {
+
+        switch (parse_status_)
+        {
+            case REQUEST_LINE_:
+                // if(!parseRequestLine_())
+                    // return(false);
+                break;
+            case HEADER_FIELDS_:
+                // if(!parseHeaderFields_())
+                    // return(false);
+                break;
+            default:
+                break;
+        
+        }
+    std::cout<< "line " << j++ << ":" << line_ <<std::endl;  
+    line_.clear();
+        
+    }
+    if (parse_status_ == BODY_)
+      ;  // if(!parseBody_())
+        //     return(false);
+    // std::cout<< buffer_ <<std::endl;  
     
     return(true);
     
+}
+
+int Request::getLineCRLF_()
+{
+    if (iss_.str().empty()) {
+        iss_.str(buffer_);
+    }
+
+    std::string chunk;
+    while (getline(iss_, chunk, '\n')) {
+        line_ += chunk;
+        char last = chunk[chunk.length() - 1];
+        if(last == '^' && !iss_.eof()) { // CRLF reached
+            line_.erase(line_.length()-1);
+            return 1;
+        }
+        if(!iss_.eof())
+            line_ += '\n';
+    }
+    iss_.clear();
+    return 0;
 }
