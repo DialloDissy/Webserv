@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/12 16:39:37 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/15 14:23:55 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -38,7 +38,7 @@ Request &Request::operator=(const Request &rhs)
 }
 
 
-bool Request::testRequest(const char *av)
+bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
     ssize_t read_fd;
@@ -51,26 +51,31 @@ bool Request::testRequest(const char *av)
         return(false);
     buffer_ = buff;
 
+    int j = 0;
     while (getLineCRLF_()) {
 
         switch (parse_status_)
         {
             case REQUEST_LINE_:
-                if(!parseRequestLine_())
-                    return(false);
+                // if(!parseRequestLine_())
+                    // return(false);
                 break;
             case HEADER_FIELDS_:
-                if(!parseHeaderFields_())
-                    return(false);
+                // if(!parseHeaderFields_())
+                    // return(false);
                 break;
             default:
                 break;
+        
         }
+    std::cout<< "line " << j++ << ":" << line_ <<std::endl;  
+    line_.clear();
+        
     }
     if (parse_status_ == BODY_)
-        if(!parseBody_())
-            return(false);
-    std::cout<< buffer_ <<std::endl;  
+      ;  // if(!parseBody_())
+        //     return(false);
+    // std::cout<< buffer_ <<std::endl;  
     
     return(true);
     
@@ -84,12 +89,14 @@ int Request::getLineCRLF_()
 
     std::string chunk;
     while (getline(iss_, chunk, '\n')) {
+        line_ += chunk;
         char last = chunk[chunk.length() - 1];
-        if(last == '\r' && !iss_.eof()) { // CRLF reached
-            line_ += chunk;
+        if(last == '^' && !iss_.eof()) { // CRLF reached
+            line_.erase(line_.length()-1);
             return 1;
         }
-        line_ += "\n";
+        if(!iss_.eof())
+            line_ += '\n';
     }
     iss_.clear();
     return 0;

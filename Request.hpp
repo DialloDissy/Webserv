@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/12 16:36:25 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/15 12:57:35 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -44,7 +44,7 @@ class Request
         const std::string &getMethod() const { return method_;}
         const std::string &getHttpVersion() const { return http_version_; }
         const std::string &getRequestUri() const { return request_uri_; }
-        bool testRequest( const char *av);
+        bool testRequest(char const *av);
         
         
         
