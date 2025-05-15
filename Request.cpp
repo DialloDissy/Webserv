@@ -45,27 +45,26 @@ Request &Request::operator=(const Request &rhs)
 
 bool Request::parseRequestLine_()
 {
+
+    // Skipping CRLF
+    if (line_.empty())
+        return true;
+
     std::string token, request_line;
     std::istringstream iss(line_);
 
-    // Skipping CRLF
-
-
-    getline(iss, token, SP_);
-    method_ = token;
-    getline(iss, token, SP_);
-    request_uri_ = token;
-    getline(iss, token, CR_);
-    http_version_ = token;
-    getline(iss, token, LF_);
-    if (!token.empty()){
+    getline(iss, method_, SP_);
+    getline(iss, request_uri_, SP_);
+    getline(iss, http_version_);
+    if (!iss.eof()){
         return false;
     }
     std::cout << "Parsing result:" << std::endl;
-    std::cout << "  - method: " << method_ << std::endl;
-    std::cout << "  - request_uri: " << request_uri_ << std::endl;
-    std::cout << "  - http_version: " << http_version_ << std::endl;
+    std::cout << "  - method: '" << method_ << "'" << std::endl;
+    std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
+    std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
 
+    parse_status_ = HEADER_FIELDS_;
     return true;
 }
 
