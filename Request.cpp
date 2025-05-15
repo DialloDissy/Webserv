@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/14 15:15:14 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/15 18:29:39 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,7 +14,15 @@
 #define BUFFER_SIZE 1024
 
 
-Request::Request(){};
+Request::Request(): parse_status_(HEADER_FIELDS_) /// pour les tests
+{   
+}
+
+
+// Request::Request(): parse_status_(REQUEST_LINE_)
+// {   
+// }
+
 Request::~Request(){};
 Request::Request(const Request &other)
 {
@@ -34,161 +42,150 @@ Request &Request::operator=(const Request &rhs)
     return(*this);
 }
 
-
-static bool headerFieldLine(std::string  header_field)
-{
-    std::cout<<header_field<< std::endl;
-    std::string line;
-    int i = 0;
-    std::istringstream iss(header_field);
-    while(getline(iss,line,':'))
-    {
-        // while(iss>>line)
-        //     std::cout<<i++<<std::endl;
-        i++;
-    }
-    return(true);
-}
-
-static std::string addString(std::string add_token,std::string token)
-{
-    if(!add_token.empty())
-        return(add_token+'\n'+token);
-    else 
-        return(token);
-}
-
-
-// static bool doubleReturnLine(std::string token)
+// static bool findCRLine(std::string &token)
 // {
-//     if (!token.empty()) {
-//         char last = token.back();
-//         std::cout << last << std::endl;
-//         return (last == '\r');
-//     }
-//     return false;
-// }
-
-// split pk pas 
-
-static bool findCRLine(std::string &token)
-{
-        char last = token[token.length() - 1];
-        // std::cout<<last<<std::endl;
-        if(last == '^')
-        {
-            std::cout<< last << std::endl;
-            return(true);
-        }
-        return(false);
-}
-
-bool Request::parseHeaderFields_(std::istringstream &iss)
-{
-    std::string token;
-    // int count_crlf = 0;
-    // int i = 0;
-    std::string add_token ;
-    while(std::getline(iss, token,'\n'))
-    {
-        if (!token.empty())
-        {
-            if(token == "^")
-                break;
-            else if(findCRLine(token))
-            {
-                if(!headerFieldLine(token))
-                    return(false);
-                // add_token = token;
-            }
-            else
-            { 
-                add_token = addString(add_token, token); 
-                std::cout<<add_token<<std::endl;
-            }
-        }
-    }
-    return(true);
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// bool Request::parseHeaderFields_(std::istringstream &iss)
-// {
-//     std::string token;
-//     int count_crlf = 0;
-//     int i = 0;
-//     while(std::getline(iss, token,'^')) // a changer en \r
-//     {
-//         std::string line;
-//         int flag = 0;
-//         line += token;
-//         if(token.empty())
-//             flag = 1;
-//         i++;
-//         std::getline(iss,token,'\n');
-//         if(token.empty())
+//         char last = token[token.length() - 1];
+//         // std::cout<<last<<std::endl;
+//         if(last == '^')
 //         {
-//             count_crlf++;
-//             if (count_crlf == 2 && flag)
-//                 return false;
-//             else if (count_crlf == 2)
-//                 count_crlf = 0;
-//             if(count_crlf < 2 && !flag)
-//                 if(!headerFieldLine(line))
-//                     return(false);
-//             // count_crlf += 1;
-//             // if(count_crlf == 2)
-            
+//             std::cout<< last << std::endl;
+//             return(true);
 //         }
-//         else if (token[token.size() - 1] == '^'){
-//             line += 
-//         }
-            
-//     }
-//     return(true);
+//         return(false);
 // }
 
+bool Request::parseHeaderFields_()
+{
+    std::istringstream iss (line_);
+    std::string subchunk;
+    std::string token;
+    int count_word = 0;
+    int i = 0;
+    std::string token_key;
+    bool same_token_key = false;
+    
+    
+    if(line_.empty())
+    {
+        if(header_fields_.empty())
+                return(false);
+        else
+        {
+            parse_status_ = BODY_;
+            return (true);
+        }
+    } 
+    while(std::getline(iss, token,':'))
+    {
+        i ++;
+        // std::cout<<"le token numero :"<<i<<"  string numero : "<<token<<std::endl;
+        std::istringstream chunk(token);
+        while(chunk>>subchunk)
+            count_word++;
+        if(count_word != 1)
+            return (false);
+        if(i > 2)
+            return(false);
+        if(i == 1)
+        {
+            if(header_fields_.count(token) > 0)
+                same_token_key = true;
+            else 
+                header_fields_[token];
+            token_key = token;
+        }
+        else if(i == 2)
+        {
+            if(same_token_key)
+            {
+                header_fields_[token_key]+=",";
+                header_fields_[token_key]+= token;
+            }    
+            else 
+                header_fields_[token_key] = token;
+        }
+        // same_token_key = false;
+        // std::cout<<"count word  dans le token ["<<i<<"] :"<<count_word<<std::endl;
+        count_word = 0;
+        
+        // if(count_word != 1)
+        //     return(false);
+
+    }
+    // std::cout<<"-----------------------------------"<<std::endl;
+    return(true);
+}
 
 
 
 
-bool Request::testRequest(const char *av)
+bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
     ssize_t read_fd;
     int socket_fd = open(av,O_NONBLOCK , O_RDONLY );
     if(socket_fd < 0)
-        return(false);
-
+    return(false);
+    
     read_fd = read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
-        return(false);
-    std::string buffer (buff,read_fd);
+    return(false);
+    buffer_ = buff;
     
-    // std::cout<< buffer <<std::endl;
-
-    std::istringstream iss(buffer);
+    // int j = 0;
+    while (getLineCRLF_()) 
+    {
+        
+        switch (parse_status_)
+        {
+            case REQUEST_LINE_:
+                break;
+            // if(!parseRequestLine_())
+            // return(false);
+            case HEADER_FIELDS_:
+                if(!parseHeaderFields_())
+                    return(false);
+                default:
+                        break;
+            
+        }
+        // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
+        line_.clear();
+    }
+    std::map<std::string,std::string>::iterator it;
+    int a = 0;
+    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+    {
+        std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+        a++;
+    }
     
-    // if(!parseRequestLine_(iss))
+    if (parse_status_ == BODY_)
+    ;  // if(!parseBody_())
     //     return(false);
-    if(!parseHeaderFields_(iss))
-        return(false);
-    // if(!parseBody_(iss))
-    //     return(false);
+    // std::cout<< buffer_ <<std::endl;  
     
     return(true);
     
+}
+
+int Request::getLineCRLF_()
+{
+    if (iss_.str().empty()) {
+        iss_.str(buffer_);
+    }
+
+    std::string chunk;
+    while (getline(iss_, chunk, '\n')) {
+        line_ += chunk;
+        char last = chunk[chunk.length() - 1];
+        if(last == '^' && !iss_.eof()) { // CRLF reached
+            line_.erase(line_.length()-1);
+            return 1;
+        }
+        if(!iss_.eof())
+            line_ += '\n';
+    }
+    iss_.clear();
+    return 0;
 }
