@@ -55,6 +55,9 @@ bool Request::parseRequestLine_()
 
     getline(iss, method_, SP_);
     getline(iss, request_uri_, SP_);
+    if (!isValidURI(request_uri_)) {
+        return false;
+    }
     getline(iss, http_version_);
     if (!iss.eof()){ // there is something again after http_version
         return false;
