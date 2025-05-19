@@ -56,7 +56,16 @@ bool Request::parseRequestLine_()
     getline(iss, method_, SP_);
     getline(iss, request_uri_, SP_);
     getline(iss, http_version_);
-    if (!iss.eof()){
+    if (!iss.eof()){ // there is something again after http_version
+        return false;
+    }
+    std::istringstream iss_http_ver(http_version_);
+    getline(iss_http_ver, token, '/');
+    if (token != "HTTP") {
+        return false;
+    }
+    getline(iss_http_ver, token);
+    if (token != "1.1") {
         return false;
     }
     std::cout << "Parsing result:" << std::endl;
