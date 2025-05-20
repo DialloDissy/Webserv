@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/15 16:46:05 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/20 17:47:37 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -50,7 +50,8 @@ class Request
         
         
         
-    private:
+        
+        private:
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
         std::string method_;
@@ -59,19 +60,22 @@ class Request
         bool parseRequestLine_();
         bool parseHeaderFields_();
         bool parseBody_();
-
+        
         enum ParseStatus {
             REQUEST_LINE_,
             HEADER_FIELDS_,
             BODY_,
         };
-
+        
         int parse_status_;
         std::string line_, buffer_;
         std::istringstream  iss_;
         
         int getLineCRLF_();
         
-};
-
-#endif
+        static const std::string array_header_fields_[];
+        
+    };
+    
+    #endif
+    

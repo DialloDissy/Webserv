@@ -6,13 +6,37 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/20 15:05:56 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/20 19:23:29 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Request.hpp"
 #define BUFFER_SIZE 1024
 
+const std::string Request::array_header_fields_[] = 
+{
+    "Accept"
+    "Accept-Charset"
+    "Accept-Encoding"
+    "Accept-Language"
+    "Accept-Ranges"
+    "Allow"
+    "Cache-Control"
+    "Connection"
+    "Content-Encoding"
+    "Content-Language"
+    "If-Match"
+    "If-None-Match"
+    "Proxy-Authenticate"
+    "Trailer"
+    "Transfer-Encoding"
+    "Upgrade"
+    "Vary"
+    "Via"
+    "Warning"
+    "WWW-Authenticate"
+    "Expect"
+};
 
 Request::Request(): parse_status_(REQUEST_LINE_)
 {   
@@ -77,8 +101,8 @@ bool Request::parseHeaderFields_()
         std::istringstream chunk(token);
         while(chunk>>subchunk)
             count_word++;
-        if(count_word != 1)
-            return (false);
+        // if(count_word != 1)
+        //     return (false);
         if(i > 2)
             return(false);
         if(i == 1)
@@ -92,12 +116,34 @@ bool Request::parseHeaderFields_()
         }
         else if(i == 2)
         {
-        //     if(same_token_key)
-        //     {
-        //         header_fields_[token_key]+=",";
-        //         header_fields_[token_key]+= token;
-        //     }    
-            // else 
+            std::string second_word;
+            std::istringstream chunkvalue(token);
+            std::string third_word;
+            
+            chunkvalue >> subchunk>>second_word>>third_word;
+            
+            std::cout << "-------------:" << subchunk << std::endl;
+            
+            std::cout << "------------:" << second_word << std::endl;
+            std::cout << "------------:" << third_word << std::endl;
+            
+            
+            // while(chunkvalue>>subchunk)
+            // {
+            //     std::cout << "subchunk:" << subchunk << std::endl;
+            //     if(subchunk == "," )
+            //     {
+            //         std::streampos pos = iss.tellg();
+            //         std::string next_word;
+                    
+            //         std::cout << "Mot suivant : " << next_word << std::endl;
+            //         iss.seekg(pos);
+            //     }
+            // }
+                // return(false);
+            if(array_header_fields_->find(token_key) && count_word > 1 )
+                header_fields_[token_key]+= token;
+            else 
             header_fields_[token_key] = token;
         }
         // same_token_key = false;
