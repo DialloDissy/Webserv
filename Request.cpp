@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/15 18:29:39 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/20 15:05:56 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -57,7 +57,7 @@ bool Request::parseHeaderFields_()
     int count_word = 0;
     int i = 0;
     std::string token_key;
-    bool same_token_key = false;
+    // bool same_token_key = false;
     
     
     if(line_.empty())
@@ -84,20 +84,21 @@ bool Request::parseHeaderFields_()
         if(i == 1)
         {
             if(header_fields_.count(token) > 0)
-                same_token_key = true;
+                // same_token_key = true;
+                return(false);
             else 
                 header_fields_[token];
             token_key = token;
         }
         else if(i == 2)
         {
-            if(same_token_key)
-            {
-                header_fields_[token_key]+=",";
-                header_fields_[token_key]+= token;
-            }    
-            else 
-                header_fields_[token_key] = token;
+        //     if(same_token_key)
+        //     {
+        //         header_fields_[token_key]+=",";
+        //         header_fields_[token_key]+= token;
+        //     }    
+            // else 
+            header_fields_[token_key] = token;
         }
         // same_token_key = false;
         // std::cout<<"count word  dans le token ["<<i<<"] :"<<count_word<<std::endl;
