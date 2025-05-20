@@ -14,14 +14,9 @@
 #define BUFFER_SIZE 1024
 
 
-Request::Request(): parse_status_(HEADER_FIELDS_) /// pour les tests
+Request::Request(): parse_status_(REQUEST_LINE_)
 {   
 }
-
-
-// Request::Request(): parse_status_(REQUEST_LINE_)
-// {   
-// }
 
 Request::~Request(){};
 Request::Request(const Request &other)
@@ -114,10 +109,6 @@ bool Request::parseHeaderFields_()
     }
     // std::cout<<"-----------------------------------"<<std::endl;
     return(true);
-}
-
-
-
 
 bool Request::testRequest( char const *av)
 {
@@ -129,7 +120,7 @@ bool Request::testRequest( char const *av)
     
     read_fd = read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
-    return(false);
+      return(false);
     buffer_ = buff;
     
     // int j = 0;
@@ -161,7 +152,7 @@ bool Request::testRequest( char const *av)
     }
     
     if (parse_status_ == BODY_)
-    ;  // if(!parseBody_())
+      ;  // if(!parseBody_())
     //     return(false);
     // std::cout<< buffer_ <<std::endl;  
     
