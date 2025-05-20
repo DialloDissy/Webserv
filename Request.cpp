@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/15 14:23:55 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/15 18:29:39 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,7 +27,7 @@ Request::~Request(){};
 Request::Request(const Request &other)
 {
     *this = other;
-};
+}
 
 Request &Request::operator=(const Request &rhs)
 {
@@ -42,6 +42,80 @@ Request &Request::operator=(const Request &rhs)
     return(*this);
 }
 
+// static bool findCRLine(std::string &token)
+// {
+//         char last = token[token.length() - 1];
+//         // std::cout<<last<<std::endl;
+//         if(last == '^')
+//         {
+//             std::cout<< last << std::endl;
+//             return(true);
+//         }
+//         return(false);
+// }
+
+bool Request::parseHeaderFields_()
+{
+    std::istringstream iss (line_);
+    std::string subchunk;
+    std::string token;
+    int count_word = 0;
+    int i = 0;
+    std::string token_key;
+    bool same_token_key = false;
+    
+    
+    if(line_.empty())
+    {
+        if(header_fields_.empty())
+                return(false);
+        else
+        {
+            parse_status_ = BODY_;
+            return (true);
+        }
+    } 
+    while(std::getline(iss, token,':'))
+    {
+        i ++;
+        // std::cout<<"le token numero :"<<i<<"  string numero : "<<token<<std::endl;
+        std::istringstream chunk(token);
+        while(chunk>>subchunk)
+            count_word++;
+        if(count_word != 1)
+            return (false);
+        if(i > 2)
+            return(false);
+        if(i == 1)
+        {
+            if(header_fields_.count(token) > 0)
+                same_token_key = true;
+            else 
+                header_fields_[token];
+            token_key = token;
+        }
+        else if(i == 2)
+        {
+            if(same_token_key)
+            {
+                header_fields_[token_key]+=",";
+                header_fields_[token_key]+= token;
+            }    
+            else 
+                header_fields_[token_key] = token;
+        }
+        // same_token_key = false;
+        // std::cout<<"count word  dans le token ["<<i<<"] :"<<count_word<<std::endl;
+        count_word = 0;
+        
+        // if(count_word != 1)
+        //     return(false);
+
+    }
+    // std::cout<<"-----------------------------------"<<std::endl;
+    return(true);
+
+}
 
 bool Request::parseRequestLine_()
 {
@@ -74,37 +148,45 @@ bool Request::testRequest( char const *av)
     ssize_t read_fd;
     int socket_fd = open(av,O_NONBLOCK , O_RDONLY );
     if(socket_fd < 0)
-        return(false);
-
+    return(false);
+    
     read_fd = read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
-        return(false);
+      return(false);
     buffer_ = buff;
-
-    int j = 0;
-    while (getLineCRLF_()) {
-
+    
+    // int j = 0;
+    while (getLineCRLF_()) 
+    {
+        
         switch (parse_status_)
         {
             case REQUEST_LINE_:
                 if(!parseRequestLine_())
                     return(false);
+
                 break;
             case HEADER_FIELDS_:
-                // if(!parseHeaderFields_())
-                    // return(false);
-                break;
-            default:
-                break;
-        
+                if(!parseHeaderFields_())
+                    return(false);
+                default:
+                        break;
+            
         }
-    std::cout<< "line " << j++ << ":" << line_ <<std::endl;  
-    line_.clear();
-        
+        // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
+        line_.clear();
     }
+    std::map<std::string,std::string>::iterator it;
+    int a = 0;
+    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+    {
+        std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+        a++;
+    }
+    
     if (parse_status_ == BODY_)
       ;  // if(!parseBody_())
-        //     return(false);
+    //     return(false);
     // std::cout<< buffer_ <<std::endl;  
     
     return(true);
