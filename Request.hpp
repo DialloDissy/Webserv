@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/15 12:57:35 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/15 16:46:05 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,6 +31,7 @@
 # include <fcntl.h>
 # include <unistd.h>
 # include "utils.hpp"
+# include <cstring>
 
 class Request
 {
