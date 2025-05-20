@@ -159,17 +159,18 @@ bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
     ssize_t read_fd;
-    int socket_fd = open(av,O_NONBLOCK , O_RDONLY );
+    int socket_fd = ::open(av,O_NONBLOCK , O_RDONLY );
     if(socket_fd < 0)
     return(false);
     
-    read_fd = read(socket_fd,buff, BUFFER_SIZE);
+    read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
     if(read_fd < 0)
       return(false);
-    buffer_ = buff;
+    buffer_ = std::string(buff, read_fd);
+
     
     // int j = 0;
-    while (getLineCRLF_()) 
+    while (parse_status_ != BODY_ && getLineCRLF_()) 
     {
         
         switch (parse_status_)
@@ -182,12 +183,13 @@ bool Request::testRequest( char const *av)
             case HEADER_FIELDS_:
                 if(!parseHeaderFields_())
                     return(false);
-                default:
-                        break;
+            default:
+                break;
             
         }
         // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
         line_.clear();
+
     }
     std::map<std::string,std::string>::iterator it;
     int a = 0;
@@ -197,10 +199,16 @@ bool Request::testRequest( char const *av)
         a++;
     }
     
+    
     if (parse_status_ == BODY_)
-      ;  // if(!parseBody_())
+        std::cout<< "body"<<std::endl;  
+    ;  // if(!parseBody_())
     //     return(false);
-    // std::cout<< buffer_ <<std::endl;  
+    std::cout << "Yo!" << std::endl;
+    std::string line2;
+    while (getline(iss_, line2))  {
+        std::cout << line2 << std::endl;
+    }
     
     return(true);
     
