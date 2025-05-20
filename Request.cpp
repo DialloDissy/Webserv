@@ -14,6 +14,11 @@
 #define BUFFER_SIZE 1024
 
 
+const char  Request::SP_ = ' ';
+// const char  Request::CR_ = '\r';
+const char  Request::CR_ = '^';
+const char  Request::LF_ = '\n';
+
 Request::Request(): parse_status_(REQUEST_LINE_)
 {   
 }
@@ -112,6 +117,31 @@ bool Request::parseHeaderFields_()
 
 }
 
+bool Request::parseRequestLine_()
+{
+
+    // Skipping CRLF
+    if (line_.empty())
+        return true;
+
+    std::string token, request_line;
+    std::istringstream iss(line_);
+
+    getline(iss, method_, SP_);
+    getline(iss, request_uri_, SP_);
+    getline(iss, http_version_);
+    if (!iss.eof()){
+        return false;
+    }
+    std::cout << "Parsing result:" << std::endl;
+    std::cout << "  - method: '" << method_ << "'" << std::endl;
+    std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
+    std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
+
+    parse_status_ = HEADER_FIELDS_;
+    return true;
+}
+
 bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
@@ -132,9 +162,10 @@ bool Request::testRequest( char const *av)
         switch (parse_status_)
         {
             case REQUEST_LINE_:
+                if(!parseRequestLine_())
+                    return(false);
+
                 break;
-            // if(!parseRequestLine_())
-            // return(false);
             case HEADER_FIELDS_:
                 if(!parseHeaderFields_())
                     return(false);

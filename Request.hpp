@@ -72,6 +72,9 @@ class Request
         
         int getLineCRLF_();
         
+        static const char SP_;
+        static const char CR_;
+        static const char LF_;
 };
 
 #endif
