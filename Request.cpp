@@ -22,7 +22,7 @@ Request::~Request(){};
 Request::Request(const Request &other)
 {
     *this = other;
-};
+}
 
 Request &Request::operator=(const Request &rhs)
 {
@@ -109,6 +109,8 @@ bool Request::parseHeaderFields_()
     }
     // std::cout<<"-----------------------------------"<<std::endl;
     return(true);
+
+}
 
 bool Request::testRequest( char const *av)
 {
