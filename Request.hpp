@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/20 17:47:37 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/21 13:59:16 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -70,6 +70,7 @@ class Request
         int parse_status_;
         std::string line_, buffer_;
         std::istringstream  iss_;
+        int buffer_pos_;
         
         int getLineCRLF_();
         
