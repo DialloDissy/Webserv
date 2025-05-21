@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/21 15:59:19 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/21 16:01:02 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -273,7 +273,6 @@ int Request::getLineCRLF_()
             if (pos == std::string::npos) {
                 return 0;  // No complete line yet
             }
-            // std::cout<<"---------------"<<std::endl;
     line_ = buffer_.substr(buffer_pos_, pos - buffer_pos_);
     buffer_pos_ = pos + 2; // Skip over \r\n
     return 1;
