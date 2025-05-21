@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/21 16:03:12 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/21 16:11:39 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,27 +20,27 @@ const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
 const std::string Request::array_header_fields_[] = 
 {
-    "Accept"
-    "Accept-Charset"
-    "Accept-Encoding"
-    "Accept-Language"
-    "Accept-Ranges"
-    "Allow"
-    "Cache-Control"
-    "Connection"
-    "Content-Encoding"
-    "Content-Language"
-    "If-Match"
-    "If-None-Match"
-    "Proxy-Authenticate"
-    "Trailer"
-    "Transfer-Encoding"
-    "Upgrade"
-    "Vary"
-    "Via"
-    "Warning"
-    "WWW-Authenticate"
-    "Expect"
+    "Accept",
+    "Accept-Charset",
+    "Accept-Encoding",
+    "Accept-Language",
+    "Accept-Ranges",
+    "Allow",
+    "Cache-Control",
+    "Connection",
+    "Content-Encoding",
+    "Content-Language",
+    "If-Match",
+    "If-None-Match",
+    "Proxy-Authentic0ate",
+    "Trailer",
+    "Transfer-Encoding",
+    "Upgrade",
+    "Vary",
+    "Via",
+    "Warning",
+    "WWW-Authenticate",
+    "Expect",
 };
 
 Request::Request(): parse_status_(HEADER_FIELDS_),buffer_pos_ (0) /// pour les tests
@@ -191,16 +191,14 @@ bool Request::parseHeaderFields_()
 static bool isForbiddenChar(std::string &line_)
 {
     for (size_t i = 0; i < line_.size(); ++i) {
-    unsigned char c = line_[i];
-    if (c < 0x20 && c != 0x09) { // Allow only HT (\t)
-        return true; // Invalid character in line
+        unsigned char c = line_[i];
+        if (c < 0x20 && c != 0x09) { // Allow only HT (\t)
+            return true; // Invalid character in line
+        }
     }
-}
     return(false);
 }
 
-
-}
 
 bool Request::parseRequestLine_()
 {
