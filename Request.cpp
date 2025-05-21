@@ -43,7 +43,7 @@ const std::string Request::array_header_fields_[] =
     "Expect",
 };
 
-Request::Request(): parse_status_(HEADER_FIELDS_),buffer_pos_ (0) /// pour les tests
+Request::Request(): parse_status_(REQUEST_LINE_),buffer_pos_ (0) /// pour les tests
 {   
 }
 
@@ -95,10 +95,11 @@ static bool one_seperator_and_pos(std::string &line_,int &pos_seperator )
     return(true);  
 }
 
-static bool parsefirstString(std::string first_string,std::string line)
-{
+// static bool parsefirstString(std::string first_string,std::string line)
+// {
     
-}
+// }
+
 bool Request::parseHeaderFields_()
 {
     // std::istringstream iss (line_);
@@ -126,10 +127,10 @@ bool Request::parseHeaderFields_()
     std::cout<<pos_seperator<<std::endl;
 
     // first_string = line_.substr(0,pos_seperator);
-    if(!firstString( first_string ,line_))
-        return(false);
-    if(!parse_second_string(line_))
-        return(false);
+    // if(!firstString( first_string ,line_))
+    //     return(false);
+    // if(!parse_second_string(line_))
+    //     return(false);
     second_string = line_.substr(pos_seperator + 1,line_.size());
     std::cout<<first_string<<"--"<<second_string<<std::endl;
 
@@ -207,7 +208,7 @@ bool Request::parseRequestLine_()
     if (line_.empty())
         return true;
 
-    std::string token, request_line;
+    std::string token;
     std::istringstream iss(line_);
 
     getline(iss, method_, SP_);
@@ -215,17 +216,17 @@ bool Request::parseRequestLine_()
     if (!isValidURI(request_uri_)) {
         return false;
     }
-    getline(iss, http_version_);
+    getline(iss, token);
     if (!iss.eof()){ // there is something again after http_version
         return false;
     }
-    std::istringstream iss_http_ver(http_version_);
+    std::istringstream iss_http_ver(token);
     getline(iss_http_ver, token, '/');
     if (token != "HTTP") {
         return false;
     }
-    getline(iss_http_ver, token);
-    if (token != "1.1") {
+    getline(iss_http_ver, http_version_);
+    if (http_version_ != "1.1") {
         return false;
     }
     std::cout << "Parsing result:" << std::endl;
@@ -260,9 +261,9 @@ bool Request::testRequest( char const *av)
         {
             // std::cout<< "-----je suis la------"<<std::endl;
             case REQUEST_LINE_:
-            break;
-            // if(!parseRequestLine_())
-            // return(false);
+                if(!parseRequestLine_())
+                    return(false);
+                break;
             case HEADER_FIELDS_:
             {
                 // std::cout<<"----------------"<< line_<<std::endl;
@@ -270,7 +271,7 @@ bool Request::testRequest( char const *av)
                     return(false);
             }
             default:
-            break;
+                break;
             
         }
         // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
@@ -291,10 +292,10 @@ bool Request::testRequest( char const *av)
     ;  // if(!parseBody_())
     //     return(false);
     std::cout << "Yo!" << std::endl;
-    std::string line2;
-    while (getline(iss_, line2))  {
-        std::cout << line2 << std::endl;
-    }
+    // std::string line2;
+    // while (getline(iss_, line2))  {
+    //     std::cout << line2 << std::endl;
+    // }
     
     return(true);
     
@@ -319,10 +320,10 @@ int Request::getLineCRLF_()
             // }
             // iss_.clear();
             
-            size_t pos = buffer_.find("^\n", buffer_pos_); //changer ^ par /r
-            if (pos == std::string::npos) {
-                return 0;  // No complete line yet
-            }
+    size_t pos = buffer_.find("^\n", buffer_pos_); //changer ^ par /r
+    if (pos == std::string::npos) {
+        return 0;  // No complete line yet
+    }
     line_ = buffer_.substr(buffer_pos_, pos - buffer_pos_);
     buffer_pos_ = pos + 2; // Skip over \r\n
     return 1;

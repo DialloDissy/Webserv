@@ -70,14 +70,13 @@ class Request
         
         int parse_status_;
         std::string line_, buffer_;
-        std::istringstream  iss_;
         int buffer_pos_;
         
         int getLineCRLF_();
         
         static const std::string array_header_fields_[];
         
-            static const char SP_;
+        static const char SP_;
         static const char CR_;
         static const char LF_;
 };
