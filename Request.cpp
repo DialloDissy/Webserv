@@ -241,61 +241,65 @@ bool Request::parseRequestLine_()
 bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
-    ssize_t read_fd;
+    ssize_t read_fd = -1;
     int socket_fd = ::open(av,O_NONBLOCK , O_RDONLY );
     if(socket_fd < 0)
-    return(false);
+        return(false);
     
-    read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
-    if(read_fd < 0)
-      return(false);
-    buffer_ = std::string(buff, read_fd);
-
-    
-    // int j = 0;
-    while (parse_status_ != BODY_ && getLineCRLF_()) 
+    while (read_fd)
     {
-        if(isForbiddenChar(line_))
-            return(false);
-        switch (parse_status_)
+        read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
+        if(read_fd < 0)
+          return(false);
+        buffer_ += std::string(buff, read_fd);
+    
+        
+        // int j = 0;
+        while (parse_status_ != BODY_ && getLineCRLF_()) 
         {
-            // std::cout<< "-----je suis la------"<<std::endl;
-            case REQUEST_LINE_:
-                if(!parseRequestLine_())
-                    return(false);
-                break;
-            case HEADER_FIELDS_:
+            if(isForbiddenChar(line_))
+                return(false);
+            switch (parse_status_)
             {
-                // std::cout<<"----------------"<< line_<<std::endl;
-                if(!parseHeaderFields_())
-                    return(false);
+                // std::cout<< "-----je suis la------"<<std::endl;
+                case REQUEST_LINE_:
+                    if(!parseRequestLine_())
+                        return(false);
+                    break;
+                case HEADER_FIELDS_:
+                {
+                    // std::cout<<"----------------"<< line_<<std::endl;
+                    if(!parseHeaderFields_())
+                        return(false);
+                }
+                default:
+                    break;
+                
             }
-            default:
-                break;
-            
+            // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
+            line_.clear();
+    
         }
-        // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
-        line_.clear();
-
+        std::map<std::string,std::string>::iterator it;
+        int a = 0;
+        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        {
+            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+            a++;
+        }
+        
+        
+        if (parse_status_ == BODY_)
+            std::cout<< "body"<<std::endl;  
+        ;  // if(!parseBody_())
+        //     return(false);
+        std::cout << "Yo!" << std::endl;
+        // std::string line2;
+        // while (getline(iss_, line2))  {
+        //     std::cout << line2 << std::endl;
+        // }
+        
     }
-    std::map<std::string,std::string>::iterator it;
-    int a = 0;
-    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-    {
-        std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-        a++;
-    }
-    
-    
-    if (parse_status_ == BODY_)
-        std::cout<< "body"<<std::endl;  
-    ;  // if(!parseBody_())
-    //     return(false);
-    std::cout << "Yo!" << std::endl;
-    // std::string line2;
-    // while (getline(iss_, line2))  {
-    //     std::cout << line2 << std::endl;
-    // }
     
     return(true);
     
