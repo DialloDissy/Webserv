@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/21 16:11:39 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/21 18:38:01 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -78,7 +78,7 @@ Request &Request::operator=(const Request &rhs)
 //         return(false);
 // }
 
-static bool one_seperator_and_pos(std::string &line_,int &pos_seperator )
+static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
     int count_separator = 0;
     
@@ -87,7 +87,7 @@ static bool one_seperator_and_pos(std::string &line_,int &pos_seperator )
         if(line_[i]== ':')
         {
             count_separator += 1;
-            pos_seperator = i;
+            pos_separator = i;
         }
     }
     if(count_separator != 1)
@@ -95,45 +95,88 @@ static bool one_seperator_and_pos(std::string &line_,int &pos_seperator )
     return(true);  
 }
 
-static bool parsefirstString(std::string first_string,std::string line)
+static int countWords(const std::string& line) {
+   std::istringstream iss(line);
+   std::string word;
+   int nbr = 0;
+    
+    while(iss>>word)
+        nbr++;
+   
+    return(nbr);
+}
+
+static bool handleComma(std::string &second_string)
 {
     
+    for(unsigned long i = 0; i < second_string.size();i++)
+    {
+        while(isspace(second_string[i]))
+            i++;
+        if(second_string[i] != ',')
+            return(false);
+        if(second_string[ i + 1] == ',')
+            return(false);
+        
+    }
+    return(true);
+}
+
+static bool parseSecondString(std::string &second_string,std::string &first_string,int pos_separator,std::string line,const std::string array_fields[])
+{
+    int word = 0;
+    if(first_string.empty())
+    return(false);
+    second_string = line.substr(pos_separator + 1, line.size());
+    word = countWords(second_string);
+    if(word > 1)
+    {
+        std::cout<<"first string = "<<first_string<<std::endl;
+        if(array_fields->find(first_string) == std::string::npos)
+        return(false);
+        if(!handleComma(second_string))
+        return(false);
+    }    
+    return(true);
+}
+
+
+static bool parseFirstString(std::string &first_string,std::string line,int pos_separator)
+{
+    int word = 0;
+    first_string = line.substr(0,pos_separator);
+    word = countWords(first_string);
+    if(word != 1)
+    return false;
+    return(true);
 }
 bool Request::parseHeaderFields_()
 {
-    // std::istringstream iss (line_);
-    // std::string subchunk;
     std::string first_string;
     std::string second_string;
-    // int count_word = 0;
-    // int i = 0;
-    // std::string token_key;
-    // bool same_token_key = false;
-    int pos_seperator = 0;
+    int pos_separator = 0;
     if(line_.empty())
     {
         if(header_fields_.empty())
-                return(false);
+        return(false);
         else
         {
             parse_status_ = BODY_;
             return (true);
         }
     }
-
-    if(!one_seperator_and_pos(line_,pos_seperator))
+    if(!one_seperator_and_pos(line_,pos_separator))
+    return(false);
+    if(!parseFirstString( first_string ,line_,pos_separator))
+    return(false);
+    if(!parseSecondString(second_string,first_string,pos_separator,line_,array_header_fields_))
+    return(false);
+    if(header_fields_.count(first_string) > 0)
         return(false);
-    std::cout<<pos_seperator<<std::endl;
-
-    // first_string = line_.substr(0,pos_seperator);
-    if(!firstString( first_string ,line_))
-        return(false);
-    if(!parse_second_string(line_))
-        return(false);
-    second_string = line_.substr(pos_seperator + 1,line_.size());
-    std::cout<<first_string<<"--"<<second_string<<std::endl;
-
+    header_fields_[first_string] = second_string;
     
+    
+
     
     
     
