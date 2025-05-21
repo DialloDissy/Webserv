@@ -246,7 +246,7 @@ bool Request::testRequest( char const *av)
     if(socket_fd < 0)
         return(false);
     
-    while (read_fd)
+    while (parse_status_ != DONE_ && read_fd)
     {
         read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
         if(read_fd < 0)
@@ -255,7 +255,7 @@ bool Request::testRequest( char const *av)
     
         
         // int j = 0;
-        while (parse_status_ != BODY_ && getLineCRLF_()) 
+        while (parse_status_ < BODY_ && getLineCRLF_()) 
         {
             if(isForbiddenChar(line_))
                 return(false);

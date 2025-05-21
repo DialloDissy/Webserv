@@ -66,6 +66,7 @@ class Request
             REQUEST_LINE_,
             HEADER_FIELDS_,
             BODY_,
+            DONE_,
         };
         
         int parse_status_;
