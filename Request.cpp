@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/22 14:45:29 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/22 18:31:55 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -66,20 +66,11 @@ Request &Request::operator=(const Request &rhs)
     return(*this);
 }
 
-// static bool findCRLine(std::string &token)
-// {
-//         char last = token[token.length() - 1];
-//         // std::cout<<last<<std::endl;
-//         if(last == '^')
-//         {
-//             std::cout<< last << std::endl;
-//             return(true);
-//         }
-//         return(false);
-// }
+
 
 static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
+    // recuperer excatement la cle 
     int count_separator = 0;
     
     for(unsigned long i = 0;i<line_.size() ;i++)
@@ -94,7 +85,6 @@ static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
         return(false);
     return(true);  
 }
-
 static int countWords(const std::string& line) {
    std::istringstream iss(line);
    std::string word;
@@ -118,6 +108,8 @@ static bool handleComma(std::string &second_string)
 {
     std::istringstream iss(second_string);
     std::string line;
+    // if(word == 0)
+    //     return(true);
     while(getline(iss,line,','))
     {
         if(!is_non_whitespace_string(line))
@@ -128,21 +120,29 @@ static bool handleComma(std::string &second_string)
     return(true);
 }
 
-static bool parseSecondString(std::string &second_string,std::string &first_string,int pos_separator,std::string line,const std::string array_fields[])
+static bool parseSecondString(std::string &second_string,std::string &first_string,int pos_separator,std::string line,const std::string array_fields[],size_t size)
 {
     int word = 0;
     if(first_string.empty())
-    return(false);
+        return(false);
     second_string = line.substr(pos_separator + 1, line.size());
     word = countWords(second_string);
-    std::cout<<"first string = "<<first_string<<std::endl;
-    if(array_fields->find(first_string) != std::string::npos)
-    {
-        if(!handleComma(second_string))
+    if(word == 0)
+        return(true);
+    if(first_string == "Host")
+        if(word != 1)
             return(false);
+    for (size_t i = 0; i < size; ++i)
+    {
+        if (array_fields[i] == first_string)
+        {
+            if(!handleComma(second_string))
+            return(false);
+            break;
+        }
     }
-    else if(word > 1)
-        return(false);
+    
+
     return(true);
 }
 
@@ -150,10 +150,24 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
 static bool parseFirstString(std::string &first_string,std::string line,int pos_separator)
 {
     int word = 0;
-    first_string = line.substr(0,pos_separator);
+    int i = 0;
+    int last_occ = 0;
+    int first_occ = 0;
+    first_string = line.substr(i,pos_separator);
     word = countWords(first_string);
     if(word != 1)
-    return false;
+        return false;
+    while(isspace(first_string[i]))
+        i++;
+    first_occ = i;
+    while(first_string[i])
+    {
+        if(!isspace(first_string[i]))
+            last_occ++;
+        i++;
+    }
+    first_string = line.substr(first_occ,last_occ);
+    
     return(true);
 }
 bool Request::parseHeaderFields_()
@@ -161,6 +175,8 @@ bool Request::parseHeaderFields_()
     std::string first_string;
     std::string second_string;
     int pos_separator = 0;
+    size_t size = sizeof(Request::array_header_fields_) / sizeof(std::string);
+    int flag = false;
     if(line_.empty())
     {
         if(header_fields_.empty())
@@ -175,64 +191,32 @@ bool Request::parseHeaderFields_()
     return(false);
     if(!parseFirstString( first_string ,line_,pos_separator))
     return(false);
-    if(!parseSecondString(second_string,first_string,pos_separator,line_,array_header_fields_))
+    if(!parseSecondString(second_string,first_string,pos_separator,line_,array_header_fields_,size))
     return(false);
     if(header_fields_.count(first_string) > 0)
-        return(false);
-    header_fields_[first_string] = second_string;
-    
+    {
+        for (size_t i = 0; i < size; ++i)
+        {
+            if (array_header_fields_[i] == first_string)
+            {
+                if(is_non_whitespace_string(second_string))
+                {
+                    header_fields_[first_string]+= " , ";
+                    header_fields_[first_string]+= second_string;
+                }
+                flag = true;
+                break;
+            }
+        }
+        if(flag == false)
+            return(false);
+    }
+    else if (is_non_whitespace_string(second_string))
+        header_fields_[first_string] = second_string;
+    // else
+    //     header_fields_[first_string];
     
 
-    
-    
-    
-    // while(std::getline(iss, token,':'))
-    // {
-    //     i ++;
-    //     std::istringstream chunk(token);
-    //     while(chunk>>subchunk)
-    //         count_word++;
-    //     if(i > 2)
-    //         return(false);
-    //     if(i == 1)
-    //     {
-    //         if(header_fields_.count(token) > 0)
-    //             // same_token_key = true;
-    //             return(false);
-    //         else 
-    //             header_fields_[token];
-    //         token_key = token;
-    //     }
-    //     else if(i == 2)
-    //     {
-            
-            // while(chunkvalue>>subchunk)
-            // {
-            //     std::cout << "subchunk:" << subchunk << std::endl;
-            //     if(subchunk == "," )
-            //     {
-            //         std::streampos pos = iss.tellg();
-            //         std::string next_word;
-                    
-            //         std::cout << "Mot suivant : " << next_word << std::endl;
-            //         iss.seekg(pos);
-            //     }
-            // }
-                // return(false);
-        //     if(array_header_fields_->find(token_key) && count_word > 1 )
-        //         header_fields_[token_key]+= token;
-        //     else 
-        //     header_fields_[token_key] = token;
-        // }
-        // same_token_key = false;
-        // std::cout<<"count word  dans le token ["<<i<<"] :"<<count_word<<std::endl;
-        // count_word = 0;
-        
-        // if(count_word != 1)
-        //     return(false);
-
-    // }
-    // std::cout<<"-----------------------------------"<<std::endl;
     return(true);
 }
 
@@ -324,8 +308,10 @@ bool Request::testRequest( char const *av)
         }
         // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
         line_.clear();
-
+        
     }
+    // std::cout<<"je suis la"<<std::endl;
+
     std::map<std::string,std::string>::iterator it;
     int a = 0;
     for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
