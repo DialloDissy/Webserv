@@ -1,4 +1,4 @@
-Accept: hello , world^
+Accept: hello^
 Content-Type:application/x-www-form-urlencodedf^
 Content-Length:^
 Host: localhost ^

@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/21 18:38:01 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/22 14:45:29 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -106,19 +106,25 @@ static int countWords(const std::string& line) {
     return(nbr);
 }
 
+static bool is_non_whitespace_string(const std::string& str) 
+{
+    // Find first character that is not a space or tab
+    std::string::size_type pos = str.find_first_not_of(" \t");
+    // If no such character is found, string is all whitespace or empty
+    return pos != std::string::npos;
+}
+
 static bool handleComma(std::string &second_string)
 {
-    
-    for(unsigned long i = 0; i < second_string.size();i++)
+    std::istringstream iss(second_string);
+    std::string line;
+    while(getline(iss,line,','))
     {
-        while(isspace(second_string[i]))
-            i++;
-        if(second_string[i] != ',')
+        if(!is_non_whitespace_string(line))
             return(false);
-        if(second_string[ i + 1] == ',')
-            return(false);
-        
     }
+    if(line.empty())
+        return(false);
     return(true);
 }
 
@@ -129,14 +135,14 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
     return(false);
     second_string = line.substr(pos_separator + 1, line.size());
     word = countWords(second_string);
-    if(word > 1)
+    std::cout<<"first string = "<<first_string<<std::endl;
+    if(array_fields->find(first_string) != std::string::npos)
     {
-        std::cout<<"first string = "<<first_string<<std::endl;
-        if(array_fields->find(first_string) == std::string::npos)
-        return(false);
         if(!handleComma(second_string))
+            return(false);
+    }
+    else if(word > 1)
         return(false);
-    }    
     return(true);
 }
 
