@@ -200,6 +200,30 @@ static bool isForbiddenChar(std::string &line_)
     return(false);
 }
 
+static bool is_all_uppercase(const std::string& str) {
+    for (std::string::const_iterator it = str.begin(); it != str.end(); ++it) {
+        if (std::isalpha(*it) && !std::isupper(*it)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+ static bool isTChar(char c) {
+        return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
+                c == '!' || c == '#' || c == '$' || c == '%' ||
+                c == '&' || c == '\'' || c == '*' || c == '+' ||
+                c == '-' || c == '.' || c == '^' || c == '_' ||
+                c == '`' || c == '|' || c == '~');
+    }
+
+    static bool isTCharString(const std::string& s) {
+        for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
+            if (!isTChar(*it))
+                return false;
+        }
+        return true;
+    }
 
 bool Request::parseRequestLine_()
 {
@@ -212,6 +236,9 @@ bool Request::parseRequestLine_()
     std::istringstream iss(line_);
 
     getline(iss, method_, SP_);
+    if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
+        return false;
+    }
     getline(iss, request_uri_, SP_);
     if (!isValidURI(request_uri_)) {
         return false;
