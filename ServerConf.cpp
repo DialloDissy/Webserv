@@ -632,7 +632,11 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
         return route;
     }
     ss >> word >> std::ws;
-    if (word == "{" && !ss.eof()) {
+    if (word != "{") {
+        parse_state_ = PARSE_ERROR_;
+        return route;
+    }
+    else if (!ss.eof()) {
         parse_state_ = PARSE_ERROR_;
         return route;
     }
