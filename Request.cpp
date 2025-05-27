@@ -6,11 +6,12 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/22 18:31:55 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/27 17:40:46 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Request.hpp"
+#include "ServerConf.hpp"
 #define BUFFER_SIZE 1024
 
 

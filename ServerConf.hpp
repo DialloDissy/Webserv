@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/05 17:41:48 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/27 17:40:11 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -28,6 +28,7 @@
 # include <stdlib.h>
 # include <limits.h>
 
+
 class ServerConf
 {
     public:
@@ -42,7 +43,10 @@ class ServerConf
             public:
                 virtual const char*	what() const throw();
         };
-
+        
+        static const int  MAX_BODY_SIZE = 8192;
+        
+        
         // Keywords
 
         static const char* KEY_INDEX;
