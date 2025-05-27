@@ -19,6 +19,7 @@ const char  Request::SP_ = ' ';
 // const char  Request::CR_ = '\r';
 const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
+const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
 const std::string Request::array_header_fields_[] = 
 {
     "Accept",
@@ -35,7 +36,7 @@ const std::string Request::array_header_fields_[] =
     "If-None-Match",
     "Proxy-Authentic0ate",
     "Trailer",
-    "Transfer-Encoding",
+    TRANSFER_ENCODING_,
     "Upgrade",
     "Vary",
     "Via",
@@ -328,9 +329,34 @@ int Request::parseBody_()
     return DONE_;
 }   
 
-int Request::getBodyByTransferEncoding_()
+int Request::decodeChunked()
 {
     return 0;
+}
+
+bool    Request::parseTransferEncoding_()
+{
+    std::istringstream  iss(header_fields_[TRANSFER_ENCODING_]);
+    static const std::vector<std::string> valid_transfer_coding[] = {
+        "chunked",
+        "compress",
+        "deflate",
+        "gzip"
+    };
+
+    std::string token;
+    getline(iss, token, ',');
+    if (find())
+
+    return true;
+}
+
+int Request::getBodyByTransferEncoding_()
+{
+    if (!parseTransferEncoding_()) {
+		return ERROR_;
+	}
+	return decodeChunked();
 }
 
 int Request::getBodyByContentLength_()

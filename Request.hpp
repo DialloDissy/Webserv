@@ -78,6 +78,9 @@ class Request
         std::string line_, buffer_;
         
         int getLineCRLF_();
+
+        int decodeChunked();
+        bool    parseTransferEncoding_();
         int getBodyByTransferEncoding_();
         int getBodyByContentLength_();
         
@@ -86,6 +89,8 @@ class Request
         static const char SP_;
         static const char CR_;
         static const char LF_;
+
+        static const char*  TRANSFER_ENCODING_;
 };
     
     #endif
