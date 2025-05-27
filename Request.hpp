@@ -71,7 +71,6 @@ class Request
         
         int parse_status_;
         std::string line_, buffer_;
-        int buffer_pos_;
         
         int getLineCRLF_();
         

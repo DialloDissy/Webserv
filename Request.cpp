@@ -56,7 +56,7 @@ namespace http_io {
     // You can add more manipulators here in the future.
 }
 
-Request::Request(): parse_status_(REQUEST_LINE_),buffer_pos_ (0) /// pour les tests
+Request::Request(): parse_status_(REQUEST_LINE_)
 {   
 }
 
@@ -398,12 +398,12 @@ int Request::getLineCRLF_()
             // }
             // iss_.clear();
             
-    size_t pos = buffer_.find("^\n", buffer_pos_); //changer ^ par /r
+    size_t pos = buffer_.find("^\n"); //changer ^ par /r
     if (pos == std::string::npos) {
         return 0;  // No complete line yet
     }
-    line_ = buffer_.substr(buffer_pos_, pos - buffer_pos_);
-    buffer_pos_ = pos + 2; // Skip over \r\n
+    line_ = buffer_.substr(0, pos);
+    buffer_.erase(0, pos + 2);
     return 1;
 
 }
