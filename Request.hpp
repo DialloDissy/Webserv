@@ -67,6 +67,9 @@ class Request
             HEADER_FIELDS_,
             BODY_,
             DONE_,
+        };
+
+        enum ParseBodyStatus {
             ERROR_,
             NEED_MORE_DATA_
         };
