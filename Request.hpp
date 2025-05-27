@@ -60,19 +60,23 @@ class Request
         std::string request_uri_;
         bool parseRequestLine_();
         bool parseHeaderFields_();
-        bool parseBody_();
+        int parseBody_();
         
         enum ParseStatus {
             REQUEST_LINE_,
             HEADER_FIELDS_,
             BODY_,
             DONE_,
+            ERROR_,
+            NEED_MORE_DATA_
         };
         
         int parse_status_;
         std::string line_, buffer_;
         
         int getLineCRLF_();
+        int getBodyByTransferEncoding_();
+        int getBodyByContentLength_();
         
         static const std::string array_header_fields_[];
         

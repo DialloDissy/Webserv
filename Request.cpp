@@ -312,6 +312,31 @@ bool Request::parseRequestLine_()
     return true;
 }
 
+int Request::parseBody_()
+{
+	if (header_fields_.count("Transfer-Encoding")
+        && header_fields_.count("Content-Length")) {
+		return ERROR_;
+	}
+	if (header_fields_.count("Transfer-Encoding")) {
+		return getBodyByTransferEncoding_();
+	}
+	else if (header_fields_.count("Transfer-Encoding")) {
+		return getBodyByContentLength_();
+	}
+    return DONE_;
+}   
+
+int Request::getBodyByTransferEncoding_()
+{
+    return 0;
+}
+
+int Request::getBodyByContentLength_()
+{
+    return 0;
+}
+
 bool Request::testRequest( char const *av)
 {
     char buff[BUFFER_SIZE];
@@ -363,10 +388,11 @@ bool Request::testRequest( char const *av)
         }
         
         
-        if (parse_status_ == BODY_)
+        if (parse_status_ == BODY_) {
+            if(parseBody_() == ERROR_)
+                return(false);
+        }
             std::cout<< "body"<<std::endl;  
-        ;  // if(!parseBody_())
-        //     return(false);
         std::cout << "Yo!" << std::endl;
         // std::string line2;
         // while (getline(iss_, line2))  {
