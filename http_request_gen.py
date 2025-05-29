@@ -4,12 +4,26 @@
 with open("http_request2", "wb") as f:
     # ^ = \r and we'll inject real control chars
     content = (
-        b"GE\x05T / HTTP/1.1^\n"
+        b"GET / HTTP/1.1^\n"
         b"Content-Type: application/x-www-form-urlencodedMORE-STUFF^\n"
-        b"Content-Length:\x01^\n"
         b"Host: localhost^\n"
-        b"Connection: easy , money^\n"
-        b"\n"
+        b"Transfer-Encoding: chunked^\n"
+        b"Connection    : easy , money^\n"
+        b"^\n"
+        b"6^\n"
+        b"Hel\x05lo^\n"
+        b"6^\n"
+        b" world^\n"
+        b"1e^\n"
+        b"This is a chunk of exactly 30!^\n"
+        b"6^\n"
+        b" wor^\n^\n"
+        b"0^\n"
+        b"Accept: lol^\n"
+        b"Host: Salut^\n"
+        b"Accept: mdr^\n"
+        b"Bonjour: 5bonjour^\n"
+        b"^\n"
     )
     # Replace ^ with actual \r
     # content = content.replace(b"^", b"\r")

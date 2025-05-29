@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/29 03:07:59 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/05/29 04:38:04 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,7 +22,7 @@ const char  Request::LF_ = '\n';
 const char*  Request::OWS_ = " \t";
 const char*  Request::CRLF_ = "^\n";
 const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
-const char* Request::CHUNKED_= "Chunked";
+const char* Request::CHUNKED_= "chunked";
 const std::string Request::array_header_fields_[] = 
 {
     "Accept",
@@ -326,10 +326,7 @@ int Request::parseBody_()
 	if (header_fields_.count("Transfer-Encoding")) {
 		return getBodyByTransferEncoding_();
 	}
-	else if (header_fields_.count("Transfer-Encoding")) {
-		return getBodyByContentLength_();
-	}
-    return DONE_;
+    return getBodyByContentLength_();
 }   
 
 bool    Request::parseBodyChunkReadSize_(int& status)
@@ -340,7 +337,7 @@ bool    Request::parseBodyChunkReadSize_(int& status)
         return status = NEED_MORE_DATA_, false;
     }
     // extract and consume the size line
-    std::string line = buffer_.substr(index_crlf);
+    std::string line = buffer_.substr(0, index_crlf);
     buffer_.erase(0, index_crlf + 2);
     std::istringstream  iss(line);
     std::string token;
@@ -349,12 +346,14 @@ bool    Request::parseBodyChunkReadSize_(int& status)
         // respond 400 Bad Request
         return status = ERROR_, false;
     }
+        // std::cout << token << std::endl;
     // parse hex; reject on error
     if (!extractHex(token, chunk_size_)) {
         // respond 400 Bad Request
         return status = ERROR_, false;
 
     }
+        // std::cout << "chunk size: " << chunk_size_ << std::endl;
     // decide next state
     decode_state_ = (chunk_size_ > 0 ? READ_DATA_ : READ_TRAILER_);
     return true;
@@ -369,15 +368,22 @@ bool    Request::parseBodyChunkData_(int& status)
     }
     
     // extract data
-    std::string data_chunk = buffer_.substr(chunk_size_);
+    if (message_body_.length() + chunk_size_ > ServerConf::MAX_BODY_SIZE) {
+        // respond  413 Payload Too Large
+        return status = ERROR_, false;
+    }
+    std::string data_chunk = buffer_.substr(0, chunk_size_);
     if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
         // respond 400 Bad Request
         return status = ERROR_, false;
     }
 
     // append and accumulate length
-    message_body_ += std::string(data_chunk, chunk_size_);
-    
+        // std::cout << "data chunk: " << data_chunk << std::endl;
+    message_body_.append(data_chunk.data(), chunk_size_);
+        // std::cout << "message body length: " << message_body_.length() << std::endl;
+        // std::cout << "message body: " << message_body_ << std::endl;
+     
     // remove consumed bytes
     buffer_.erase(0, chunk_size_ + 2);
     
@@ -440,7 +446,6 @@ bool Request::isAllowedTrailerHeader_(const std::string& line) {
     return true;  // everything else is permitted
 }
 
-
 bool    Request::parseBodyChunkTrailer_(int& status)
 {
     //─── STEP 3: Read trailers ──────────────────────────────
@@ -449,12 +454,17 @@ bool    Request::parseBodyChunkTrailer_(int& status)
         return status = NEED_MORE_DATA_, false;
     }
     
-    std::string line = buffer_.substr(index_crlf);
+    std::string line = buffer_.substr(0, index_crlf);
     buffer_.erase(0, index_crlf + 2);
 
     if (line.empty()) {
         decode_state_ = READ_DONE_;
-        return true;
+        parse_status_ = DONE_;
+        return false;
+    }
+    if (isForbiddenChar(line)) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
     }
     
     if (isAllowedTrailerHeader_(line)) {
@@ -468,8 +478,6 @@ bool    Request::parseBodyChunkTrailer_(int& status)
     return true;
 
 }
-
-
 
 bool    Request::parseBodyChunkFinalRoutine_(int& status) {
     //─── STEP 4: Finalize ──────────────────────────────────
@@ -513,9 +521,8 @@ bool Request::parseTransferEncoding_(int& status) {
         return status = ERROR_, false;
     }
 
-    return true;
+    return decode_state_ = READ_SIZE_, true;
 }
-
 
 int Request::getBodyByTransferEncoding_()
 {
@@ -590,10 +597,10 @@ bool Request::testRequest( char const *av)
         
         
         if (parse_status_ == BODY_) {
+            std::cout<< "body"<<std::endl;  
             if(parseBody_() == ERROR_)
                 return(false);
         }
-            std::cout<< "body"<<std::endl;  
         std::cout << "Yo!" << std::endl;
         // std::string line2;
         // while (getline(iss_, line2))  {
@@ -602,6 +609,23 @@ bool Request::testRequest( char const *av)
         
     }
     
+    std::cout << "message body: ";
+    for (size_t i = 0; i < message_body_.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(message_body_[i]);
+        if (isprint(c)) {
+            std::cout << message_body_[i];
+        } else {
+            printf("\\x%02X", c);
+        }
+    }
+    std::cout << std::endl;
+        std::map<std::string,std::string>::iterator it;
+        int a = 0;
+        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        {
+            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+            a++;
+        }
     return(true);
     
 }
