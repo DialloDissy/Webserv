@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/27 17:40:46 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/29 02:08:42 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,7 +19,10 @@ const char  Request::SP_ = ' ';
 // const char  Request::CR_ = '\r';
 const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
+const char*  Request::OWS_ = " \t";
+const char*  Request::CRLF_ = "^\n";
 const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
+const char* Request::CHUNKED_= "Chunked";
 const std::string Request::array_header_fields_[] = 
 {
     "Accept",
@@ -58,7 +61,7 @@ namespace http_io {
     // You can add more manipulators here in the future.
 }
 
-Request::Request(): parse_status_(REQUEST_LINE_)
+Request::Request(): parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0)
 {   
 }
 
@@ -329,34 +332,147 @@ int Request::parseBody_()
     return DONE_;
 }   
 
-int Request::decodeChunked()
+// state         ← READ_SIZE
+// chunk_size    ← 0
+// decoded_body  ← ""       // accumulator for the un-chunked data
+// total_length  ← 0
+// buffer        ← ""       // bytes received so far
+
+bool    Request::parseBodyChunkReadSize_(int& status)
 {
-    return 0;
+    //─── STEP 1: Read “chunk-size” line ───────────────────────
+    size_t index_crlf = buffer_.find(CRLF_);
+    if (index_crlf == std::string::npos) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    // extract and consume the size line
+    std::string line = buffer_.substr(index_crlf);
+    buffer_.erase(0, index_crlf + 2);
+    std::istringstream  iss(line);
+    std::string token;
+    getline(iss, token, ';'); // we don't check grammar after the ; since we ignore after it
+    if (!std::isalnum(token[0])) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+    // parse hex; reject on error
+    if (!extractHex(token, chunk_size_)) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+
+    }
+    // decide next state
+    decode_state_ = (chunk_size_ > 0 ? READ_DATA_ : READ_TRAILER_);
+    return true;
 }
 
-bool    Request::parseTransferEncoding_()
+bool    Request::parseBodyChunkData_(int& status)
 {
-    std::istringstream  iss(header_fields_[TRANSFER_ENCODING_]);
-    static const std::vector<std::string> valid_transfer_coding[] = {
-        "chunked",
-        "compress",
-        "deflate",
-        "gzip"
-    };
+    //─── STEP 2: Read chunk-data ────────────────────────────
+    // need chunk_size bytes + trailing CRLF
+    if (buffer_.length() < chunk_size_ + 2) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    
+    // extract data
+    std::string data_chunk = buffer_.substr(chunk_size_);
+    if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
 
+    // append and accumulate length
+    message_body_ += std::string(data_chunk, chunk_size_);
+    
+    // remove consumed bytes
+    buffer_.erase(0, chunk_size_ + 2);
+    
+    // loop back for next chunk-size
+    decode_state_ = READ_SIZE_;
+    return true;
+}
+
+
+
+      //─── STEP 3: Read trailers ──────────────────────────────
+      case READ_TRAILER:
+        if buffer does not contain "\r\n":
+          return NEED_MORE_DATA
+
+        line   ← substring(buffer, 0, indexOf(buffer, "\r\n"))
+        buffer ← substring(buffer, indexOf(buffer, "\r\n") + 2)
+
+        if line is empty:
+          // end of trailers
+          state ← DONE
+          break loop
+
+        if isAllowedTrailerHeader(line):
+          appendTrailer(line)
+        // else ignore unknown trailer
+        continue loop
+
+
+      //─── STEP 4: Finalize ──────────────────────────────────
+      case DONE:
+        // set Content-Length and clean up TE/Trailer headers
+        headers["Content-Length"]        ← toString(total_length)
+        removeValue(headers["Transfer-Encoding"], "chunked")
+        removeHeader(headers, "Trailer")
+        return SUCCESS
+
+  end loop
+}
+
+bool Request::parseTransferEncoding_(int& status) {
+    std::string raw = header_fields_[TRANSFER_ENCODING_];
+    std::istringstream iss(raw);
     std::string token;
-    getline(iss, token, ',');
-    if (find())
+    int count = 0;
+
+    while (std::getline(iss, token, ',')) {
+        token = lowerStr(trim(token, OWS_));  // drop OWS and downcase
+
+        // If it's not exactly "chunked", we don't support it
+        if (token != CHUNKED_) {
+            // unsupported transfer-coding
+            // respond(501, "Not Implemented");
+            return status = ERROR_, false;
+        }
+
+        count++;
+        // If they ever specify chunked more than once, that's a 400
+        if (count > 1) {
+            // respond(400, "Bad Request");
+            return status = ERROR_, false;
+        }
+    }
+
+    // Must have exactly one "chunked"
+    if (count == 0) {
+        // TE header present but no chunked coding → 400
+        // respond(400, "Bad Request");
+        return status = ERROR_, false;
+    }
 
     return true;
 }
 
+
 int Request::getBodyByTransferEncoding_()
 {
-    if (!parseTransferEncoding_()) {
-		return ERROR_;
-	}
-	return decodeChunked();
+    static const bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
+        &Request::parseTransferEncoding_,
+        &Request::parseBodyChunkReadSize_,
+        &Request::parseBodyChunkData_,
+        &Request::parseBodyChunkTrailer_,
+        &Request::parseBodyChunkFinalRoutine_
+    };
+
+    int status;
+    while (decode_routine[decode_state_](status));
+
+    return status;
 }
 
 int Request::getBodyByContentLength_()

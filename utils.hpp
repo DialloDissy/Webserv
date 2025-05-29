@@ -4,5 +4,21 @@
 #include <string>
 
 bool isValidURI(const std::string& uri);
+std::string trim(const std::string& s, const char* charset);
+std::string trim(const std::string& s, const std::string& charset);
+std::string lowerStr(const std::string& s);
+
+template<typename T>
+bool extractHex(const std::string& hexString, T& result) {
+    std::stringstream ss;
+    ss << std::hex << hexString; // Put the string into the stringstream and set hex mode
+
+    ss >> result;
+
+    if (ss.fail() || !ss.eof()) {
+        return false; // Conversion failed or extra characters present
+    }
+    return true; // Conversion successful
+}
 
 #endif

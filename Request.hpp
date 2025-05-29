@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.hpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/21 16:04:41 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/05/29 02:09:20 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -32,6 +32,7 @@
 # include <unistd.h>
 # include "utils.hpp"
 # include <cstring>
+# include <algorithm>
 
 class Request
 {
@@ -71,17 +72,32 @@ class Request
 
         enum ParseBodyStatus {
             ERROR_,
-            NEED_MORE_DATA_
+            NEED_MORE_DATA_,
+        };
+
+        enum ParseBodyChunkStatus {
+            READ_ENCODING_,
+            READ_SIZE_,
+            READ_DATA_,
+            READ_TRAILER_,
+            READ_DONE_,
+            NB_DECODE_STATE_
         };
         
         int parse_status_;
+        int decode_state_;
+        unsigned int chunk_size_;
         std::string line_, buffer_;
         
         int getLineCRLF_();
 
-        int decodeChunked();
-        bool    parseTransferEncoding_();
+        bool    parseTransferEncoding_(int& status);
+        bool    parseBodyChunkReadSize_(int& status);
+        bool    parseBodyChunkTrailer_(int& status);
+        bool    parseBodyChunkData_(int& status);
+        bool    parseBodyChunkFinalRoutine_(int& status);
         int getBodyByTransferEncoding_();
+
         int getBodyByContentLength_();
         
         static const std::string array_header_fields_[];
@@ -89,8 +105,11 @@ class Request
         static const char SP_;
         static const char CR_;
         static const char LF_;
-
+        
+        static const char* OWS_;
+        static const char* CRLF_;
         static const char*  TRANSFER_ENCODING_;
+        static const char*  CHUNKED_;
 };
     
     #endif
