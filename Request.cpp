@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/29 02:08:42 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/05/29 03:07:59 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -332,12 +332,6 @@ int Request::parseBody_()
     return DONE_;
 }   
 
-// state         ← READ_SIZE
-// chunk_size    ← 0
-// decoded_body  ← ""       // accumulator for the un-chunked data
-// total_length  ← 0
-// buffer        ← ""       // bytes received so far
-
 bool    Request::parseBodyChunkReadSize_(int& status)
 {
     //─── STEP 1: Read “chunk-size” line ───────────────────────
@@ -392,36 +386,100 @@ bool    Request::parseBodyChunkData_(int& status)
     return true;
 }
 
+bool Request::isAllowedTrailerHeader_(const std::string& line) {
+    // (normalized to lower-case before calling this)
+    static const char* forbidden[] = {
+        // — Message framing (RFC 7230 § 4.1):
+        "transfer-encoding",
+        "content-length",
+
+        // — Routing (RFC 7230 § 5.4):
+        "host",
+
+        // — Request modifiers / conditional (RFC 7231 § 5):
+        "if-match",
+        "if-none-match",
+        "if-modified-since",
+        "if-unmodified-since",
+        "if-range",
+
+        // — Authentication (RFC 7235):
+        "authorization",
+        "proxy-authorization",
+        "www-authenticate",
+        "proxy-authenticate",
+        // — Cookies (RFC 6265):
+        "cookie",
+        "set-cookie",
+
+        // — Response control data (RFC 7231 § 7.1):
+        "cache-control",
+        "expires",
+        "age",
+        "warning",
+
+        // — Payload processing (RFC 7231 § 3.1.2.1):
+        "content-encoding",
+        "content-type",
+        "content-range",
+
+        // — The Trailer header itself
+        "trailer"
+    };
+    static const size_t n = sizeof(forbidden)/sizeof(*forbidden);
+
+    std::istringstream  iss(line);
+    std::string name;
+    getline(iss, name, ':');
+    name = lowerStr(name);
+    for (size_t i = 0; i < n; ++i) {
+        if (name == forbidden[i]) {
+            return false;  // not allowed in a trailer
+        }
+    }
+    return true;  // everything else is permitted
+}
 
 
-      //─── STEP 3: Read trailers ──────────────────────────────
-      case READ_TRAILER:
-        if buffer does not contain "\r\n":
-          return NEED_MORE_DATA
+bool    Request::parseBodyChunkTrailer_(int& status)
+{
+    //─── STEP 3: Read trailers ──────────────────────────────
+    size_t index_crlf = buffer_.find(CRLF_);
+    if (index_crlf == std::string::npos) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    
+    std::string line = buffer_.substr(index_crlf);
+    buffer_.erase(0, index_crlf + 2);
 
-        line   ← substring(buffer, 0, indexOf(buffer, "\r\n"))
-        buffer ← substring(buffer, indexOf(buffer, "\r\n") + 2)
+    if (line.empty()) {
+        decode_state_ = READ_DONE_;
+        return true;
+    }
+    
+    if (isAllowedTrailerHeader_(line)) {
+        line_ = line;
+        if (!parseHeaderFields_()) {
+            // respond 400 Bad Request
+            return status = ERROR_, false;
+        }
+    }
+    // else ignore unknown trailer
+    return true;
 
-        if line is empty:
-          // end of trailers
-          state ← DONE
-          break loop
-
-        if isAllowedTrailerHeader(line):
-          appendTrailer(line)
-        // else ignore unknown trailer
-        continue loop
+}
 
 
-      //─── STEP 4: Finalize ──────────────────────────────────
-      case DONE:
-        // set Content-Length and clean up TE/Trailer headers
-        headers["Content-Length"]        ← toString(total_length)
-        removeValue(headers["Transfer-Encoding"], "chunked")
-        removeHeader(headers, "Trailer")
-        return SUCCESS
 
-  end loop
+bool    Request::parseBodyChunkFinalRoutine_(int& status) {
+    //─── STEP 4: Finalize ──────────────────────────────────
+    // set Content-Length and clean up TE/Trailer headers
+    header_fields_["Content-Length"] =  nbrToStr(message_body_.length());
+    header_fields_["Transfer-Encoding"].clear();
+    // We could check message body integrety by checking if header field listed in Trailer are present
+    header_fields_.erase("Trailer");
+
+    return status = DONE_, true;
 }
 
 bool Request::parseTransferEncoding_(int& status) {
@@ -461,7 +519,7 @@ bool Request::parseTransferEncoding_(int& status) {
 
 int Request::getBodyByTransferEncoding_()
 {
-    static const bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
+    static bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
         &Request::parseTransferEncoding_,
         &Request::parseBodyChunkReadSize_,
         &Request::parseBodyChunkData_,
@@ -470,7 +528,7 @@ int Request::getBodyByTransferEncoding_()
     };
 
     int status;
-    while (decode_routine[decode_state_](status));
+    while ((this->*decode_routine[decode_state_])(status));
 
     return status;
 }

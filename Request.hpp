@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/29 02:09:20 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/05/29 03:00:11 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -93,6 +93,7 @@ class Request
 
         bool    parseTransferEncoding_(int& status);
         bool    parseBodyChunkReadSize_(int& status);
+        bool    isAllowedTrailerHeader_(const std::string& line);
         bool    parseBodyChunkTrailer_(int& status);
         bool    parseBodyChunkData_(int& status);
         bool    parseBodyChunkFinalRoutine_(int& status);

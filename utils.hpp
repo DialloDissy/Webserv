@@ -2,6 +2,7 @@
 # define UTILS_HPP
 
 #include <string>
+#include <sstream>
 
 bool isValidURI(const std::string& uri);
 std::string trim(const std::string& s, const char* charset);
@@ -19,6 +20,14 @@ bool extractHex(const std::string& hexString, T& result) {
         return false; // Conversion failed or extra characters present
     }
     return true; // Conversion successful
+}
+
+// Generic function to convert any numeric type to string
+template <typename T>
+std::string nbrToStr(T value) {
+    std::ostringstream oss;
+    oss << value;
+    return oss.str();
 }
 
 #endif
