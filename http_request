@@ -3,6 +3,14 @@
 ^
 P  /img/r3r3     HTTP/1.1^
 Content-Type:application/x-www-form-urlencodedf fdfsd fdsfds^
-Content-Length:^
+Content-Length:       20^
 Host: localhost ^
+Transfer-Encoding: chunked^
 Connection: easy , money^
+^
+5^
+Hello^
+6^
+ world^
+0^
+^
