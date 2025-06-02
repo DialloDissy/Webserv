@@ -6,13 +6,13 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/02 18:14:29 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/02 20:53:28 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Request.hpp"
 #include "ServerConf.hpp"
-#define BUFFER_SIZE 1024
+#define BUFFER_SIZE 4000
 
 
 const char  Request::SP_ = ' ';
@@ -57,7 +57,7 @@ namespace http_io {
     // You can add more manipulators here in the future.
 }
 
-Request::Request(): parse_status_(REQUEST_LINE_)
+Request::Request(): parse_status_(REQUEST_LINE_),byte_needed_(0)
 {   
 }
 
@@ -332,16 +332,22 @@ static bool is_all_uppercase(const std::string& str) {
 
 static long stringToInt(const std::string& str) 
 {
+    int i  = 0;
+    
+    while(isspace(str[i]))
+        i++;
+    if(!isdigit(str[i]))
+        return(-1);
     std::istringstream iss(str);
     long result;
     iss >> result;
-
     // Vérifie si la conversion a échoué
-    if (iss.fail()) {
+    if (iss.fail() || !iss.eof()) 
+    {
         std::cerr << "Erreur de conversion: '" << str << "'" << std::endl;
-        return 0;  
+        return (-1);  
     }
-    return result;
+    return (result);
 }
 
 int Request::getBodyByTransferEncoding_()
@@ -351,11 +357,28 @@ int Request::getBodyByTransferEncoding_()
         
 int Request::getBodyByContentLength_()
 {
-    unsigned long content_length = 0;
-    content_length = stringToInt(header_fields_["Content-Length"]);
-    message_body_ = buffer_.substr(0,content_length);
-    buffer_ = buffer_.erase(0,content_length);
-    // if(buffer_length > content_length)
+    int buffer_length = 0;
+    if(byte_needed_ == 0)
+    {
+        byte_needed_ = stringToInt(header_fields_["Content-Length"]);
+        if(byte_needed_ < 0 || byte_needed_ > ServerConf::MAX_BODY_SIZE)
+            return(0);
+    }
+    buffer_length = buffer_.size();
+    std::cout<<"buffer length :"<<buffer_length<<std::endl;
+    std::cout<<"content length :"<<byte_needed_<<std::endl;
+    if(buffer_length < byte_needed_)
+    {
+        message_body_ += buffer_.substr(0,buffer_length);
+        byte_needed_ -= buffer_length; 
+        buffer_ = buffer_.erase(0,buffer_length);
+        
+        return(1);
+    }
+    std::cout<<"buffer length :"<<buffer_length<<std::endl;
+    std::cout<<"content length :"<<byte_needed_<<std::endl;
+    message_body_ += buffer_.substr(0,byte_needed_);
+    buffer_ = buffer_.erase(0,byte_needed_);
     return  parse_status_ = DONE_;
 }
 
@@ -401,14 +424,14 @@ bool Request::testRequest( char const *av)
             line_.clear();
     
         }
-        std::map<std::string,std::string>::iterator it;
-        int a = 0;
-        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-        {
-            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-            a++;
-        }
-        std::cout<<parse_status_<<std::endl;
+        // std::map<std::string,std::string>::iterator it;
+        // int a = 0;
+        // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        // {
+        //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+        //     a++;
+        // }
+        std::cout<< "---buffer before body--- : "<<buffer_<<std::endl;
         
         
         if (parse_status_ == BODY_) {
@@ -425,6 +448,7 @@ bool Request::testRequest( char const *av)
             // }
             
         }
+        std::cout<<"----------MESSAGE-BODY-------------"<<std::endl;
         std::cout<<message_body_<<std::endl;
         std::cout<<"----------BUFFER-------------"<<std::endl;
         std::cout<<buffer_<<std::endl;
