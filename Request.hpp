@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/21 16:04:41 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/02 20:53:08 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -75,6 +75,7 @@ class Request
         };
         
         int parse_status_;
+        long byte_needed_;
         std::string line_, buffer_;
         
         int getLineCRLF_();
