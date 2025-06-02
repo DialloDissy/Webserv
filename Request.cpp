@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/27 17:40:46 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/02 18:14:29 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -267,75 +267,96 @@ static bool is_all_uppercase(const std::string& str) {
         for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
             if (!isTChar(*it))
                 return false;
+            }
+            return true;
         }
-        return true;
-    }
+        
+        bool Request::parseRequestLine_()
+        {
+            
+            // Skipping CRLF
+            if (line_.empty())
+            return true;
+            
+            std::string token;
+            std::istringstream iss(line_);
+            
+            getline(iss, method_, SP_);
+            if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
+                return false;
+            }
+            iss >> http_io::skip_spaces;
+            getline(iss, request_uri_, SP_);
+            if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
+                return false;
+            }
+            iss >> http_io::skip_spaces;
+            getline(iss, token, '/');
+            if (token != "HTTP") {
+                return false;
+            }
+            getline(iss, http_version_, SP_);
+            if (http_version_ != "1.1") {
+                return false;
+            }
+            std::cout << "Yo!" << std::endl;
+            iss >> http_io::skip_spaces;
+            if (!iss.eof()) {
+                return false;
+            }
+            std::cout << "Parsing result:" << std::endl;
+            std::cout << "  - method: '" << method_ << "'" << std::endl;
+            std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
+            std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
+            
+            parse_status_ = HEADER_FIELDS_;
+            return true;
+        }
+        
+        int Request::parseBody_()
+        {
+            if (header_fields_.count("Transfer-Encoding")
+            && header_fields_.count("Content-Length")) {
+                return ERROR_;
+            }
+            if (header_fields_.count("Transfer-Encoding")) {
+                return getBodyByTransferEncoding_();
+            }
+            else if (header_fields_.count("Content-Length")) {
+                return getBodyByContentLength_();
+            }
+            return DONE_;
+        }   
+        
 
-bool Request::parseRequestLine_()
+
+static long stringToInt(const std::string& str) 
 {
+    std::istringstream iss(str);
+    long result;
+    iss >> result;
 
-    // Skipping CRLF
-    if (line_.empty())
-        return true;
-
-    std::string token;
-    std::istringstream iss(line_);
-
-    getline(iss, method_, SP_);
-    if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
-        return false;
+    // Vérifie si la conversion a échoué
+    if (iss.fail()) {
+        std::cerr << "Erreur de conversion: '" << str << "'" << std::endl;
+        return 0;  
     }
-    iss >> http_io::skip_spaces;
-    getline(iss, request_uri_, SP_);
-    if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
-        return false;
-    }
-    iss >> http_io::skip_spaces;
-    getline(iss, token, '/');
-    if (token != "HTTP") {
-        return false;
-    }
-    getline(iss, http_version_, SP_);
-    if (http_version_ != "1.1") {
-        return false;
-    }
-    std::cout << "Yo!" << std::endl;
-    iss >> http_io::skip_spaces;
-    if (!iss.eof()) {
-        return false;
-    }
-    std::cout << "Parsing result:" << std::endl;
-    std::cout << "  - method: '" << method_ << "'" << std::endl;
-    std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
-    std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
-
-    parse_status_ = HEADER_FIELDS_;
-    return true;
+    return result;
 }
-
-int Request::parseBody_()
-{
-	if (header_fields_.count("Transfer-Encoding")
-        && header_fields_.count("Content-Length")) {
-		return ERROR_;
-	}
-	if (header_fields_.count("Transfer-Encoding")) {
-		return getBodyByTransferEncoding_();
-	}
-	else if (header_fields_.count("Transfer-Encoding")) {
-		return getBodyByContentLength_();
-	}
-    return DONE_;
-}   
 
 int Request::getBodyByTransferEncoding_()
 {
-    return 0;
+    return(0);
 }
-
+        
 int Request::getBodyByContentLength_()
 {
-    return 0;
+    unsigned long content_length = 0;
+    content_length = stringToInt(header_fields_["Content-Length"]);
+    message_body_ = buffer_.substr(0,content_length);
+    buffer_ = buffer_.erase(0,content_length);
+    // if(buffer_length > content_length)
+    return  parse_status_ = DONE_;
 }
 
 bool Request::testRequest( char const *av)
@@ -387,21 +408,27 @@ bool Request::testRequest( char const *av)
             std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
             a++;
         }
+        std::cout<<parse_status_<<std::endl;
         
         
         if (parse_status_ == BODY_) {
             if(parseBody_() == ERROR_)
+            {
                 return(false);
+            }
         }
-            std::cout<< "body"<<std::endl;  
-        std::cout << "Yo!" << std::endl;
+        
+        
         // std::string line2;
         // while (getline(iss_, line2))  {
-        //     std::cout << line2 << std::endl;
-        // }
+            //     std::cout << line2 << std::endl;
+            // }
+            
+        }
+        std::cout<<message_body_<<std::endl;
+        std::cout<<"----------BUFFER-------------"<<std::endl;
+        std::cout<<buffer_<<std::endl;
         
-    }
-    
     return(true);
     
 }
