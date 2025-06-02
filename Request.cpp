@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/02 20:53:28 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/02 21:19:06 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,6 +19,10 @@ const char  Request::SP_ = ' ';
 // const char  Request::CR_ = '\r';
 const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
+const char*  Request::OWS_ = " \t";
+const char*  Request::CRLF_ = "^\n";
+const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
+const char* Request::CHUNKED_= "chunked";
 const std::string Request::array_header_fields_[] = 
 {
     "Accept",
@@ -35,7 +39,7 @@ const std::string Request::array_header_fields_[] =
     "If-None-Match",
     "Proxy-Authentic0ate",
     "Trailer",
-    "Transfer-Encoding",
+    TRANSFER_ENCODING_,
     "Upgrade",
     "Vary",
     "Via",
@@ -57,7 +61,7 @@ namespace http_io {
     // You can add more manipulators here in the future.
 }
 
-Request::Request(): parse_status_(REQUEST_LINE_),byte_needed_(0)
+Request::Request(): parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0),byte_needed_(0)
 {   
 }
 
@@ -267,68 +271,258 @@ static bool is_all_uppercase(const std::string& str) {
         for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
             if (!isTChar(*it))
                 return false;
-            }
-            return true;
         }
-        
-        bool Request::parseRequestLine_()
-        {
-            
-            // Skipping CRLF
-            if (line_.empty())
-            return true;
-            
-            std::string token;
-            std::istringstream iss(line_);
-            
-            getline(iss, method_, SP_);
-            if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
-                return false;
-            }
-            iss >> http_io::skip_spaces;
-            getline(iss, request_uri_, SP_);
-            if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
-                return false;
-            }
-            iss >> http_io::skip_spaces;
-            getline(iss, token, '/');
-            if (token != "HTTP") {
-                return false;
-            }
-            getline(iss, http_version_, SP_);
-            if (http_version_ != "1.1") {
-                return false;
-            }
-            std::cout << "Yo!" << std::endl;
-            iss >> http_io::skip_spaces;
-            if (!iss.eof()) {
-                return false;
-            }
-            std::cout << "Parsing result:" << std::endl;
-            std::cout << "  - method: '" << method_ << "'" << std::endl;
-            std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
-            std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
-            
-            parse_status_ = HEADER_FIELDS_;
-            return true;
-        }
-        
-        int Request::parseBody_()
-        {
-            if (header_fields_.count("Transfer-Encoding")
-            && header_fields_.count("Content-Length")) {
-                return ERROR_;
-            }
-            if (header_fields_.count("Transfer-Encoding")) {
-                return getBodyByTransferEncoding_();
-            }
-            else if (header_fields_.count("Content-Length")) {
-                return getBodyByContentLength_();
-            }
-            return DONE_;
-        }   
-        
+        return true;
+    }
 
+bool Request::parseRequestLine_()
+{
+
+    // Skipping CRLF
+    if (line_.empty())
+        return true;
+
+    std::string token;
+    std::istringstream iss(line_);
+
+    getline(iss, method_, SP_);
+    if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
+        return false;
+    }
+    iss >> http_io::skip_spaces;
+    getline(iss, request_uri_, SP_);
+    if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
+        return false;
+    }
+    iss >> http_io::skip_spaces;
+    getline(iss, token, '/');
+    if (token != "HTTP") {
+        return false;
+    }
+    getline(iss, http_version_, SP_);
+    if (http_version_ != "1.1") {
+        return false;
+    }
+    std::cout << "Yo!" << std::endl;
+    iss >> http_io::skip_spaces;
+    if (!iss.eof()) {
+        return false;
+    }
+    std::cout << "Parsing result:" << std::endl;
+    std::cout << "  - method: '" << method_ << "'" << std::endl;
+    std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
+    std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
+
+    parse_status_ = HEADER_FIELDS_;
+    return true;
+}
+
+int Request::parseBody_()
+{
+	if (header_fields_.count("Transfer-Encoding")
+        && header_fields_.count("Content-Length")) {
+		return ERROR_;
+	}
+	if (header_fields_.count("Transfer-Encoding")) {
+		return getBodyByTransferEncoding_();
+	}
+    return getBodyByContentLength_();
+}   
+
+bool    Request::parseBodyChunkReadSize_(int& status)
+{
+    //─── STEP 1: Read “chunk-size” line ───────────────────────
+    size_t index_crlf = buffer_.find(CRLF_);
+    if (index_crlf == std::string::npos) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    // extract and consume the size line
+    std::string line = buffer_.substr(0, index_crlf);
+    buffer_.erase(0, index_crlf + 2);
+    std::istringstream  iss(line);
+    std::string token;
+    getline(iss, token, ';'); // we don't check grammar after the ; since we ignore after it
+    if (!std::isalnum(token[0])) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+        // std::cout << token << std::endl;
+    // parse hex; reject on error
+    if (!extractHex(token, chunk_size_)) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+
+    }
+        // std::cout << "chunk size: " << chunk_size_ << std::endl;
+    // decide next state
+    decode_state_ = (chunk_size_ > 0 ? READ_DATA_ : READ_TRAILER_);
+    return true;
+}
+
+bool    Request::parseBodyChunkData_(int& status)
+{
+    //─── STEP 2: Read chunk-data ────────────────────────────
+    // need chunk_size bytes + trailing CRLF
+    if (buffer_.length() < chunk_size_ + 2) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    
+    // extract data
+    if (message_body_.length() + chunk_size_ > ServerConf::MAX_BODY_SIZE) {
+        // respond  413 Payload Too Large
+        return status = ERROR_, false;
+    }
+    std::string data_chunk = buffer_.substr(0, chunk_size_);
+    if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+
+    // append and accumulate length
+        // std::cout << "data chunk: " << data_chunk << std::endl;
+    message_body_.append(data_chunk.data(), chunk_size_);
+        // std::cout << "message body length: " << message_body_.length() << std::endl;
+        // std::cout << "message body: " << message_body_ << std::endl;
+     
+    // remove consumed bytes
+    buffer_.erase(0, chunk_size_ + 2);
+    
+    // loop back for next chunk-size
+    decode_state_ = READ_SIZE_;
+    return true;
+}
+
+bool Request::isAllowedTrailerHeader_(const std::string& line) {
+    // (normalized to lower-case before calling this)
+    static const char* forbidden[] = {
+        // — Message framing (RFC 7230 § 4.1):
+        "transfer-encoding",
+        "content-length",
+
+        // — Routing (RFC 7230 § 5.4):
+        "host",
+
+        // — Request modifiers / conditional (RFC 7231 § 5):
+        "if-match",
+        "if-none-match",
+        "if-modified-since",
+        "if-unmodified-since",
+        "if-range",
+
+        // — Authentication (RFC 7235):
+        "authorization",
+        "proxy-authorization",
+        "www-authenticate",
+        "proxy-authenticate",
+        // — Cookies (RFC 6265):
+        "cookie",
+        "set-cookie",
+
+        // — Response control data (RFC 7231 § 7.1):
+        "cache-control",
+        "expires",
+        "age",
+        "warning",
+
+        // — Payload processing (RFC 7231 § 3.1.2.1):
+        "content-encoding",
+        "content-type",
+        "content-range",
+
+        // — The Trailer header itself
+        "trailer"
+    };
+    static const size_t n = sizeof(forbidden)/sizeof(*forbidden);
+
+    std::istringstream  iss(line);
+    std::string name;
+    getline(iss, name, ':');
+    name = lowerStr(name);
+    for (size_t i = 0; i < n; ++i) {
+        if (name == forbidden[i]) {
+            return false;  // not allowed in a trailer
+        }
+    }
+    return true;  // everything else is permitted
+}
+
+bool    Request::parseBodyChunkTrailer_(int& status)
+{
+    //─── STEP 3: Read trailers ──────────────────────────────
+    size_t index_crlf = buffer_.find(CRLF_);
+    if (index_crlf == std::string::npos) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    
+    std::string line = buffer_.substr(0, index_crlf);
+    buffer_.erase(0, index_crlf + 2);
+
+    if (line.empty()) {
+        decode_state_ = READ_DONE_;
+        parse_status_ = DONE_;
+        return false;
+    }
+    if (isForbiddenChar(line)) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+    
+    if (isAllowedTrailerHeader_(line)) {
+        line_ = line;
+        if (!parseHeaderFields_()) {
+            // respond 400 Bad Request
+            return status = ERROR_, false;
+        }
+    }
+    // else ignore unknown trailer
+    return true;
+
+}
+
+bool    Request::parseBodyChunkFinalRoutine_(int& status) {
+    //─── STEP 4: Finalize ──────────────────────────────────
+    // set Content-Length and clean up TE/Trailer headers
+    header_fields_["Content-Length"] =  nbrToStr(message_body_.length());
+    header_fields_["Transfer-Encoding"].clear();
+    // We could check message body integrety by checking if header field listed in Trailer are present
+    header_fields_.erase("Trailer");
+
+    return status = DONE_, true;
+}
+
+bool Request::parseTransferEncoding_(int& status) {
+    std::string raw = header_fields_[TRANSFER_ENCODING_];
+    std::istringstream iss(raw);
+    std::string token;
+    int count = 0;
+
+    while (std::getline(iss, token, ',')) {
+        token = lowerStr(trim(token, OWS_));  // drop OWS and downcase
+
+        // If it's not exactly "chunked", we don't support it
+        if (token != CHUNKED_) {
+            // unsupported transfer-coding
+            // respond(501, "Not Implemented");
+            return status = ERROR_, false;
+        }
+
+        count++;
+        // If they ever specify chunked more than once, that's a 400
+        if (count > 1) {
+            // respond(400, "Bad Request");
+            return status = ERROR_, false;
+        }
+    }
+
+    // Must have exactly one "chunked"
+    if (count == 0) {
+        // TE header present but no chunked coding → 400
+        // respond(400, "Bad Request");
+        return status = ERROR_, false;
+    }
+
+    return decode_state_ = READ_SIZE_, true;
+}
 
 static long stringToInt(const std::string& str) 
 {
@@ -352,7 +546,18 @@ static long stringToInt(const std::string& str)
 
 int Request::getBodyByTransferEncoding_()
 {
-    return(0);
+    static bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
+        &Request::parseTransferEncoding_,
+        &Request::parseBodyChunkReadSize_,
+        &Request::parseBodyChunkData_,
+        &Request::parseBodyChunkTrailer_,
+        &Request::parseBodyChunkFinalRoutine_
+    };
+
+    int status;
+    while ((this->*decode_routine[decode_state_])(status));
+
+    return status;
 }
         
 int Request::getBodyByContentLength_()
@@ -435,6 +640,7 @@ bool Request::testRequest( char const *av)
         
         
         if (parse_status_ == BODY_) {
+            std::cout<< "body"<<std::endl;  
             if(parseBody_() == ERROR_)
             {
                 return(false);
@@ -448,11 +654,26 @@ bool Request::testRequest( char const *av)
             // }
             
         }
-        std::cout<<"----------MESSAGE-BODY-------------"<<std::endl;
-        std::cout<<message_body_<<std::endl;
         std::cout<<"----------BUFFER-------------"<<std::endl;
         std::cout<<buffer_<<std::endl;
         
+    std::cout << "message body: ";
+    for (size_t i = 0; i < message_body_.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(message_body_[i]);
+        if (isprint(c)) {
+            std::cout << message_body_[i];
+        } else {
+            printf("\\x%02X", c);
+        }
+    }
+    std::cout << std::endl;
+        std::map<std::string,std::string>::iterator it;
+        int a = 0;
+        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        {
+            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+            a++;
+        }
     return(true);
     
 }

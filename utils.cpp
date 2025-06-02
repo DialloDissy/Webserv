@@ -19,3 +19,24 @@ bool isValidURI(const std::string& uri) {
     }
     return true;
 }
+
+std::string trim(const std::string& s, const char* charset) {
+    std::string::size_type start = s.find_first_not_of(charset);
+    std::string::size_type end = s.find_last_not_of(charset);
+    return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
+}
+
+std::string trim(const std::string& s, const std::string& charset) {
+    std::string::size_type start = s.find_first_not_of(charset);
+    std::string::size_type end = s.find_last_not_of(charset);
+    return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
+}
+
+std::string lowerStr(const std::string& s)
+{
+    std::string result = s;
+    for (std::string::size_type i = 0; i < result.length(); ++i) {
+        result[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(result[i])));
+    }
+    return result;
+}
