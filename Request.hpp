@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/15 12:57:35 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/03 19:04:20 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -30,6 +30,9 @@
 # include <sys/stat.h>
 # include <fcntl.h>
 # include <unistd.h>
+# include "utils.hpp"
+# include <cstring>
+# include <algorithm>
 
 class Request
 {
@@ -39,17 +42,19 @@ class Request
         Request(const Request &other);
         Request& operator=(const Request & rhs);
         
+        
         std::string getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); }
         const std::string &getMessageBody() const { return message_body_; }
         const std::string &getMethod() const { return method_;}
         const std::string &getHttpVersion() const { return http_version_; }
         const std::string &getRequestUri() const { return request_uri_; }
-        bool testRequest(char const *av);
+        bool testRequest(int socket_fd, int& error_code);
         
         
         
         
-    private:
+        
+        private:
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
         std::string method_;
@@ -57,20 +62,58 @@ class Request
         std::string request_uri_;
         bool parseRequestLine_();
         bool parseHeaderFields_();
-        bool parseBody_();
-
+        int parseBody_();
+        
         enum ParseStatus {
             REQUEST_LINE_,
             HEADER_FIELDS_,
             BODY_,
+            DONE_,
         };
 
+        enum ParseBodyStatus {
+            ERROR_,
+            NEED_MORE_DATA_,
+        };
+
+        enum ParseBodyChunkStatus {
+            READ_ENCODING_,
+            READ_SIZE_,
+            READ_DATA_,
+            READ_TRAILER_,
+            READ_DONE_,
+            NB_DECODE_STATE_
+        };
+        
         int parse_status_;
+        int decode_state_;
+        unsigned int chunk_size_;
+        long byte_needed_;
         std::string line_, buffer_;
-        std::istringstream  iss_;
         
         int getLineCRLF_();
-        
-};
 
-#endif
+        bool    parseTransferEncoding_(int& status);
+        bool    parseBodyChunkReadSize_(int& status);
+        bool    isAllowedTrailerHeader_(const std::string& line);
+        bool    parseBodyChunkTrailer_(int& status);
+        bool    parseBodyChunkData_(int& status);
+        bool    parseBodyChunkFinalRoutine_(int& status);
+        int getBodyByTransferEncoding_();
+
+        int getBodyByContentLength_();
+        
+        static const std::string array_header_fields_[];
+        
+        static const char SP_;
+        static const char CR_;
+        static const char LF_;
+        
+        static const char* OWS_;
+        static const char* CRLF_;
+        static const char*  TRANSFER_ENCODING_;
+        static const char*  CHUNKED_;
+};
+    
+    #endif
+    

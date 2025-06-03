@@ -6,15 +6,62 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/15 14:23:55 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/03 19:07:47 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Request.hpp"
-#define BUFFER_SIZE 1024
+#include "ServerConf.hpp"
+#define BUFFER_SIZE 100
 
 
-Request::Request(): parse_status_(REQUEST_LINE_)
+const char  Request::SP_ = ' ';
+// const char  Request::CR_ = '\r';
+const char  Request::CR_ = '^';
+const char  Request::LF_ = '\n';
+const char*  Request::OWS_ = " \t";
+const char*  Request::CRLF_ = "^\n";
+const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
+const char* Request::CHUNKED_= "chunked";
+const std::string Request::array_header_fields_[] = 
+{
+    "Accept",
+    "Accept-Charset",
+    "Accept-Encoding",
+    "Accept-Language",
+    "Accept-Ranges",
+    "Allow",
+    "Cache-Control",
+    "Connection",
+    "Content-Encoding",
+    "Content-Language",
+    "If-Match",
+    "If-None-Match",
+    "Proxy-Authentic0ate",
+    "Trailer",
+    TRANSFER_ENCODING_,
+    "Upgrade",
+    "Vary",
+    "Via",
+    "Warning",
+    "WWW-Authenticate",
+    "Expect",
+};
+
+namespace http_io {
+
+    // Skips only ASCII space characters (0x20), not all isspace.
+    std::istream& skip_spaces(std::istream& is) {
+        while (is.peek() == ' ') {
+            is.get(); // consume the space
+        }
+        return is;
+    }
+
+    // You can add more manipulators here in the future.
+}
+
+Request::Request(): parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0),byte_needed_(0)
 {   
 }
 
@@ -22,7 +69,7 @@ Request::~Request(){};
 Request::Request(const Request &other)
 {
     *this = other;
-};
+}
 
 Request &Request::operator=(const Request &rhs)
 {
@@ -38,66 +85,620 @@ Request &Request::operator=(const Request &rhs)
 }
 
 
-bool Request::testRequest( char const *av)
+
+static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
-    char buff[BUFFER_SIZE];
-    ssize_t read_fd;
-    int socket_fd = open(av,O_NONBLOCK , O_RDONLY );
-    if(socket_fd < 0)
-        return(false);
-
-    read_fd = read(socket_fd,buff, BUFFER_SIZE);
-    if(read_fd < 0)
-        return(false);
-    buffer_ = buff;
-
-    int j = 0;
-    while (getLineCRLF_()) {
-
-        switch (parse_status_)
+    // recuperer excatement la cle 
+    int count_separator = 0;
+    
+    for(unsigned long i = 0;i<line_.size() ;i++)
+    {
+        if(line_[i]== ':')
         {
-            case REQUEST_LINE_:
-                // if(!parseRequestLine_())
-                    // return(false);
-                break;
-            case HEADER_FIELDS_:
-                // if(!parseHeaderFields_())
-                    // return(false);
-                break;
-            default:
-                break;
-        
+            count_separator += 1;
+            pos_separator = i;
         }
-    std::cout<< "line " << j++ << ":" << line_ <<std::endl;  
-    line_.clear();
-        
     }
-    if (parse_status_ == BODY_)
-      ;  // if(!parseBody_())
-        //     return(false);
-    // std::cout<< buffer_ <<std::endl;  
+    if(count_separator != 1)
+        return(false);
+    return(true);  
+}
+static int countWords(const std::string& line) {
+   std::istringstream iss(line);
+   std::string word;
+   int nbr = 0;
+    
+    while(iss>>word)
+        nbr++;
+   
+    return(nbr);
+}
+
+static bool is_non_whitespace_string(const std::string& str) 
+{
+    // Find first character that is not a space or tab
+    std::string::size_type pos = str.find_first_not_of(" \t");
+    // If no such character is found, string is all whitespace or empty
+    return pos != std::string::npos;
+}
+
+static bool handleComma(std::string &second_string)
+{
+    std::istringstream iss(second_string);
+    std::string line;
+    // if(word == 0)
+    //     return(true);
+    while(getline(iss,line,','))
+    {
+        if(!is_non_whitespace_string(line))
+            return(false);
+    }
+    if(line.empty())
+        return(false);
+    return(true);
+}
+
+static bool parseSecondString(std::string &second_string,std::string &first_string,int pos_separator,std::string line,const std::string array_fields[],size_t size)
+{
+    int word = 0;
+    if(first_string.empty())
+        return(false);
+    second_string = line.substr(pos_separator + 1, line.size());
+    word = countWords(second_string);
+    if(word == 0)
+        return(true);
+    if(first_string == "Host")
+        if(word != 1)
+            return(false);
+    for (size_t i = 0; i < size; ++i)
+    {
+        if (array_fields[i] == first_string)
+        {
+            if(!handleComma(second_string))
+            return(false);
+            break;
+        }
+    }
+    
+
+    return(true);
+}
+
+
+static bool parseFirstString(std::string &first_string,std::string line,int pos_separator)
+{
+    int word = 0;
+    int i = 0;
+    int last_occ = 0;
+    int first_occ = 0;
+    first_string = line.substr(i,pos_separator);
+    word = countWords(first_string);
+    if(word != 1)
+        return false;
+    while(isspace(first_string[i]))
+        i++;
+    first_occ = i;
+    while(first_string[i])
+    {
+        if(!isspace(first_string[i]))
+            last_occ++;
+        i++;
+    }
+    first_string = line.substr(first_occ,last_occ);
     
     return(true);
+}
+bool Request::parseHeaderFields_()
+{
+    std::string first_string;
+    std::string second_string;
+    int pos_separator = 0;
+    size_t size = sizeof(Request::array_header_fields_) / sizeof(std::string);
+    int flag = false;
+    if(line_.empty())
+    {
+        if(header_fields_.empty())
+        return(false);
+        else
+        {
+            parse_status_ = BODY_;
+            return (true);
+        }
+    }
+    if(!one_seperator_and_pos(line_,pos_separator))
+    return(false);
+    if(!parseFirstString( first_string ,line_,pos_separator))
+    return(false);
+    if(!parseSecondString(second_string,first_string,pos_separator,line_,array_header_fields_,size))
+    return(false);
+    if(header_fields_.count(first_string) > 0)
+    {
+        for (size_t i = 0; i < size; ++i)
+        {
+            if (array_header_fields_[i] == first_string)
+            {
+                if(is_non_whitespace_string(second_string))
+                {
+                    header_fields_[first_string]+= " , ";
+                    header_fields_[first_string]+= second_string;
+                }
+                flag = true;
+                break;
+            }
+        }
+        if(flag == false)
+            return(false);
+    }
+    else if (is_non_whitespace_string(second_string))
+        header_fields_[first_string] = second_string;
+    // else
+    //     header_fields_[first_string];
     
+
+    return(true);
+}
+
+
+static bool isForbiddenChar(std::string &line_)
+{
+    for (size_t i = 0; i < line_.size(); ++i) {
+        unsigned char c = line_[i];
+        if (c < 0x20 && c != 0x09) { // Allow only HT (\t)
+            return true; // Invalid character in line
+        }
+    }
+    return(false);
+}
+
+static bool is_all_uppercase(const std::string& str) {
+    for (std::string::const_iterator it = str.begin(); it != str.end(); ++it) {
+        if (std::isalpha(*it) && !std::isupper(*it)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+ static bool isTChar(char c) {
+        return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
+                c == '!' || c == '#' || c == '$' || c == '%' ||
+                c == '&' || c == '\'' || c == '*' || c == '+' ||
+                c == '-' || c == '.' || c == '^' || c == '_' ||
+                c == '`' || c == '|' || c == '~');
+    }
+
+    static bool isTCharString(const std::string& s) {
+        for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
+            if (!isTChar(*it))
+                return false;
+        }
+        return true;
+    }
+
+bool Request::parseRequestLine_()
+{
+
+    // Skipping CRLF
+    if (line_.empty())
+        return true;
+
+    std::string token;
+    std::istringstream iss(line_);
+
+    getline(iss, method_, SP_);
+    if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
+        return false;
+    }
+    iss >> http_io::skip_spaces;
+    getline(iss, request_uri_, SP_);
+    if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
+        return false;
+    }
+    iss >> http_io::skip_spaces;
+    getline(iss, token, '/');
+    if (token != "HTTP") {
+        return false;
+    }
+    getline(iss, http_version_, SP_);
+    if (http_version_ != "1.1") {
+        return false;
+    }
+    std::cout << "Yo!" << std::endl;
+    iss >> http_io::skip_spaces;
+    if (!iss.eof()) {
+        return false;
+    }
+    std::cout << "Parsing result:" << std::endl;
+    std::cout << "  - method: '" << method_ << "'" << std::endl;
+    std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
+    std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
+
+    parse_status_ = HEADER_FIELDS_;
+    return true;
+}
+
+int Request::parseBody_()
+{
+	if (header_fields_.count("Transfer-Encoding")
+        && header_fields_.count("Content-Length")) {
+		return ERROR_;
+	}
+	if (header_fields_.count("Transfer-Encoding")) {
+		return getBodyByTransferEncoding_();
+	}
+    return getBodyByContentLength_();
+}   
+
+bool    Request::parseBodyChunkReadSize_(int& status)
+{
+    //─── STEP 1: Read “chunk-size” line ───────────────────────
+    size_t index_crlf = buffer_.find(CRLF_);
+    if (index_crlf == std::string::npos) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    // extract and consume the size line
+    std::string line = buffer_.substr(0, index_crlf);
+    buffer_.erase(0, index_crlf + 2);
+    std::istringstream  iss(line);
+    std::string token;
+    getline(iss, token, ';'); // we don't check grammar after the ; since we ignore after it
+    if (!std::isalnum(token[0])) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+        // std::cout << token << std::endl;
+    // parse hex; reject on error
+    if (!extractHex(token, chunk_size_)) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+
+    }
+        // std::cout << "chunk size: " << chunk_size_ << std::endl;
+    // decide next state
+    decode_state_ = (chunk_size_ > 0 ? READ_DATA_ : READ_TRAILER_);
+    return true;
+}
+
+bool    Request::parseBodyChunkData_(int& status)
+{
+    //─── STEP 2: Read chunk-data ────────────────────────────
+    // need chunk_size bytes + trailing CRLF
+    if (buffer_.length() < chunk_size_ + 2) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    
+    // extract data
+    if (message_body_.length() + chunk_size_ > ServerConf::MAX_BODY_SIZE) {
+        // respond  413 Payload Too Large
+        return status = ERROR_, false;
+    }
+    std::string data_chunk = buffer_.substr(0, chunk_size_);
+    if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+
+    // append and accumulate length
+        // std::cout << "data chunk: " << data_chunk << std::endl;
+    message_body_.append(data_chunk.data(), chunk_size_);
+        // std::cout << "message body length: " << message_body_.length() << std::endl;
+        // std::cout << "message body: " << message_body_ << std::endl;
+     
+    // remove consumed bytes
+    buffer_.erase(0, chunk_size_ + 2);
+    
+    // loop back for next chunk-size
+    decode_state_ = READ_SIZE_;
+    return true;
+}
+
+bool Request::isAllowedTrailerHeader_(const std::string& line) {
+    // (normalized to lower-case before calling this)
+    static const char* forbidden[] = {
+        // — Message framing (RFC 7230 § 4.1):
+        "transfer-encoding",
+        "content-length",
+
+        // — Routing (RFC 7230 § 5.4):
+        "host",
+
+        // — Request modifiers / conditional (RFC 7231 § 5):
+        "if-match",
+        "if-none-match",
+        "if-modified-since",
+        "if-unmodified-since",
+        "if-range",
+
+        // — Authentication (RFC 7235):
+        "authorization",
+        "proxy-authorization",
+        "www-authenticate",
+        "proxy-authenticate",
+        // — Cookies (RFC 6265):
+        "cookie",
+        "set-cookie",
+
+        // — Response control data (RFC 7231 § 7.1):
+        "cache-control",
+        "expires",
+        "age",
+        "warning",
+
+        // — Payload processing (RFC 7231 § 3.1.2.1):
+        "content-encoding",
+        "content-type",
+        "content-range",
+
+        // — The Trailer header itself
+        "trailer"
+    };
+    static const size_t n = sizeof(forbidden)/sizeof(*forbidden);
+
+    std::istringstream  iss(line);
+    std::string name;
+    getline(iss, name, ':');
+    name = lowerStr(name);
+    for (size_t i = 0; i < n; ++i) {
+        if (name == forbidden[i]) {
+            return false;  // not allowed in a trailer
+        }
+    }
+    return true;  // everything else is permitted
+}
+
+bool    Request::parseBodyChunkTrailer_(int& status)
+{
+    //─── STEP 3: Read trailers ──────────────────────────────
+    size_t index_crlf = buffer_.find(CRLF_);
+    if (index_crlf == std::string::npos) {
+        return status = NEED_MORE_DATA_, false;
+    }
+    
+    std::string line = buffer_.substr(0, index_crlf);
+    buffer_.erase(0, index_crlf + 2);
+
+    if (line.empty()) {
+        decode_state_ = READ_DONE_;
+        parse_status_ = DONE_;
+        return false;
+    }
+    if (isForbiddenChar(line)) {
+        // respond 400 Bad Request
+        return status = ERROR_, false;
+    }
+    
+    if (isAllowedTrailerHeader_(line)) {
+        line_ = line;
+        if (!parseHeaderFields_()) {
+            // respond 400 Bad Request
+            return status = ERROR_, false;
+        }
+    }
+    // else ignore unknown trailer
+    return true;
+
+}
+
+bool    Request::parseBodyChunkFinalRoutine_(int& status) {
+    //─── STEP 4: Finalize ──────────────────────────────────
+    // set Content-Length and clean up TE/Trailer headers
+    header_fields_["Content-Length"] =  nbrToStr(message_body_.length());
+    header_fields_["Transfer-Encoding"].clear();
+    // We could check message body integrety by checking if header field listed in Trailer are present
+    header_fields_.erase("Trailer");
+
+    return status = DONE_, true;
+}
+
+bool Request::parseTransferEncoding_(int& status) {
+    std::string raw = header_fields_[TRANSFER_ENCODING_];
+    std::istringstream iss(raw);
+    std::string token;
+    int count = 0;
+
+    while (std::getline(iss, token, ',')) {
+        token = lowerStr(trim(token, OWS_));  // drop OWS and downcase
+
+        // If it's not exactly "chunked", we don't support it
+        if (token != CHUNKED_) {
+            // unsupported transfer-coding
+            // respond(501, "Not Implemented");
+            return status = ERROR_, false;
+        }
+
+        count++;
+        // If they ever specify chunked more than once, that's a 400
+        if (count > 1) {
+            // respond(400, "Bad Request");
+            return status = ERROR_, false;
+        }
+    }
+
+    // Must have exactly one "chunked"
+    if (count == 0) {
+        // TE header present but no chunked coding → 400
+        // respond(400, "Bad Request");
+        return status = ERROR_, false;
+    }
+
+    return decode_state_ = READ_SIZE_, true;
+}
+
+static long stringToInt(const std::string& str) 
+{
+    int i  = 0;
+    
+    while(isspace(str[i]))
+        i++;
+    if(!isdigit(str[i]))
+        return(-1);
+    std::istringstream iss(str);
+    long result;
+    iss >> result;
+    // Vérifie si la conversion a échoué
+    if (iss.fail() || !iss.eof()) 
+    {
+        std::cerr << "Erreur de conversion: '" << str << "'" << std::endl;
+        return (-1);  
+    }
+    return (result);
+}
+
+int Request::getBodyByTransferEncoding_()
+{
+    static bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
+        &Request::parseTransferEncoding_,
+        &Request::parseBodyChunkReadSize_,
+        &Request::parseBodyChunkData_,
+        &Request::parseBodyChunkTrailer_,
+        &Request::parseBodyChunkFinalRoutine_
+    };
+
+    int status;
+    while ((this->*decode_routine[decode_state_])(status));
+
+    return status;
+}
+        
+int Request::getBodyByContentLength_()
+{
+    int buffer_length = 0;
+    if(byte_needed_ == 0)
+    {
+        byte_needed_ = stringToInt(header_fields_["Content-Length"]);
+        if(byte_needed_ < 0 || byte_needed_ > ServerConf::MAX_BODY_SIZE)
+            return(0);
+    }
+    buffer_length = buffer_.size();
+    std::cout<<"buffer length :"<<buffer_length<<std::endl;
+    std::cout<<"content length :"<<byte_needed_<<std::endl;
+    if(buffer_length < byte_needed_)
+    {
+        message_body_ += buffer_.substr(0,buffer_length);
+        byte_needed_ -= buffer_length; 
+        buffer_ = buffer_.erase(0,buffer_length);
+        
+        return(1);
+    }
+    std::cout<<"buffer length :"<<buffer_length<<std::endl;
+    std::cout<<"content length :"<<byte_needed_<<std::endl;
+    message_body_ += buffer_.substr(0,byte_needed_);
+    buffer_ = buffer_.erase(0,byte_needed_);
+    return  parse_status_ = DONE_;
+}
+
+bool Request::testRequest(int socket_fd, int& error_code)
+{
+    char buff[BUFFER_SIZE];
+    ssize_t read_fd = -1;
+    
+
+        read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
+        if(read_fd < 0)
+          return(error_code = 500, false);
+        buffer_ += std::string(buff, read_fd);
+    
+        
+        // int j = 0;
+        while (parse_status_ < BODY_ && getLineCRLF_()) 
+        {
+            if(isForbiddenChar(line_))
+                return(error_code = 400,false);
+            switch (parse_status_)
+            {
+                // std::cout<< "-----je suis la------"<<std::endl;
+                case REQUEST_LINE_:
+                    if(!parseRequestLine_())
+                        return(error_code = 400,false);
+                    break;
+                case HEADER_FIELDS_:
+                {
+                    // std::cout<<"----------------"<< line_<<std::endl;
+                    if(!parseHeaderFields_())
+                        return(error_code = 400,false);
+                }
+                default:
+                    break;
+                
+            }
+            // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
+            line_.clear();
+    
+        }
+        // std::map<std::string,std::string>::iterator it;
+        // int a = 0;
+        // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        // {
+        //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+        //     a++;
+        // }
+        
+        if (parse_status_ == BODY_) {
+            std::cout<< "body"<<std::endl;  
+            if(parseBody_() == ERROR_)
+            {
+                return(error_code = 400,false);
+            }
+        }
+        
+        
+        // std::string line2;
+        // while (getline(iss_, line2))  {
+            //     std::cout << line2 << std::endl;
+            // }
+            
+        
+        std::cout<<"----------BUFFER-------------"<<std::endl;
+        std::cout<<buffer_<<std::endl;
+        
+    std::cout << "message body: ";
+    for (size_t i = 0; i < message_body_.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(message_body_[i]);
+        if (isprint(c)) {
+            std::cout << message_body_[i];
+        } else {
+            printf("\\x%02X", c);
+        }
+    }
+    std::cout << std::endl;
+        std::map<std::string,std::string>::iterator it;
+        int a = 0;
+        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        {
+            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+            a++;
+        }
+    
+    if (parse_status_ == DONE_)
+        return false;
+    return true;
 }
 
 int Request::getLineCRLF_()
 {
-    if (iss_.str().empty()) {
-        iss_.str(buffer_);
+    // if (iss_.str().empty()) {
+        //     iss_.str(buffer_);
+        // }
+        
+        // std::string chunk;
+        // while (getline(iss_, chunk, '\n')) {
+            //     line_ += chunk;
+            //     char last = chunk[chunk.length() - 1];
+            //     if(last == '^' && !iss_.eof()) { // CRLF reached
+            //         line_.erase(line_.length()-1);
+            //         return 1;
+            //     }
+            //     if(!iss_.eof())
+            //         line_ += '\n';
+            // }
+            // iss_.clear();
+            
+    size_t pos = buffer_.find("^\n"); //changer ^ par /r
+    if (pos == std::string::npos) {
+        return 0;  // No complete line yet
     }
+    line_ = buffer_.substr(0, pos);
+    buffer_.erase(0, pos + 2);
+    return 1;
 
-    std::string chunk;
-    while (getline(iss_, chunk, '\n')) {
-        line_ += chunk;
-        char last = chunk[chunk.length() - 1];
-        if(last == '^' && !iss_.eof()) { // CRLF reached
-            line_.erase(line_.length()-1);
-            return 1;
-        }
-        if(!iss_.eof())
-            line_ += '\n';
-    }
-    iss_.clear();
-    return 0;
 }

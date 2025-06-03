@@ -462,7 +462,7 @@ static bool checkIntSize(const long value)
 {
     if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
     {
-        if(value < 0 || value > 1024)
+        if(value < 0 || value > ServerConf::MAX_BODY_SIZE)
          return false;
         else 
             return true;

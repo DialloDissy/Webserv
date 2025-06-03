@@ -4,7 +4,7 @@
 #include <sstream>
 #include <stdlib.h>
 #include <string>
-#include "Request.hpp"
+#include "Client.hpp"
 
 
 
@@ -39,11 +39,21 @@ int main(int ac, char **av, char **env)
     //     return (1);
     // }
     // ifs.close();
+    int socket_fd = ::open(av[1],O_NONBLOCK , O_RDONLY );
+    if(socket_fd < 0)
+        return(false);
 
-    Request test;
+    Client  client(socket_fd);
 
-    if(!test.testRequest(av[1]))
-        return(1);
+    while (client.connectionAlive())
+    {
+        client.parseRequest();
+        client.respondRequest();
+    }
+    // Request test;
+
+    // if(!test.testRequest(av[1]))
+    //     return(1);
 
 
 
