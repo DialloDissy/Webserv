@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/02 21:10:42 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/03 19:04:20 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -42,12 +42,13 @@ class Request
         Request(const Request &other);
         Request& operator=(const Request & rhs);
         
+        
         std::string getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); }
         const std::string &getMessageBody() const { return message_body_; }
         const std::string &getMethod() const { return method_;}
         const std::string &getHttpVersion() const { return http_version_; }
         const std::string &getRequestUri() const { return request_uri_; }
-        bool testRequest(char const *av);
+        bool testRequest(int socket_fd, int& error_code);
         
         
         
