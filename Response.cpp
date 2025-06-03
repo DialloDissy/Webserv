@@ -21,5 +21,8 @@ Response &Response::operator=(const Response &rhs)
 
 bool  Response::respond(int socket_fd,int &error_code,bool &connection_alive)
 {
-    
+    (void)error_code;
+    (void)socket_fd;
+    connection_alive = false;
+    return false;
 }

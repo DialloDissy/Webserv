@@ -48,6 +48,7 @@ int main(int ac, char **av, char **env)
     while (client.connectionAlive())
     {
         client.parseRequest();
+        client.respondRequest();
     }
     // Request test;
 

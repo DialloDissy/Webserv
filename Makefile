@@ -26,7 +26,9 @@ endif
 SRCS		:= \
 	main.cpp \
 	ServerConf.cpp\
+	Client.cpp \
 	Request.cpp \
+	Response.cpp \
 	utils.cpp \
 
 SRCS            := $(SRCS:%=$(SRC_DIR)/%)

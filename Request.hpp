@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 18:03:52 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/03 19:04:20 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -90,7 +90,6 @@ class Request
         unsigned int chunk_size_;
         long byte_needed_;
         std::string line_, buffer_;
-        int error_code_;
         
         int getLineCRLF_();
 

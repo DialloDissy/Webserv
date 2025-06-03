@@ -1,10 +1,10 @@
 #include "Client.hpp"
 
 const Client::HttpStatus Client::HTTP_STATUS_CODES_[] = {
-    200, "OK",
-    400, "Bad Request",
-    404, "Not Found",
-    405, "Not implemented",
+    {200, "OK"},
+    {400, "Bad Request"},
+    {404, "Not Found"},
+    {405, "Not implemented"},
 };
 
 Client::Client(): error_code_(0), is_parsing_request_(true), socket_fd_(-1), connection_alive_(true)

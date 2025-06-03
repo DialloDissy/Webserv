@@ -6,13 +6,13 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 18:52:44 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/03 19:07:47 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Request.hpp"
 #include "ServerConf.hpp"
-#define BUFFER_SIZE 4000
+#define BUFFER_SIZE 100
 
 
 const char  Request::SP_ = ' ';
@@ -632,8 +632,6 @@ bool Request::testRequest(int socket_fd, int& error_code)
         //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
         //     a++;
         // }
-        std::cout<< "---buffer before body--- : "<<buffer_<<std::endl;
-        
         
         if (parse_status_ == BODY_) {
             std::cout<< "body"<<std::endl;  
