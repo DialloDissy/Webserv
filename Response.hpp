@@ -22,6 +22,7 @@ class Response
         ~Response();
         Response(const Response &other);
         Response& operator=(const Response & rhs);
+        bool respond(int socket_fd,int &error_code,bool &connection_alive);
   
     private:
 

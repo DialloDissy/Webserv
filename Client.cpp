@@ -69,6 +69,7 @@ void    Client::respondRequest()
         error_code_ = 500;
     
     // responsee...
+    is_parsing_request_ = client_response_.respond(socket_fd_, error_code_, connection_alive_);
 }
 
 bool Client::connectionAlive() const

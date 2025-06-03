@@ -18,3 +18,8 @@ Response &Response::operator=(const Response &rhs)
     }
     return(*this);
 }
+
+bool  Response::respond(int socket_fd,int &error_code,bool &connection_alive)
+{
+    
+}
