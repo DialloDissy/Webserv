@@ -1,7 +1,7 @@
 ^
 ^
 ^
-P  /img/r3r3     HTTP/1.1^
+GET  /img/r3r3     HTTP/1.1^
 Content-Type:application/x-www-form-urlencodedf fdfsd fdsfds^
 Content-Length:       20^
 Host: localhost ^

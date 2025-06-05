@@ -14,17 +14,24 @@
 # define RESPONSE_HPP
 
 # include <iostream>
+# include "ServerConf.hpp"
 
 class Response
 {
     public:
-        Response();
+        Response(std::vector<ServerConf>& conf);
         ~Response();
+  
+        bool respond(int socket_fd,int &error_code,bool &connection_alive);
+
+    private:
+        Response();
         Response(const Response &other);
         Response& operator=(const Response & rhs);
-        bool respond(int socket_fd,int &error_code,bool &connection_alive);
-  
-    private:
+
+        std::vector<ServerConf>& conf_;
+        void routing_();
+        int routing_index_;
 
        
 };
