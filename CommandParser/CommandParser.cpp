@@ -1,5 +1,6 @@
 #include "CommandParser.hpp"
 #include <iostream>
+#include <algorithm>
 
 #define LOG_LEVEL(name, str) str,
 const std::string CommandParser::kLogLevelStrs_[] = {
@@ -18,12 +19,15 @@ CommandParser::~CommandParser()
 
 bool    CommandParser::isValidLogLevelStr_(const std::string& str) const
 {
-    for (int i = 0; i < LOG_LEVEL_COUNT; ++i) {
-        if (kLogLevelStrs_[i] == str) {
-            return true;
-        }
-    }
-    return false;
+    static const std::string *begin = kLogLevelStrs_;
+    static const std::string *end = begin + LOG_LEVEL_COUNT;
+    return (find(begin, end, str) != end);
+    // for (int i = 0; i < LOG_LEVEL_COUNT; ++i) {
+    //     if (kLogLevelStrs_[i] == str) {
+    //         return true;
+    //     }
+    // }
+    // return false;
 }
 
 bool    CommandParser::parse(int ac, char** av)
