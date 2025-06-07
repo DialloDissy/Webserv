@@ -13,7 +13,7 @@ class CommandParser
         bool    parse(int ac, char** av);
 
         const std::string&  getConfigPath() const { return config_path_; } 
-        const std::string&  getLogFile() const { return config_path_; } 
+        const std::string&  getLogFile() const { return log_file_; } 
         LogLevel            getLogLevel() const { return log_level_; }
         bool                isQuiet() const { return quiet_; } 
 
