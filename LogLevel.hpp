@@ -15,7 +15,8 @@
 #define LOG_LEVEL(name, str) LOG_##name,
 enum LogLevel {
     LOG_LEVEL_LIST
-    LOG_LEVEL_COUNT
+    LOG_LEVEL_COUNT,
+    LOG_UNKNOWN = LOG_LEVEL_COUNT
 };
 #undef LOG_LEVEL
 

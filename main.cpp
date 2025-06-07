@@ -6,6 +6,7 @@
 #include <string>
 #include "Client.hpp"
 #include "CommandParser.hpp"
+#include "Logger.hpp"
 
 
 
@@ -64,9 +65,11 @@ int main(int ac, char **av, char **env)
     if (!parser.parse(ac, av)) {
         return 1;
     }
+    Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
 
-
-
+    Logger::log(LOG_TRACE) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_INFO) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_ERROR) << "Loaded config: " << parser.getConfigPath();
 
     return (0);
 }

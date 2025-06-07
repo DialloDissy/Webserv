@@ -14,7 +14,7 @@ class CommandParser
 
         const std::string&  getConfigPath() const { return config_path_; } 
         const std::string&  getLogFile() const { return config_path_; } 
-        const std::string&  getLogLevelStr() const { return log_level_str_; }
+        LogLevel            getLogLevel() const { return log_level_; }
         bool                isQuiet() const { return quiet_; } 
 
     private:
@@ -23,11 +23,10 @@ class CommandParser
 
         std::string config_path_;
         std::string log_file_;
-        std::string log_level_str_;
+        LogLevel    log_level_;
         bool        quiet_;
 
-        static const std::string kLogLevelStrs_[];
-        bool    isValidLogLevelStr_(const std::string& str) const;
+        LogLevel    strToLogLevel_(const std::string& str) const;
 };
 
 
