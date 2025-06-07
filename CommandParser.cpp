@@ -1,6 +1,7 @@
 #include "CommandParser.hpp"
 #include <iostream>
 #include <algorithm>
+#include "utils.hpp"
 
 #define LOG_LEVEL(name, str) str,
 const std::string CommandParser::kLogLevelStrs_[] = {
@@ -39,18 +40,24 @@ bool    CommandParser::parse(int ac, char** av)
     config_path_ = av[1];
     for (int i = 2; i < ac; ++i) {
         std::string arg = av[i];
-        if (arg == "--log-level" && i + 1 < ac) {
-            arg == av[++i];
-            if (!isValidLogLevelStr_(arg)) {
-                std::cerr << "webserv: unknown log level: " << arg << std::endl;
+        if (arg == "--log-level") {
+            if (i + 1 == ac) {
+                break;
+            }
+            log_level_str_ = lowerStr(av[++i]);
+            if (!isValidLogLevelStr_(log_level_str_)) {
+                std::cerr << "webserv: unknown log level: " << log_level_str_ << std::endl;
                 return false;
             }
-        } else if (arg == "--file" && i + 1 < ac) {
+        } else if (arg == "--file") {
+            if (i + 1 == ac) {
+                break;
+            }
             log_file_ = av[++i];
         } else if (arg == "--quiet") {
             quiet_ = true;
         } else {
-            std::cerr << "webserv: unknown option: " << arg << std::endl;
+            std::cerr << "webserv: unknown or incomplete option: " << arg << std::endl;
             return false; 
         }
     }

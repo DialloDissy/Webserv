@@ -5,13 +5,14 @@
 #include <stdlib.h>
 #include <string>
 #include "Client.hpp"
+#include "CommandParser.hpp"
 
 
 
 int main(int ac, char **av, char **env)
 {
-    (void)ac;
-    (void)env;
+    // (void)ac;
+    // (void)env;
 
     // std::vector<ServerConf> conf;
     
@@ -39,17 +40,17 @@ int main(int ac, char **av, char **env)
     //     return (1);
     // }
     // ifs.close();
-    int socket_fd = ::open(av[1],O_NONBLOCK , O_RDONLY );
-    if(socket_fd < 0)
-        return(false);
+    // int socket_fd = ::open(av[1],O_NONBLOCK , O_RDONLY );
+    // if(socket_fd < 0)
+    //     return(false);
 
-    Client  client(socket_fd);
+    // Client  client(socket_fd);
 
-    while (client.connectionAlive())
-    {
-        client.parseRequest();
-        client.respondRequest();
-    }
+    // while (client.connectionAlive())
+    // {
+    //     client.parseRequest();
+    //     client.respondRequest();
+    // }
     // Request test;
 
     // if(!test.testRequest(av[1]))
@@ -57,10 +58,12 @@ int main(int ac, char **av, char **env)
 
 
 
-
-
-
-
+    // COMMAND PARSER TEST
+    (void)env;
+    CommandParser parser;
+    if (!parser.parse(ac, av)) {
+        return 1;
+    }
 
 
 
