@@ -7,28 +7,27 @@
 class CommandParser
 {
     public:
-        CommandParser(int argc, int argv);
+        CommandParser();
         ~CommandParser();
 
-        bool    parse(int argc, char** argv);
+        bool    parse(int ac, char** av);
 
         const std::string&  getConfigPath() const { return config_path_; } 
         const std::string&  getLogFile() const { return config_path_; } 
-        LogLevel            getLogLevel() const { return log_level_; }
+        const std::string&  getLogLevelStr() const { return log_level_str_; }
         bool                isQuiet() const { return quiet_; } 
 
     private:
-        CommandParser();
         CommandParser(const CommandParser& copy);
         CommandParser&  operator=(const CommandParser& rhs);
 
-        int         argc_;
-        int         argv_;
-
         std::string config_path_;
         std::string log_file_;
-        LogLevel    log_level_;
+        std::string log_level_str_;
         bool        quiet_;
+
+        static const std::string kLogLevelStrs_[];
+        bool    isValidLogLevelStr_(const std::string& str) const;
 };
 
 
