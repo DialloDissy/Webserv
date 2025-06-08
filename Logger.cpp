@@ -25,3 +25,11 @@ LogStream    Logger::log(LogLevel log_level)
 {
     return LogStream(min_level_, log_level, quiet_, &ofs_log_);       
 }
+
+void    Logger::shutdown() {
+    if (is_init_ && ofs_log_.is_open()) {
+        ofs_log_.flush();
+        ofs_log_.close();
+    }
+    is_init_ = false; // Optional safety
+}

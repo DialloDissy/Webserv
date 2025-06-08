@@ -71,6 +71,7 @@ int main(int ac, char **av, char **env)
     Logger::log(LOG_INFO) << "Loaded config: " << parser.getConfigPath();
     Logger::log(LOG_ERROR) << "Loaded config: " << parser.getConfigPath();
 
+    Logger::shutdown();
     return (0);
 }
 

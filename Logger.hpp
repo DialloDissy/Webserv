@@ -11,6 +11,7 @@ class Logger
     public:
         static void         init(LogLevel min_level, const std::string& log_file_path, bool quiet);
         static LogStream    log(LogLevel level);
+        static void         shutdown(); // Closes log file (and flushes)
 
     private:
         Logger();
