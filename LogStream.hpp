@@ -26,6 +26,7 @@ class LogStream
 
         const bool          is_log_to_display_;
         std::ostringstream  oss_;
+        const LogLevel      level_;
         // Terminal logging
         const bool          quiet_;
         // File logging
@@ -33,6 +34,7 @@ class LogStream
 
         std::string getTimestamp_() const;
         std::string levelToString_(LogLevel level) const;
+        const char* getLogColor_(LogLevel level) const;
 
 };
 

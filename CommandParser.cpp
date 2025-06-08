@@ -13,7 +13,7 @@ CommandParser::~CommandParser()
 
 LogLevel CommandParser::strToLogLevel_(const std::string& str) const
 {
-    #define LOG_LEVEL(name, str) str,
+    #define LOG_LEVEL(name, str, color) str,
     static const std::string kLogLevelStrs[] = {
             LOG_LEVEL_LIST
     };

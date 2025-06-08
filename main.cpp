@@ -68,8 +68,15 @@ int main(int ac, char **av, char **env)
     Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
 
     Logger::log(LOG_TRACE) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_DEBUG) << "Loaded config: " << parser.getConfigPath();
     Logger::log(LOG_INFO) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_INFO) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_INFO) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_WARN) << "Loaded config: " << parser.getConfigPath();
     Logger::log(LOG_ERROR) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_UNKNOWN) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_LEVEL_COUNT) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(LOG_FATAL) << "Loaded config: " << parser.getConfigPath();
 
     Logger::shutdown();
     return (0);
