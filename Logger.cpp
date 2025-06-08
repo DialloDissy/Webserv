@@ -12,6 +12,9 @@ void    Logger::init(LogLevel min_level, const std::string& log_file_path, bool 
     if (is_init_) {
         return ;
     }
+    if (min_level < LOG_LOWEST || min_level >= LOG_UNKNOWN) {
+        return ;
+    }
     min_level_ = min_level;
     quiet_ = quiet;
     if (!log_file_path.empty()) {
@@ -23,6 +26,9 @@ void    Logger::init(LogLevel min_level, const std::string& log_file_path, bool 
 
 LogStream    Logger::log(LogLevel log_level)
 {
+    if (!is_init_) {
+        return LogStream(min_level_, LOG_UNKNOWN, quiet_, 0);
+    }
     return LogStream(min_level_, log_level, quiet_, &ofs_log_);       
 }
 
