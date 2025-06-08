@@ -9,7 +9,7 @@ LogStream::LogStream(
     const bool quiet,
     std::ofstream*   log_file
 ):
-    is_log_to_display_(level != LOG_UNKNOWN && min_level <= level),
+    is_log_to_display_(level < LOG_UNKNOWN && min_level <= level),
     level_(level),
     quiet_(quiet),
     log_file_(log_file)

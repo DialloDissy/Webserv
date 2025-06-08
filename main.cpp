@@ -76,6 +76,9 @@ int main(int ac, char **av, char **env)
     Logger::log(LOG_ERROR) << "Loaded config: " << parser.getConfigPath();
     Logger::log(LOG_UNKNOWN) << "Loaded config: " << parser.getConfigPath();
     Logger::log(LOG_LEVEL_COUNT) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(static_cast<LogLevel>(7)) << "Loaded config: " << parser.getConfigPath();
+    Logger::log(static_cast<LogLevel>(-1)) << "Loaded config: " << parser.getConfigPath();
+    std::cout << static_cast<LogLevel>(-1) << std::endl;
     Logger::log(LOG_FATAL) << "Loaded config: " << parser.getConfigPath();
 
     Logger::shutdown();
