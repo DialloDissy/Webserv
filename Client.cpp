@@ -7,11 +7,19 @@ const Client::HttpStatus Client::HTTP_STATUS_CODES_[] = {
     {405, "Not implemented"},
 };
 
-Client::Client(): error_code_(0), is_parsing_request_(true), socket_fd_(-1), connection_alive_(true)
+Client::Client():
+    client_request_(),
+    client_response_(client_request_),
+    error_code_(0),
+    is_parsing_request_(true),
+    socket_fd_(-1),
+    connection_alive_(true)
 {   
 }
 
 Client::Client(int socket_fd):
+    client_request_(),
+    client_response_(client_request_),
     error_code_(0),
     is_parsing_request_(true),
     socket_fd_(socket_fd),
@@ -20,21 +28,21 @@ Client::Client(int socket_fd):
 }
 
 Client::~Client(){};
-Client::Client(const Client &other)
-{
-    *this = other;
-}
+// Client::Client(const Client &other)
+// {
+//     *this = other;
+// }
 
-Client &Client::operator=(const Client &rhs)
-{
-    if(this != &rhs)
-    {
-        is_parsing_request_ = rhs.is_parsing_request_;
-        error_code_ = rhs.error_code_;
-        client_request_ = rhs.client_request_;
-    }
-    return(*this);
-}
+// Client &Client::operator=(const Client &rhs)
+// {
+//     if(this != &rhs)
+//     {
+//         is_parsing_request_ = rhs.is_parsing_request_;
+//         error_code_ = rhs.error_code_;
+//         client_request_ = rhs.client_request_;
+//     }
+//     return(*this);
+// }
 
 void    Client::parseRequest()
 {

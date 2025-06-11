@@ -20,8 +20,6 @@ class Client
     public:
         Client();
         ~Client();
-        Client(const Client &other);
-        Client& operator=(const Client & rhs);
         bool connectionAlive() const;
         Client(int socket_fd);
        void parseRequest(); 
@@ -29,6 +27,8 @@ class Client
 
   
     private:
+        Client(const Client &other);
+        Client& operator=(const Client & rhs);
        Request client_request_;
        Response client_response_;
        int error_code_;

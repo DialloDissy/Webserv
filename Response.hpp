@@ -14,19 +14,24 @@
 # define RESPONSE_HPP
 
 # include <iostream>
+# include "Request.hpp"
 
 class Response
 {
     public:
-        Response();
+        Response(Request& request, int& error_code);
         ~Response();
+        bool respond(int socket_fd,bool &connection_alive);
+        
+    private:
         Response(const Response &other);
         Response& operator=(const Response & rhs);
-        bool respond(int socket_fd,int &error_code,bool &connection_alive);
-  
-    private:
+        
+        void    routing_(int socket_fd);
+        Request&  request_;
 
-       
+        int& error_code_;
+        
 };
 
 #endif

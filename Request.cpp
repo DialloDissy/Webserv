@@ -89,19 +89,19 @@ Request &Request::operator=(const Request &rhs)
 static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
     // recuperer excatement la cle 
-    int count_separator = 0;
+    // int count_separator = 0;
     
     for(unsigned long i = 0;i<line_.size() ;i++)
     {
         if(line_[i]== ':')
         {
-            count_separator += 1;
-            pos_separator = i;
+                pos_separator = i;
+                return(true);
         }
     }
-    if(count_separator != 1)
-        return(false);
-    return(true);  
+    // if(count_separator != 1)
+    //     return(false);
+    return(false);  
 }
 static int countWords(const std::string& line) {
    std::istringstream iss(line);
@@ -637,6 +637,7 @@ bool Request::testRequest(int socket_fd, int& error_code)
             std::cout<< "body"<<std::endl;  
             if(parseBody_() == ERROR_)
             {
+                std::cerr << "Error parsing body" << std::endl;
                 return(error_code = 400,false);
             }
         }
