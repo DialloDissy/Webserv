@@ -7,23 +7,23 @@ const Client::HttpStatus Client::HTTP_STATUS_CODES_[] = {
     {405, "Not implemented"},
 };
 
-Client::Client():
-    client_request_(),
-    client_response_(client_request_),
+Client::Client(std::vector<ServerConf>& confs):
     error_code_(0),
     is_parsing_request_(true),
     socket_fd_(-1),
-    connection_alive_(true)
+    connection_alive_(true),
+    client_request_(),
+    client_response_(client_request_, error_code_, confs)
 {   
 }
 
-Client::Client(int socket_fd):
-    client_request_(),
-    client_response_(client_request_),
+Client::Client(int socket_fd, std::vector<ServerConf>& confs):
     error_code_(0),
     is_parsing_request_(true),
     socket_fd_(socket_fd),
-    connection_alive_(true)
+    connection_alive_(true),
+    client_request_(),
+    client_response_(client_request_, error_code_, confs)
 {   
 }
 
@@ -77,7 +77,7 @@ void    Client::respondRequest()
         error_code_ = 500;
     
     // responsee...
-    is_parsing_request_ = client_response_.respond(socket_fd_, error_code_, connection_alive_);
+    is_parsing_request_ = client_response_.respond(socket_fd_, connection_alive_);
 }
 
 bool Client::connectionAlive() const

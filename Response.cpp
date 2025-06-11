@@ -7,7 +7,7 @@
 
 Response::Response(Request& request, int& error_code, std::vector<ServerConf>& confs):
     request_(request),
-    error_code_(error_code_),
+    error_code_(error_code),
     confs_(confs)
 {   
 }

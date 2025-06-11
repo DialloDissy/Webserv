@@ -13,37 +13,37 @@ int main(int ac, char **av, char **env)
     (void)ac;
     (void)env;
 
-    // std::vector<ServerConf> conf;
+    std::vector<ServerConf> confs;
     
-    // std::ifstream   ifs(av[1]);
-    // if (!ifs.is_open()) {
-    //     std::cerr << "Erreur: impossible d'ouvrir le fichier " << av[1] << "\n";
-    //     return 1;
-    // }
-    // try
-    // {
-    //     std::string line;
-    //     while (getline(ifs, line))
-    //     {
-    //         if (line.find("server:") != std::string::npos)
-    //             break;  
-    //     }
-    //     while (!ifs.eof()) {
-    //         ServerConf server_conf(ifs);
-    //         conf.push_back(server_conf);
-    //         std::cout << "-----------------------------" << std::endl;
-    //     }
-    // }
-    // catch(std::exception &e){
-    //     std::cerr << e.what() << std::endl;
-    //     return (1);
-    // }
-    // ifs.close();
-    int socket_fd = ::open(av[1],O_NONBLOCK , O_RDONLY );
+    std::ifstream   ifs(av[1]);
+    if (!ifs.is_open()) {
+        std::cerr << "Erreur: impossible d'ouvrir le fichier " << av[1] << "\n";
+        return 1;
+    }
+    try
+    {
+        std::string line;
+        while (getline(ifs, line))
+        {
+            if (line.find("server:") != std::string::npos)
+                break;  
+        }
+        while (!ifs.eof()) {
+            ServerConf server_conf(ifs);
+            confs.push_back(server_conf);
+            std::cout << "-----------------------------" << std::endl;
+        }
+    }
+    catch(std::exception &e){
+        std::cerr << e.what() << std::endl;
+        return (1);
+    }
+    ifs.close();
+    int socket_fd = ::open(av[2],O_NONBLOCK , O_RDONLY );
     if(socket_fd < 0)
         return(false);
 
-    Client  client(socket_fd);
+    Client  client(socket_fd, confs);
 
     while (client.connectionAlive())
     {

@@ -438,7 +438,8 @@ void ServerConf::handleListen_(std::string line)
     value = strtol(port.c_str(), &end, 10);
     if(checkIntPort(value) == true && end[0] == '\0')
     {
-        listen_[ip_host] = value;
+        listen_.insert(std::make_pair(ip_host, value));
+        // listen_[ip_host] = value;
     }    
     else
     {
