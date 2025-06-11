@@ -53,10 +53,8 @@ void    Response::routing_(int socket_fd)
     // int port = ntohs(addr.sin_port);
 
     // std::cout << "IP: " << ip_str << ", Port: " << port << std::endl;
-    int port = 4257;
+    int port = 42;
     char    ip_str[INET6_ADDRSTRLEN] = "111.455.775.452";
-    (void)port;
-    (void)ip_str;
     (void)socket_fd;
 
     // TODO - Implement absolute form parsing
@@ -79,7 +77,7 @@ void    Response::routing_(int socket_fd)
     for (size_t i = 0; i < confs_.size(); ++i)
     {
         std::vector<unsigned int> list_ports = confs_[i].getPortByIPAdress(ip_str);
-        if (!list_ports.empty()) {
+        if (std::find(list_ports.begin(), list_ports.end(), port) != list_ports.end()) {
             sever_blocks_indexes.push_back(i);
         }
     }
