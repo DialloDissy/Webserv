@@ -4,7 +4,7 @@
 #include <arpa/inet.h>
 #include <cstring>
 #include <sstream>
-#include <algorithm>:
+#include <algorithm>
 
 Response::Response(Request& request, int& error_code, std::vector<ServerConf>& confs):
     request_(request),
