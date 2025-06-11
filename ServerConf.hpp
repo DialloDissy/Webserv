@@ -44,7 +44,7 @@ class ServerConf
                 virtual const char*	what() const throw();
         };
         
-        static const int  MAX_BODY_SIZE = 8192;
+        static const int  MAX_BODY_SIZE = 8 * 1024 * 1024; // 8 MB
         
         
         // Keywords
