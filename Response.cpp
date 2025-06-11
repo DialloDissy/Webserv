@@ -53,8 +53,8 @@ void    Response::routing_(int socket_fd)
     // int port = ntohs(addr.sin_port);
 
     // std::cout << "IP: " << ip_str << ", Port: " << port << std::endl;
-    int port = 8080;
-    char    ip_str[INET6_ADDRSTRLEN] = "192.168.1.1";
+    int port = 4257;
+    char    ip_str[INET6_ADDRSTRLEN] = "111.455.775.452";
     (void)port;
     (void)ip_str;
     (void)socket_fd;
@@ -69,15 +69,29 @@ void    Response::routing_(int socket_fd)
     getline(iss, host, ':');
     std::cout << "host parsed: " << host << std::endl;
     if (host.empty()) {
+        std::cerr << "Error: empty Host" << std::endl;
         error_code_ = 400;
         return ;
     }
 
     // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
+    std::vector<int> sever_blocks_indexes;
+    for (size_t i = 0; i < confs_.size(); ++i)
+    {
+        std::vector<unsigned int> list_ports = confs_[i].getPortByIPAdress(ip_str);
+        if (!list_ports.empty()) {
+            sever_blocks_indexes.push_back(i);
+        }
+    }
 
+    std::cout << "Server blocs indexes: ";
+    for (size_t i = 0; i < sever_blocks_indexes.size(); ++i) {
+        std::cout << sever_blocks_indexes[i] << ", ";
+    }
+    std::cout << std::endl;
 
-//     - If there is a unique match: apply the **`server_name` resolution algorithm** to get the server block
-//     - if there is multiple matches: same as before
+    //     - If there is a unique match: apply the **`server_name` resolution algorithm** to get the server block
+    //     - if there is multiple matches: same as before
 //     - if no match: respond with status `5xx` (Server internal error)
 // - Load the selected server block
 // - Search for the `location` pointed by the `request-target`

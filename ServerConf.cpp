@@ -52,6 +52,19 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
     }
 }
 
+std::vector<unsigned int> ServerConf::getPortByIPAdress(const std::string& ip_addr) const {
+    std::vector<unsigned int> ports;
+    std::pair<std::multimap<std::string, unsigned int>::const_iterator,
+                std::multimap<std::string, unsigned int>::const_iterator> range;
+
+    range = listen_.equal_range(ip_addr);
+    for (std::multimap<std::string, unsigned int>::const_iterator it = range.first; it != range.second; ++it) {
+        ports.push_back(it->second);
+    }
+
+    return ports;
+}
+
 // const std::map<std::string, bool>& ServerConf::getValidKeys() {
 //     static std::map<std::string, bool> keys;
 //     if (keys.empty()) {
