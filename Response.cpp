@@ -5,9 +5,10 @@
 #include <cstring>
 #include <sstream>
 
-Response::Response(Request& request, int& error_code):
+Response::Response(Request& request, int& error_code, std::vector<ServerConf>& confs):
     request_(request),
-    error_code_(error_code_)
+    error_code_(error_code_),
+    confs_(confs)
 {   
 }
 
@@ -72,7 +73,9 @@ void    Response::routing_(int socket_fd)
         return ;
     }
 
-    // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement) *(for sure you will find it, it is necessary)*
+    // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
+
+
 //     - If there is a unique match: apply the **`server_name` resolution algorithm** to get the server block
 //     - if there is multiple matches: same as before
 //     - if no match: respond with status `5xx` (Server internal error)

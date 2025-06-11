@@ -15,11 +15,13 @@
 
 # include <iostream>
 # include "Request.hpp"
+# include "ServerConf.hpp"
+# include <vector>
 
 class Response
 {
     public:
-        Response(Request& request, int& error_code);
+        Response(Request& request, int& error_code, std::vector<ServerConf>& confs);
         ~Response();
         bool respond(int socket_fd,bool &connection_alive);
         
@@ -31,6 +33,7 @@ class Response
         Request&  request_;
 
         int& error_code_;
+        std::vector<ServerConf>& confs_;
         
 };
 

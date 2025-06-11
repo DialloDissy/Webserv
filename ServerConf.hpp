@@ -64,6 +64,8 @@ class ServerConf
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
 
+        unsigned int    getPortByIPAdress(const std::string& ip_addr) { return (listen_.count(ip_addr) ? listen_[ip_addr] : 0); }
+        
         
         private:
             std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
