@@ -1,9 +1,9 @@
 ^
 ^
 ^
-P  /img/r3r3     HTTP/1.1^
+P  /aaaa/bbbb     HTTP/1.1^
 Content-Type: :application/x-www-form-urlencodedf fdfsd fdsfds^
-Host: trtrt::^
+Host: 42.fr::^
 Transfer-Encoding: chunked^
 Connection: easy , money^
 ^

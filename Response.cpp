@@ -9,7 +9,9 @@
 Response::Response(Request& request, int& error_code, std::vector<ServerConf>& confs):
     request_(request),
     error_code_(error_code),
-    confs_(confs)
+    server_index_(0),
+    confs_(confs),
+    location_(0)
 {   
 }
 
@@ -54,8 +56,8 @@ void    Response::routing_(int socket_fd)
     // int port = ntohs(addr.sin_port);
 
     // std::cout << "IP: " << ip_str << ", Port: " << port << std::endl;
-    int port = 42;
-    char    ip_str[INET6_ADDRSTRLEN] = "111.455.775.452";
+    int port = 80;
+    char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
     (void)socket_fd;
 
     // TODO - Implement absolute form parsing
@@ -74,26 +76,65 @@ void    Response::routing_(int socket_fd)
     }
 
     // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
-    std::vector<int> sever_blocks_indexes;
+    std::vector<int> server_blocks_indexes;
     for (size_t i = 0; i < confs_.size(); ++i)
     {
         std::vector<unsigned int> list_ports = confs_[i].getPortByIPAdress(ip_str);
         if (std::find(list_ports.begin(), list_ports.end(), port) != list_ports.end()) {
-            sever_blocks_indexes.push_back(i);
+            server_blocks_indexes.push_back(i);
         }
     }
 
     std::cout << "Server blocs indexes: ";
-    for (size_t i = 0; i < sever_blocks_indexes.size(); ++i) {
-        std::cout << sever_blocks_indexes[i] << ", ";
+    for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
+        std::cout << server_blocks_indexes[i] << ", ";
     }
     std::cout << std::endl;
 
     //     - If there is a unique match: apply the **`server_name` resolution algorithm** to get the server block
+    
     //     - if there is multiple matches: same as before
 //     - if no match: respond with status `5xx` (Server internal error)
-// - Load the selected server block
+    if (!server_blocks_indexes.empty()) {
+        server_index_ = server_blocks_indexes[0];
+    
+          for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
+            if(confs_[server_blocks_indexes[i]].getServerNames() == host) {
+                server_index_ = i;
+                break;
+            }
+        }
+    }
+
+    // - Load the selected server block
+    std::cout << "server index: " << server_index_ << std::endl;
+
+
 // - Search for the `location` pointed by the `request-target`
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
-//     - Otherwise, return status `404` Not Found
+
+    size_t prev_size = 0;
+    for(ServerConf::LocationMap::iterator it = confs_[server_index_].getLocations().begin(); it != confs_[server_index_].getLocations().end(); ++it)
+    {
+        if (request_.getRequestUri().compare(0, it->first.size(), it->first) == 0) {
+            if (prev_size < it->first.size()){
+                prev_size = it->first.size();
+                location_ = &it->second;
+            }
+        }
+    }
+
+    if (!location_) {
+        std::cerr << "Error: internal error" << std::endl;
+        error_code_ = 500;
+        return ;
+    }
+
+    if (location_) {
+        std::cout << "Selected location:" << std::endl;
+        for (std::map<std::string, std::string>::const_iterator it = location_->begin(); it != location_->end(); ++it) {
+            std::cout << it->first << ": " << it->second << std::endl;
+        }
+    }
+    
 }

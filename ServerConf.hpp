@@ -61,11 +61,16 @@ class ServerConf
         static const char* KEY_LOCATION;
         static const char* KEY_CGI;
 
+        
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
-
+        
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
+        typedef std::map<std::string,std::string> Location;
+        typedef std::map<std::string, Location> LocationMap;
+        
+        LocationMap& getLocations() { return location_; }; 
         
         private:
             std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int
@@ -78,7 +83,7 @@ class ServerConf
             std::string root_;
             std::string index;
             std::map<unsigned int, std::string> error_pages_;
-            std::map<std::string, std::map<std::string,std::string> > location_;
+            LocationMap location_;
                 int     parse_state_;
             
             enum ParseState {

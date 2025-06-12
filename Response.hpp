@@ -33,7 +33,9 @@ class Response
         Request&  request_;
 
         int& error_code_;
+        int server_index_;
         std::vector<ServerConf>& confs_;
+        ServerConf::Location*   location_;
         
 };
 
