@@ -40,3 +40,17 @@ std::string lowerStr(const std::string& s)
     }
     return result;
 }
+
+bool wholeWordMatch(const std::string& list, const std::string& word)
+{
+    if (word.empty())
+        return false;
+
+    std::istringstream iss(list);
+    std::string token;
+    while (iss >> token) {
+        if (token == word)
+            return true;
+    }
+    return false;
+}

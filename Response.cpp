@@ -99,7 +99,8 @@ void    Response::routing_(int socket_fd)
         server_index_ = server_blocks_indexes[0];
     
           for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
-            if(confs_[server_blocks_indexes[i]].getServerNames() == host) {
+            std::string server_names = confs_[server_blocks_indexes[i]].getServerNames();
+            if (wholeWordMatch(server_names, host)) {
                 server_index_ = i;
                 break;
             }
