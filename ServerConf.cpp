@@ -639,7 +639,10 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
         parse_state_ = PARSE_ERROR_;
         return route;
     }
-    route = word;
+    {
+        size_t last = word.size() - 1;
+        route = word + (word[last] != '/' ? "/" : "");
+    }
     if (location_.count(route)) {
         parse_state_ = PARSE_ERROR_;
         std::cerr << "location: route duplicate '" << word << "'" << std::endl;
