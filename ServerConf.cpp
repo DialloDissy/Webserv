@@ -568,12 +568,12 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         }
         else if (has_exact_key(line,"index"))
         {
-            if(index.empty())
+            if(index_.empty())
             {
-                index = handleIndex_(line);
-                std::cout<<index<<std::endl;
+                index_ = handleIndex_(line);
+                std::cout<<index_<<std::endl;
             }
-            /// else pour les autres index
+            /// else pour les autres index_
 
         }
 
@@ -620,7 +620,22 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
     }
     if (listen_.empty() || root_.empty())
         return false;
+    if (!location_.count("/")) {
+        generateDefaultLocation_();
+    }
     return true;
+}
+
+void    ServerConf::generateDefaultLocation_()
+{
+    location_["/"][KEY_ROOT] = root_;
+    location_["/"][KEY_AUTOINDEX] = autoindex_;
+    if (!allowed_methods_.empty()) {
+        location_["/"][KEY_ALLOWED_METHODS] = allowed_methods_;
+    }
+    if (!index_.empty()) {
+        location_["/"][KEY_INDEX] = index_;
+    }
 }
 
 std::string ServerConf::startNewLocation_(std::stringstream& ss)

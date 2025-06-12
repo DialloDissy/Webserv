@@ -81,7 +81,7 @@ class ServerConf
             int         client_max_body_size_;
             std::string allowed_methods_;
             std::string root_;
-            std::string index;
+            std::string index_;
             std::map<unsigned int, std::string> error_pages_;
             LocationMap location_;
                 int     parse_state_;
@@ -107,7 +107,7 @@ class ServerConf
             std::string startNewLocation_(std::stringstream& ss);
             bool        isValidLocationDirective_(const std::string& keyword);
             std::string addLocationDirective_ (const std::string& key, const std::string& line);
-
+            void        generateDefaultLocation_();
 
             std::string handleRoot_(const std::string& value);
             std::string handleIndex_(const std::string& line);
