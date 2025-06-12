@@ -5,8 +5,10 @@
 #include <cstring>
 #include <sstream>
 #include <algorithm>
+#include <vector>
 
-Response::Response(Request& request, int& error_code, const std::vector<ServerConf>& confs):
+
+Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
     request_(request),
     error_code_(error_code),
     server_index_(0),

@@ -21,8 +21,8 @@
 class Client
 {
     public:
-        Client(const std::vector<ServerConf>& confs);
-        Client(int socket_fd, const std::vector<ServerConf>& confs);
+        Client(const ServerConf::List& confs);
+        Client(int socket_fd, const ServerConf::List& confs);
         ~Client();
 
         bool connectionAlive() const;

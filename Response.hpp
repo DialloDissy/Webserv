@@ -16,13 +16,13 @@
 # include <iostream>
 # include "Request.hpp"
 # include "ServerConf.hpp"
-# include <vector>
 
 class Response
 {
     public:
-        Response(Request& request, int& error_code, const std::vector<ServerConf>& confs);
+        Response(Request& request, int& error_code, const ServerConf::List& confs);
         ~Response();
+
         bool respond(int socket_fd,bool &connection_alive);
         
     private:
@@ -30,12 +30,12 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
-        Request&  request_;
 
-        int& error_code_;
-        int server_index_;
-        const std::vector<ServerConf>& confs_;
-        const ServerConf::Location*   location_;
+        Request&                    request_;
+        int&                        error_code_;
+        int                         server_index_;
+        const ServerConf::List&     confs_;
+        const ServerConf::Location* location_;
         
 };
 

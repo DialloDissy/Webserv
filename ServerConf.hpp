@@ -65,10 +65,12 @@ class ServerConf
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
         
-        std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
-        const std::string&          getServerNames() const { return server_name_; }
+        typedef std::vector<ServerConf> List;
         typedef std::map<std::string,std::string> Location;
         typedef std::map<std::string, Location> LocationMap;
+        
+        std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
+        const std::string&          getServerNames() const { return server_name_; }
         
         const LocationMap& getLocations() const { return location_; }; 
         

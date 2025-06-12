@@ -13,7 +13,7 @@ int main(int ac, char **av, char **env)
     (void)ac;
     (void)env;
 
-    std::vector<ServerConf> confs;
+    ServerConf::List confs;
     
     std::ifstream   ifs(av[1]);
     if (!ifs.is_open()) {
