@@ -7,7 +7,7 @@ const Client::HttpStatus Client::HTTP_STATUS_CODES_[] = {
     {405, "Not implemented"},
 };
 
-Client::Client(std::vector<ServerConf>& confs):
+Client::Client(const std::vector<ServerConf>& confs):
     error_code_(0),
     is_parsing_request_(true),
     socket_fd_(-1),
@@ -17,7 +17,7 @@ Client::Client(std::vector<ServerConf>& confs):
 {   
 }
 
-Client::Client(int socket_fd, std::vector<ServerConf>& confs):
+Client::Client(int socket_fd, const std::vector<ServerConf>& confs):
     error_code_(0),
     is_parsing_request_(true),
     socket_fd_(socket_fd),

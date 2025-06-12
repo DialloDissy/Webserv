@@ -70,7 +70,7 @@ class ServerConf
         typedef std::map<std::string,std::string> Location;
         typedef std::map<std::string, Location> LocationMap;
         
-        LocationMap& getLocations() { return location_; }; 
+        const LocationMap& getLocations() const { return location_; }; 
         
         private:
             std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int

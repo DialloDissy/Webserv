@@ -6,7 +6,7 @@
 #include <sstream>
 #include <algorithm>
 
-Response::Response(Request& request, int& error_code, std::vector<ServerConf>& confs):
+Response::Response(Request& request, int& error_code, const std::vector<ServerConf>& confs):
     request_(request),
     error_code_(error_code),
     server_index_(0),
@@ -115,7 +115,7 @@ void    Response::routing_(int socket_fd)
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
 
     size_t prev_size = 0;
-    for(ServerConf::LocationMap::iterator it = confs_[server_index_].getLocations().begin(); it != confs_[server_index_].getLocations().end(); ++it)
+    for(ServerConf::LocationMap::const_iterator it = confs_[server_index_].getLocations().begin(); it != confs_[server_index_].getLocations().end(); ++it)
     {
         if (request_.getRequestUri().compare(0, it->first.size(), it->first) == 0) {
             if (prev_size < it->first.size()){

@@ -21,10 +21,11 @@
 class Client
 {
     public:
-        Client(std::vector<ServerConf>& confs);
+        Client(const std::vector<ServerConf>& confs);
+        Client(int socket_fd, const std::vector<ServerConf>& confs);
         ~Client();
+
         bool connectionAlive() const;
-        Client(int socket_fd, std::vector<ServerConf>& confs);
        void parseRequest(); 
        void respondRequest();
 

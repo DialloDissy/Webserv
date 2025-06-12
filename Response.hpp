@@ -21,7 +21,7 @@
 class Response
 {
     public:
-        Response(Request& request, int& error_code, std::vector<ServerConf>& confs);
+        Response(Request& request, int& error_code, const std::vector<ServerConf>& confs);
         ~Response();
         bool respond(int socket_fd,bool &connection_alive);
         
@@ -34,8 +34,8 @@ class Response
 
         int& error_code_;
         int server_index_;
-        std::vector<ServerConf>& confs_;
-        ServerConf::Location*   location_;
+        const std::vector<ServerConf>& confs_;
+        const ServerConf::Location*   location_;
         
 };
 
