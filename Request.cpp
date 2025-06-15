@@ -37,7 +37,7 @@ const std::string Request::array_header_fields_[] =
     "Content-Language",
     "If-Match",
     "If-None-Match",
-    "Proxy-Authentic0ate",
+    "Proxy-Authenticate",
     "Trailer",
     TRANSFER_ENCODING_,
     "Upgrade",
@@ -48,18 +48,6 @@ const std::string Request::array_header_fields_[] =
     "Expect",
 };
 
-namespace http_io {
-
-    // Skips only ASCII space characters (0x20), not all isspace.
-    std::istream& skip_spaces(std::istream& is) {
-        while (is.peek() == ' ') {
-            is.get(); // consume the space
-        }
-        return is;
-    }
-
-    // You can add more manipulators here in the future.
-}
 
 Request::Request(): parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0),byte_needed_(0)
 {   
@@ -289,12 +277,10 @@ bool Request::parseRequestLine_()
     if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
         return false;
     }
-    iss >> http_io::skip_spaces;
     getline(iss, request_uri_, SP_);
     if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
         return false;
     }
-    iss >> http_io::skip_spaces;
     getline(iss, token, '/');
     if (token != "HTTP") {
         return false;
@@ -304,7 +290,6 @@ bool Request::parseRequestLine_()
         return false;
     }
     std::cout << "Yo!" << std::endl;
-    iss >> http_io::skip_spaces;
     if (!iss.eof()) {
         return false;
     }
