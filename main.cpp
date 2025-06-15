@@ -5,19 +5,25 @@
 #include <stdlib.h>
 #include <string>
 #include "Client.hpp"
-
+#include "CommandParser.hpp"
+#include "Logger.hpp"
 
 
 int main(int ac, char **av, char **env)
 {
-    (void)ac;
+    // COMMAND PARSER TEST
     (void)env;
+    CommandParser parser;
+    if (!parser.parse(ac, av)) {
+        return 1;
+    }
+    Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
 
     ServerConf::List confs;
     
-    std::ifstream   ifs(av[1]);
+    std::ifstream   ifs(parser.getConfigPath().c_str());
     if (!ifs.is_open()) {
-        std::cerr << "Erreur: impossible d'ouvrir le fichier " << av[1] << "\n";
+        std::cerr << "Erreur: impossible d'ouvrir le fichier " << parser.getConfigPath() << "\n";
         return 1;
     }
     try
@@ -50,21 +56,8 @@ int main(int ac, char **av, char **env)
         client.parseRequest();
         client.respondRequest();
     }
-    // Request test;
 
-    // if(!test.testRequest(av[1]))
-    //     return(1);
-
-
-
-
-
-
-
-
-
-
-
+    Logger::shutdown();
     return (0);
 }
 

@@ -41,6 +41,15 @@ std::string lowerStr(const std::string& s)
     return result;
 }
 
+std::string upperStr(const std::string& s)
+{
+    std::string result = s;
+    for (std::string::size_type i = 0; i < result.length(); ++i) {
+        result[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(result[i])));
+    }
+    return result;
+}
+
 bool wholeWordMatch(const std::string& list, const std::string& word)
 {
     if (word.empty())

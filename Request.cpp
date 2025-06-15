@@ -12,6 +12,8 @@
 
 #include "Request.hpp"
 #include "ServerConf.hpp"
+#include "Logger.hpp"
+
 #define BUFFER_SIZE 100
 
 
@@ -275,28 +277,33 @@ bool Request::parseRequestLine_()
 
     getline(iss, method_, SP_);
     if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid method";
         return false;
     }
     getline(iss, request_uri_, SP_);
     if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid URI";
         return false;
     }
     getline(iss, token, '/');
     if (token != "HTTP") {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": bad format HTTP version";
         return false;
     }
     getline(iss, http_version_, SP_);
     if (http_version_ != "1.1") {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": non-handled HTTP version";
         return false;
     }
     std::cout << "Yo!" << std::endl;
     if (!iss.eof()) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": unexpected token(s) after HTTP version";
         return false;
     }
-    std::cout << "Parsing result:" << std::endl;
-    std::cout << "  - method: '" << method_ << "'" << std::endl;
-    std::cout << "  - request_uri: '" << request_uri_ << "'" << std::endl;
-    std::cout << "  - http_version: '" << http_version_ << "'" << std::endl;
+    Logger::log(LOG_DEBUG) << "Request line parsing result:";
+    Logger::log(LOG_DEBUG) << "  - method: '" << method_ << "'";
+    Logger::log(LOG_DEBUG) << "  - request_uri: '" << request_uri_ << "'";
+    Logger::log(LOG_DEBUG) << "  - http_version: '" << http_version_ << "'";
 
     parse_status_ = HEADER_FIELDS_;
     return true;

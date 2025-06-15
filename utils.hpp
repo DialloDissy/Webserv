@@ -8,6 +8,7 @@ bool isValidURI(const std::string& uri);
 std::string trim(const std::string& s, const char* charset);
 std::string trim(const std::string& s, const std::string& charset);
 std::string lowerStr(const std::string& s);
+std::string upperStr(const std::string& s);
 bool    wholeWordMatch(const std::string& list, const std::string& word);
 
 template<typename T>

@@ -30,6 +30,9 @@ SRCS		:= \
 	Request.cpp \
 	Response.cpp \
 	utils.cpp \
+	CommandParser.cpp \
+	Logger.cpp \
+	LogStream.cpp \
 
 SRCS            := $(SRCS:%=$(SRC_DIR)/%)
 OBJS            := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
