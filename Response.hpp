@@ -30,12 +30,15 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
+        void    parseAbsoluteFormURI_(const std::string& request_target);
 
         Request&                    request_;
         int&                        error_code_;
         int                         server_index_;
         const ServerConf::List&     confs_;
         const ServerConf::Location* location_;
+        std::string host_;
+        std::string path_abs_empty_;
         
 };
 

@@ -265,6 +265,7 @@ static bool isTCharString(const std::string& s) {
     return true;
 }
 
+// TODO - add address ip format check
 static bool isValidHTTPHost(const std::string& s) {
     static const std::string unreserved_non_alnum  = "-._~";
     static const std::string hex_digit = "0123456789ABCDEFabcdef";
@@ -288,6 +289,7 @@ static bool isValidHTTPHost(const std::string& s) {
     return true;
 }
 
+// TODO - you may not handle %HH because it might make things too complex
 static bool isValidAbsoluteFormURI(const std::string& s) {
     Logger::log(LOG_TRACE) << "[function call] isValidAbsoluteFormURI()";
     // 1. Check if URI contains ":" — if not, error 400

@@ -6,6 +6,7 @@
 #include <sstream>
 #include <algorithm>
 #include <vector>
+#include "Logger.hpp"
 
 
 Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
@@ -42,6 +43,15 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     return false;
 }
 
+void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
+    size_t start = request_target.find("://") + 3;
+    size_t end = request_target.find('/', start);
+    std::string authority = request_target.substr(start, end - start);
+    std::istringstream iss(authority);
+    getline(iss, host_, ':');
+    path_abs_empty_ = request_target.substr(end);
+}
+
 void    Response::routing_(int socket_fd)
 {
     // TODO - Implemenent extraction of ip adress and port on socket
@@ -62,20 +72,25 @@ void    Response::routing_(int socket_fd)
     char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
     (void)socket_fd;
 
-    // TODO - Implement absolute form parsing
     // - If the `request-target` is in **absolute-form**, parse it & IGNORE the `Host` field *(the host field is necessarily non-empty after request parsing)*
-
-    // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
-    std::istringstream iss(request_.getHeaderField("Host"));
-    iss >> std::ws;
-    std::string host;
-    getline(iss, host, ':');
-    std::cout << "host parsed: " << host << std::endl;
-    if (host.empty()) {
-        std::cerr << "Error: empty Host" << std::endl;
-        error_code_ = 400;
-        return ;
+    if (request_.getRequestUri().find("://") != std::string::npos) {
+        parseAbsoluteFormURI_(request_.getRequestUri());
     }
+    else {
+        // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
+        std::istringstream iss(request_.getHeaderField("Host"));
+        iss >> std::ws;
+        getline(iss, host_, ':');
+        if (host_.empty()) {
+            error_code_ = 400;
+            Logger::log(LOG_WARN) << "Error " << error_code_ << ": empty Host";
+            return ;
+        }
+        path_abs_empty_ = request_.getRequestUri();
+    }
+    Logger::log(LOG_DEBUG) << "host parsed: " << host_;
+    Logger::log(LOG_DEBUG) << "path-abs_empty: " << path_abs_empty_;
+
 
     // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
     std::vector<int> server_blocks_indexes;
@@ -102,7 +117,7 @@ void    Response::routing_(int socket_fd)
     
           for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
             std::string server_names = confs_[server_blocks_indexes[i]].getServerNames();
-            if (wholeWordMatch(server_names, host)) {
+            if (wholeWordMatch(server_names, host_)) {
                 server_index_ = i;
                 break;
             }
@@ -119,7 +134,7 @@ void    Response::routing_(int socket_fd)
     size_t prev_size = 0;
     for(ServerConf::LocationMap::const_iterator it = confs_[server_index_].getLocations().begin(); it != confs_[server_index_].getLocations().end(); ++it)
     {
-        if (request_.getRequestUri().compare(0, it->first.size(), it->first) == 0) {
+        if (path_abs_empty_.compare(0, it->first.size(), it->first) == 0) {
             if (prev_size < it->first.size()){
                 prev_size = it->first.size();
                 location_ = &it->second;
