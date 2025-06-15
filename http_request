@@ -1,7 +1,7 @@
 ^
 ^
 ^
-POPO /aaaa/bbbb HTTP/1.1^
+POPO http://aaaaaa%00:8080/bbbb HTTP/1.1^
 Content-Type: :application/x-www-form-urlencodedf fdfsd fdsfds^
 Host: www.42.fr::^
 Transfer-Encoding: chunked^
