@@ -30,6 +30,7 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
+        void    applyMethod_();
 
         Request&                    request_;
         int&                        error_code_;
@@ -42,7 +43,9 @@ class Response
         std::string                         method_;
         std::string                         path_abs_empty_;
 
-
+        static const char*                  GET_;
+        static const char*                  POST_;
+        static const char*                  DELETE_;
         
 };
 

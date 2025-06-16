@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <vector>
 
+const char*         Response::GET_ = "GET";
+const char*         Response::POST_ = "POST";
+const char*         Response::DELETE_ = "DELETE";
 
 Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
     request_(request),
@@ -140,4 +143,11 @@ void    Response::routing_(int socket_fd)
         }
     }
     
+}
+
+// NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
+void    Response::applyMethod_()
+{
+    method_ = request_.getMethod();
+
 }
