@@ -34,8 +34,15 @@ class Response
         Request&                    request_;
         int&                        error_code_;
         int                         server_index_;
-        const ServerConf::List&     confs_;
-        const ServerConf::Location* location_;
+        const ServerConf::List&             confs_;
+        const ServerConf::Location*         location_;
+        unsigned int                        response_status_;
+        std::map<std::string,std::string>   header_fields_;
+        std::string                         message_body_;
+        std::string                         method_;
+        std::string                         path_abs_empty_;
+
+
         
 };
 
