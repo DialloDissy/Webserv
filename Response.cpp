@@ -50,6 +50,9 @@ void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
     std::istringstream iss(authority);
     getline(iss, host_, ':');
     path_abs_empty_ = request_target.substr(end);
+    // if (path_abs_empty_.empty()) {
+    //     path_abs_empty_ = "/";
+    // }
 }
 
 void    Response::routing_(int socket_fd)
