@@ -13,8 +13,10 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     error_code_(error_code),
     server_index_(0),
     confs_(confs),
-    location_(0)
-{   
+    location_(0),
+    response_status_(202), //test
+    path_("/home/sidiallo/Desktop/Webserv/body.txt") //test
+{ 
 }
 
 Response::~Response(){};
@@ -32,12 +34,66 @@ Response::~Response(){};
 //     return(*this);
 // }
 
+
+std::string read_file(const std::string& nom) {
+    std::ifstream file(nom.c_str(), std::ios::binary);
+    if (!file) return "";
+
+    file.seekg(0, std::ios::end);
+    std::streamsize taille = file.tellg();
+    file.seekg(0, std::ios::beg);
+
+    std::string contenu;
+    contenu.resize(taille);
+
+    // Lire les octets directement dans la string
+    file.read(&contenu[0], taille);
+
+    return (contenu);
+}
+
+std::string Response::getMimeType_(std::string &path)
+{
+   std::map<std::string, std::string> mimeTypes;
+    mimeTypes[".html"] = "text/html";
+    mimeTypes[".htm"]  = "text/html";
+    mimeTypes[".css"]  = "text/css";
+    mimeTypes[".js"]   = "application/javascript";
+    mimeTypes[".json"] = "application/json";
+    mimeTypes[".jpg"]  = "image/jpeg";
+    mimeTypes[".jpeg"] = "image/jpeg";
+    mimeTypes[".png"]  = "image/png";
+    mimeTypes[".gif"]  = "image/gif";
+    mimeTypes[".txt"]  = "text/plain";
+    mimeTypes[".pdf"]  = "application/pdf";
+
+
+    size_t dot_pos = path.rfind(".");
+    std::string ext = path.substr(dot_pos); 
+    std::map<std::string, std::string>::const_iterator it = mimeTypes.find(ext);
+    if (it != mimeTypes.end())
+        return it->second;
+    return "application/octet-stream";
+}
+
+void Response::fill_header_field()
+{
+    // std::cout<< "je suis la ____"<<std::endl;
+    message_body_ = read_file(path_);
+    header_fields_["Content-Length"] = message_body_.size();//
+    header_fields_["Content-Type"] = getMimeType_(path_);
+    std::cout<< message_body_.size()<<std::endl;
+    
+}
+
 bool  Response::respond(int socket_fd,bool &connection_alive)
 {
     (void)socket_fd;
     connection_alive = false;
 
     routing_(socket_fd);
+    fill_header_field();
+
 
     return false;
 }
