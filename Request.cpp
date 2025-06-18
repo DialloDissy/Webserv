@@ -265,7 +265,6 @@ static bool isTCharString(const std::string& s) {
     return true;
 }
 
-// TODO - add address ip format check
 static bool isValidHTTPHost(const std::string& s) {
     static const std::string unreserved_non_alnum  = "-._~";
     static const std::string hex_digit = "0123456789ABCDEFabcdef";
@@ -289,7 +288,20 @@ static bool isValidHTTPHost(const std::string& s) {
     return true;
 }
 
-// TODO - you may not handle %HH because it might make things too complex
+static bool isValidURIScheme(const std::string& s) {
+    //   scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
+    if (!::isalpha(s[0])) {
+        return false;
+    }
+    for (size_t i = 1; i < s.size(); ++i) {
+        int c = s[i];
+        if (!::isalnum(c) && c != '+' && c != '-' && c != '.') {
+            return false;
+        } 
+    }
+    return true;
+}
+
 static bool isValidAbsoluteFormURI(const std::string& s) {
     Logger::log(LOG_TRACE) << "[function call] isValidAbsoluteFormURI()";
     // 1. Check if URI contains ":" — if not, error 400
@@ -297,8 +309,14 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     size_t  start = s.find("://");
     Logger::log(LOG_TRACE) << "start: " << start;
     if (start == std::string::npos) {
-        Logger::log(LOG_TRACE) << "[parsing error] no '://' int URI absolute-form";
+        Logger::log(LOG_TRACE) << "[parsing error] no '://' in URI absolute-form";
         return false;
+    }
+    // check if scheme is valid
+    if (!isValidURIScheme(s.substr(0, start))) {
+        Logger::log(LOG_TRACE) << "[parsing error] invalid uri scheme in URI absolute-form";
+        return false;
+
     }
     // 3. Extract everything between "//" and next "/" or end → authority
     start += 3;
