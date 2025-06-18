@@ -155,7 +155,7 @@ void    Response::applyMethod_()
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
     if (location_->count(ServerConf::KEY_ALLOWED_METHODS)) {
-        std::string allowed_methods = (*location_).at(ServerConf::KEY_ALLOWED_METHODS);
+        std::string allowed_methods = location_->at(ServerConf::KEY_ALLOWED_METHODS);
         Logger::log(LOG_TRACE) << "allowed methods: " << allowed_methods;
         if (allowed_methods.find(method_) == std::string::npos) {
             response_status_ = 405;
@@ -169,17 +169,53 @@ void    Response::applyMethod_()
         return ;
     }
 
+    // TODO - make a call to a redirection algo (maybe method dependant)
     // - Check for `return` field
     //     - if it exist → perform the redirection
+
+
     // - Check for `root` field
     //     - if no root field → we get the default `root` (defined at the root of the server block)
     //     - else we can use root dir
-    // - Build the *target_path* from `request-target` & `root`
+    std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
+    
+    // TODO - ensure path_abs_empty is resolved and normalize, as well as root (must be done before this function)
+    // TODO - add automatically "/" at parsing time also for root and upload
+    // TODO - ensure pag_abs_empty ALWAYS begin with "/"
+    // - Build the *target_path* rom `request-target` & `root`
+    // path_abs_empty_ = "/main.cpp";
+    std::string target_path = ::realpath((root + path_abs_empty_).c_str(), NULL);
+
     // - Check the *target_path*
     //     - if file or directory doesn’t exist →  setup `404` response
+    if (::access(target_path.c_str(), F_OK) != 0) {
+        response_status_ = 404;
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path << "' not found";
+        return ;
+    }
     // - run the appropriate method
     //     - if `method`  == GET → apply **get handler**
     //     - if `method`  == POST → apply **post handler**
     //     - if `method`  == DELETE → apply **delete handler**
+    if (method_ == GET_) {
+        handleGet();
+    } else if (method_ == POST_) {
+        handlePost();
+    } else if (method_ == DELETE_) {
+        handleDelete();
+    }
 
 }
+
+void    Response::handleGet() {
+
+}
+
+void    Response::handlePost() {
+
+}
+
+void    Response::handleDelete() {
+
+}
+

@@ -31,6 +31,10 @@ class Response
         
         void    routing_(int socket_fd);
         void    applyMethod_();
+        void    handleGet();
+        void    handlePost();
+        void    handleDelete();
+
 
         int&                        error_code_;
         

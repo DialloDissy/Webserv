@@ -72,7 +72,8 @@ class ServerConf
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
         
-        const LocationMap& getLocations() const { return location_; }; 
+        const LocationMap&  getLocations() const { return location_; }; 
+        const std::string&  getRoot() const { return root_; };
         
         private:
             std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int
