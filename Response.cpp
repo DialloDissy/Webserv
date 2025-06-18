@@ -6,18 +6,19 @@
 #include <sstream>
 #include <algorithm>
 #include <vector>
+#include "Logger.hpp"
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
 const char*         Response::DELETE_ = "DELETE";
 
 Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
-    request_(request),
     error_code_(error_code),
+    request_(request),
+    method_(request_.getMethod()),
     server_index_(0),
     confs_(confs),
-    location_(0),
-    method_(request_.getMethod())
+    location_(0)
 {   
 }
 
@@ -42,6 +43,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     connection_alive = false;
 
     routing_(socket_fd);
+    applyMethod_();
 
     return false;
 }
@@ -152,8 +154,21 @@ void    Response::applyMethod_()
     //  - Check for `allowed_methods` field
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
+    if (location_->count(ServerConf::KEY_ALLOWED_METHODS)) {
+        std::string allowed_methods = (*location_).at(ServerConf::KEY_ALLOWED_METHODS);
+        Logger::log(LOG_TRACE) << "allowed methods: " << allowed_methods;
+        if (allowed_methods.find(method_) == std::string::npos) {
+            response_status_ = 405;
+            Logger::log(LOG_WARN) << "Error " << response_status_ << ": method '" << method_ << "' not allowed";
+            return ;
+        }
+    }
+    else if (method_ != GET_) {
+        response_status_ = 405;
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": method '" << method_ << "' not allowed";
+        return ;
+    }
 
-    
     // - Check for `return` field
     //     - if it exist → perform the redirection
     // - Check for `root` field
