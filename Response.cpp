@@ -80,9 +80,15 @@ void Response::fill_header_field()
 {
     // std::cout<< "je suis la ____"<<std::endl;
     message_body_ = read_file(path_);
-    header_fields_["Content-Length"] = message_body_.size();//
+    std::ostringstream oss;
+    oss << message_body_.size();
+    header_fields_["Content-Length"] = oss.str();
     header_fields_["Content-Type"] = getMimeType_(path_);
-    std::cout<< message_body_.size()<<std::endl;
+    std::map<std::string, std::string>::iterator it;
+    
+for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
+    std::cout << it->first << ": " << it->second << std::endl;
+}
     
 }
 
