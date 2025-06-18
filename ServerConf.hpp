@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/27 17:40:11 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/18 20:19:12 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -71,6 +71,8 @@ class ServerConf
         
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
+        const std::string&          getAllowedMethode() const { return allowed_methods_; }
+        
         
         const LocationMap& getLocations() const { return location_; }; 
         

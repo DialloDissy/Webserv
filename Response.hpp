@@ -30,7 +30,7 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
-        void    fill_header_field();
+        void    fillHeaderField_();
 
         Request&                    request_;
         int&                        error_code_;
@@ -45,6 +45,7 @@ class Response
         std::string                         path_;
 
         std::string getMimeType_(std::string &path);
+        std::string getAllowedMethod_();
 
 
         

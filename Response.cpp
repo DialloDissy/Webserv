@@ -14,7 +14,7 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(202), //test
+    response_status_(405), //test
     path_("/home/sidiallo/Desktop/Webserv/body.txt") //test
 { 
 }
@@ -54,7 +54,7 @@ std::string read_file(const std::string& nom) {
 
 std::string Response::getMimeType_(std::string &path)
 {
-   std::map<std::string, std::string> mimeTypes;
+   static std::map<std::string, std::string> mimeTypes;
     mimeTypes[".html"] = "text/html";
     mimeTypes[".htm"]  = "text/html";
     mimeTypes[".css"]  = "text/css";
@@ -76,7 +76,23 @@ std::string Response::getMimeType_(std::string &path)
     return "application/octet-stream";
 }
 
-void Response::fill_header_field()
+std::string Response::getAllowedMethod_()
+{
+    std::string value;
+    value = confs_[server_index_].getAllowedMethode();
+    if(location_)
+    {
+        if(location_->count("allowed_methods") > 0)
+            value = location_->at("allowed_methods");
+    }
+    if(value.empty())
+        return("GET");
+    return(value);
+
+}
+
+
+void Response::fillHeaderField_()
 {
     // std::cout<< "je suis la ____"<<std::endl;
     message_body_ = read_file(path_);
@@ -84,6 +100,9 @@ void Response::fill_header_field()
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
     header_fields_["Content-Type"] = getMimeType_(path_);
+    if(response_status_ == 405)
+        header_fields_["Allow"] = getAllowedMethod_();
+
     std::map<std::string, std::string>::iterator it;
     
 for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
@@ -98,7 +117,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     connection_alive = false;
 
     routing_(socket_fd);
-    fill_header_field();
+    fillHeaderField_();
 
 
     return false;
