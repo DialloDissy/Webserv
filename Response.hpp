@@ -32,15 +32,21 @@ class Response
         void    routing_(int socket_fd);
         void    applyMethod_();
 
-        Request&                    request_;
         int&                        error_code_;
-        int                         server_index_;
+        
+        // Request Data
+        Request&                    request_;
+        const std::string&          method_;
+
+        // Server Conf Data
+        int                                 server_index_;
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
+
+        // Response Data
         unsigned int                        response_status_;
-        std::map<std::string,std::string>   header_fields_;
         std::string                         message_body_;
-        std::string                         method_;
+        std::map<std::string,std::string>   header_fields_;        
         std::string                         path_abs_empty_;
 
         static const char*                  GET_;

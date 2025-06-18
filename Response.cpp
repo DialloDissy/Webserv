@@ -16,7 +16,8 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     error_code_(error_code),
     server_index_(0),
     confs_(confs),
-    location_(0)
+    location_(0),
+    method_(request_.getMethod())
 {   
 }
 
@@ -148,6 +149,22 @@ void    Response::routing_(int socket_fd)
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
-    method_ = request_.getMethod();
+    //  - Check for `allowed_methods` field
+    //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
+    //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
+
+    
+    // - Check for `return` field
+    //     - if it exist → perform the redirection
+    // - Check for `root` field
+    //     - if no root field → we get the default `root` (defined at the root of the server block)
+    //     - else we can use root dir
+    // - Build the *target_path* from `request-target` & `root`
+    // - Check the *target_path*
+    //     - if file or directory doesn’t exist →  setup `404` response
+    // - run the appropriate method
+    //     - if `method`  == GET → apply **get handler**
+    //     - if `method`  == POST → apply **post handler**
+    //     - if `method`  == DELETE → apply **delete handler**
 
 }
