@@ -49,7 +49,7 @@ void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
     std::string authority = request_target.substr(start, end - start);
     std::istringstream iss(authority);
     getline(iss, host_, ':');
-    path_abs_empty_ = (end < request_target.size()? request_target.substr(end) : "/");
+    path_abs_empty_ = (end < request_target.size()? request_target.substr(end) : "");
 }
 
 void    Response::routing_(int socket_fd)
@@ -131,8 +131,10 @@ void    Response::routing_(int socket_fd)
 // - Search for the `location` pointed by the `request-target`
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
 
+    ServerConf::LocationMap::const_iterator it_start = confs_[server_index_].getLocations().begin();
+    location_ = &it_start->second;
     size_t prev_size = 0;
-    for(ServerConf::LocationMap::const_iterator it = confs_[server_index_].getLocations().begin(); it != confs_[server_index_].getLocations().end(); ++it)
+    for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
         if (path_abs_empty_.compare(0, it->first.size(), it->first) == 0) {
             if (prev_size < it->first.size()){

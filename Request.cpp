@@ -351,7 +351,7 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     }
     // 5. Parse path:
     // - Everything after host[:port]
-    std::string remain = (end < s.size() ? s.substr(end) : "/");
+    std::string remain = (end < s.size() ? s.substr(end) : "");
     // - Validate that it uses only valid URI characters
     Logger::log(LOG_TRACE) << "remain: " << remain;
     if (!isValidURI(remain)) {
