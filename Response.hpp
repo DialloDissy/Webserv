@@ -30,6 +30,7 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
+        void    parseAbsoluteFormURI_(const std::string& request_target);
         void    applyMethod_();
         void    handleGet();
         void    handlePost();
@@ -39,6 +40,7 @@ class Response
         int&                        error_code_;
         
         // Request Data
+
         Request&                    request_;
         const std::string&          method_;
 

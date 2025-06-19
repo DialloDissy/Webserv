@@ -1,7 +1,7 @@
 ^
 ^
 ^
-GET /aaaa/bbbb/ HTTP/1.1^
+POPO http://www.42.fr HTTP/1.1^
 Content-Type: :application/x-www-form-urlencodedf fdfsd fdsfds^
 Host: 42.fr::^
 Transfer-Encoding: chunked^

@@ -250,20 +250,117 @@ static bool is_all_uppercase(const std::string& str) {
 }
 
  static bool isTChar(char c) {
-        return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
-                c == '!' || c == '#' || c == '$' || c == '%' ||
-                c == '&' || c == '\'' || c == '*' || c == '+' ||
-                c == '-' || c == '.' || c == '^' || c == '_' ||
-                c == '`' || c == '|' || c == '~');
-    }
+    return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
+            c == '!' || c == '#' || c == '$' || c == '%' ||
+            c == '&' || c == '\'' || c == '*' || c == '+' ||
+            c == '-' || c == '.' || c == '^' || c == '_' ||
+            c == '`' || c == '|' || c == '~');
+}
 
-    static bool isTCharString(const std::string& s) {
-        for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
-            if (!isTChar(*it))
-                return false;
-        }
-        return true;
+static bool isTCharString(const std::string& s) {
+    for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
+        if (!isTChar(*it))
+            return false;
     }
+    return true;
+}
+
+static bool isValidHTTPHost(const std::string& s) {
+    static const std::string unreserved_non_alnum  = "-._~";
+    static const std::string hex_digit = "0123456789ABCDEFabcdef";
+    static const std::string sub_delims = "!$&'()*+,;=";
+
+    Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
+    Logger::log(LOG_TRACE) << "s: " << s;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (
+            !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
+            sub_delims.find(c) == std::string::npos &&
+            !(c == '%' && s[++i] && hex_digit.find(s[i]) != std::string::npos && s[++i] && hex_digit.find(s[i]) != std::string::npos)
+        ) {
+            Logger::log(LOG_TRACE) << "returned false on index " << i;
+            Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+            return false;
+        }
+    }
+    Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+    return true;
+}
+
+static bool isValidURIScheme(const std::string& s) {
+    //   scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
+    if (!::isalpha(s[0])) {
+        return false;
+    }
+    for (size_t i = 1; i < s.size(); ++i) {
+        int c = s[i];
+        if (!::isalnum(c) && c != '+' && c != '-' && c != '.') {
+            return false;
+        } 
+    }
+    return true;
+}
+
+static bool isValidAbsoluteFormURI(const std::string& s) {
+    Logger::log(LOG_TRACE) << "[function call] isValidAbsoluteFormURI()";
+    // 1. Check if URI contains ":" — if not, error 400
+    // 2. Check that after ":" is "//" — if not, error 400
+    size_t  start = s.find("://");
+    Logger::log(LOG_TRACE) << "start: " << start;
+    if (start == std::string::npos) {
+        Logger::log(LOG_TRACE) << "[parsing error] no '://' in URI absolute-form";
+        return false;
+    }
+    // check if scheme is valid
+    if (!isValidURIScheme(s.substr(0, start))) {
+        Logger::log(LOG_TRACE) << "[parsing error] invalid uri scheme in URI absolute-form";
+        return false;
+
+    }
+    // 3. Extract everything between "//" and next "/" or end → authority
+    start += 3;
+    size_t  end = s.find('/', start);
+    Logger::log(LOG_TRACE) << "start: " << start;
+    Logger::log(LOG_TRACE) << "end: " << end;
+    std::string authority = s.substr(start, end - start);
+    Logger::log(LOG_TRACE) << "authority: " << authority;
+    // b. Else → IPv4 or domain
+    //     - Split at ":" if present → host and port
+    std::istringstream  iss(authority);
+    std::string host, port;
+    getline(iss, host, ':');
+    Logger::log(LOG_TRACE) << "host: " << host;
+    // 4. Validate:
+    // - Port (if any) is numeric and in [1, 65535]
+    getline(iss, port);
+    Logger::log(LOG_TRACE) << "port: " << port;
+    if (!port.empty()) {
+        char *end_str;
+        long port_int = strtol(port.c_str(), &end_str, 10);
+        Logger::log(LOG_TRACE) << "port_int: " << port_int;
+    
+        if (iss.fail() || !iss.eof() || !(checkIntPort(port_int) && end_str[0] == '\0')) {
+          return false;
+        }
+
+    }
+    // - Host is not empty, no userinfo, valid chars
+    if (host.empty() || !isValidHTTPHost(host)) {
+        return false;
+    }
+    // 5. Parse path:
+    // - Everything after host[:port]
+    std::string remain = (end < s.size() ? s.substr(end) : "");
+    // - Validate that it uses only valid URI characters
+    Logger::log(LOG_TRACE) << "remain: " << remain;
+    if (!isValidURI(remain)) {
+        return false;
+    }
+    // - Reject unescaped spaces or bad %
+    // ... todo maybe 
+    return true;
+}
 
 bool Request::parseRequestLine_()
 {
@@ -281,8 +378,12 @@ bool Request::parseRequestLine_()
         return false;
     }
     getline(iss, request_uri_, SP_);
-    if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
-        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid URI";
+    if (request_uri_[0] != '/' && !isValidAbsoluteFormURI(request_uri_)) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid absolute-form URI";
+        return false;
+    }
+    else if(request_uri_[0] == '/' && !isValidURI(request_uri_)) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid origine-form URI";
         return false;
     }
     getline(iss, token, '/');
@@ -546,7 +647,7 @@ int Request::getBodyByTransferEncoding_()
         &Request::parseBodyChunkFinalRoutine_
     };
 
-    int status;
+    int status = NEED_MORE_DATA_;
     while ((this->*decode_routine[decode_state_])(status));
 
     return status;

@@ -1,4 +1,5 @@
 #include "utils.hpp"
+#include <limits.h>
 
 static bool isValidUriChar(char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -62,4 +63,19 @@ bool wholeWordMatch(const std::string& list, const std::string& word)
             return true;
     }
     return false;
+}
+
+bool checkIntPort(const long value)
+{
+    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+    {
+        if(value < 0 || value > 65535)
+         return false;
+        else 
+            return true;
+    }
+    else
+    {
+        return false;   
+    }
 }
