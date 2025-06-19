@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <vector>
 #include "Logger.hpp"
+#include "utils.hpp"
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
@@ -196,11 +197,10 @@ void    Response::applyMethod_()
     std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
     
     // TODO - ensure path_abs_empty is resolved and normalize, as well as root (must be done before this function)
-    // TODO - add automatically "/" at parsing time also for root and upload
-    // TODO - ensure pag_abs_empty ALWAYS begin with "/"
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
-    std::string target_path = ::realpath((root + path_abs_empty_).c_str(), NULL);
+    std::string target_path = concatenateURL(root, path_abs_empty_);
+    Logger::log(LOG_TRACE) << "target path: " << target_path;
 
     // - Check the *target_path*
     //     - if file or directory doesn’t exist →  setup `404` response

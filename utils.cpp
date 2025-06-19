@@ -79,3 +79,8 @@ bool checkIntPort(const long value)
         return false;   
     }
 }
+
+std::string concatenateURL(const std::string& url1, const std::string& url2) {
+    std::string sep = (url1[url1.size() - 1] != '/' && url2[0] != '\0' && url2[0] != '/') ? "/" : "";
+    return url1 + sep + url2;
+}

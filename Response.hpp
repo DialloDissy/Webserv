@@ -43,6 +43,7 @@ class Response
 
         Request&                    request_;
         const std::string&          method_;
+        std::string                 host_;
 
         // Server Conf Data
         int                                 server_index_;

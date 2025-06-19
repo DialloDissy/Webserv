@@ -11,6 +11,7 @@ std::string lowerStr(const std::string& s);
 std::string upperStr(const std::string& s);
 bool    wholeWordMatch(const std::string& list, const std::string& word);
 bool    checkIntPort(const long value);
+std::string concatenateURL(const std::string& url1, const std::string& url2);
 
 template<typename T>
 bool extractHex(const std::string& hexString, T& result) {
