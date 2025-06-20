@@ -51,11 +51,14 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
 
 void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
     size_t start = request_target.find("://") + 3;
-    size_t end = request_target.find('/', start);
+    size_t end = request_target.find_first_of("?#", start);
     std::string authority = request_target.substr(start, end - start);
     std::istringstream iss(authority);
     getline(iss, host_, ':');
-    path_abs_empty_ = (end < request_target.size()? request_target.substr(end) : "");
+    Logger::log(LOG_TRACE) << "end: " << end;
+    start = request_target.find_first_of("?#", end + 1);
+    Logger::log(LOG_TRACE) << "end: " << end;
+    path_abs_empty_ = (start < request_target.size()? request_target.substr(start) : "");
 }
 
 void    Response::routing_(int socket_fd)

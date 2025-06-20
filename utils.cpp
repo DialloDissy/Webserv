@@ -1,5 +1,6 @@
 #include "utils.hpp"
 #include <limits.h>
+#include "Logger.hpp"
 
 static bool isValidUriChar(char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -81,6 +82,14 @@ bool checkIntPort(const long value)
 }
 
 std::string concatenateURL(const std::string& url1, const std::string& url2) {
-    std::string sep = (url1[url1.size() - 1] != '/' && url2[0] != '\0' && url2[0] != '/') ? "/" : "";
-    return url1 + sep + url2;
+    Logger::log(LOG_TRACE) << "url1: " << url1 << "; url2: " << url2;
+    if (url1.empty()) return url2;
+    if (url2.empty()) return url1;
+    if (url1[url1.size() - 1] == '/' && url2[0] == '/') {
+        return url1 + url2.substr(1);
+    }
+    if (url1[url1.size() - 1] == '/' && url2[0] != '/') {
+        return url1 + "/" + url2;
+    }
+    return url1 + url2;
 }

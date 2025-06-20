@@ -320,32 +320,43 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     }
     // 3. Extract everything between "//" and next "/" or end → authority
     start += 3;
-    size_t  end = s.find('/', start);
+    // TODO - you should search up to the first ?, if no occurences up to the first #, if no occurences, it would take the whole string
+    size_t  end = s.find_first_of("?#", start);
     Logger::log(LOG_TRACE) << "start: " << start;
     Logger::log(LOG_TRACE) << "end: " << end;
-    std::string authority = s.substr(start, end - start);
+    std::string hier_part = s.substr(start, end - start);
+    Logger::log(LOG_TRACE) << "hier part: " << hier_part;
+    std::string authority, path_abs_empty;
+    {
+        size_t  auth_end = hier_part.find('/');
+        authority = (auth_end < hier_part.size() ? hier_part.substr(0, auth_end) : "");
+        path_abs_empty = (auth_end < hier_part.size() ? hier_part.substr(auth_end) : "");
+    }
     Logger::log(LOG_TRACE) << "authority: " << authority;
+    Logger::log(LOG_TRACE) << "path abs_empty: " << path_abs_empty;
     // b. Else → IPv4 or domain
     //     - Split at ":" if present → host and port
-    std::istringstream  iss(authority);
     std::string host, port;
-    getline(iss, host, ':');
-    Logger::log(LOG_TRACE) << "host: " << host;
-    // 4. Validate:
-    // - Port (if any) is numeric and in [1, 65535]
-    getline(iss, port);
-    Logger::log(LOG_TRACE) << "port: " << port;
-    if (!port.empty()) {
-        char *end_str;
-        long port_int = strtol(port.c_str(), &end_str, 10);
-        Logger::log(LOG_TRACE) << "port_int: " << port_int;
+    {
+        std::istringstream  iss(authority);
+        getline(iss, host, ':');
+        Logger::log(LOG_TRACE) << "host: " << host;
+        getline(iss, port);
+        Logger::log(LOG_TRACE) << "port: " << port;
+        // 4. Validate:
+        // - Port (if any) is numeric and in [1, 65535]
+        // - Host is not empty, no userinfo, valid chars
+        if (!port.empty()) {
+            char *end_str;
+            long port_int = strtol(port.c_str(), &end_str, 10);
+            Logger::log(LOG_TRACE) << "port_int: " << port_int;
+        
+            if (iss.fail() || !iss.eof() || !(checkIntPort(port_int) && end_str[0] == '\0')) {
+              return false;
+            }
     
-        if (iss.fail() || !iss.eof() || !(checkIntPort(port_int) && end_str[0] == '\0')) {
-          return false;
         }
-
     }
-    // - Host is not empty, no userinfo, valid chars
     if (host.empty() || !isValidHTTPHost(host)) {
         return false;
     }
@@ -354,7 +365,7 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     std::string remain = (end < s.size() ? s.substr(end) : "");
     // - Validate that it uses only valid URI characters
     Logger::log(LOG_TRACE) << "remain: " << remain;
-    if (!isValidURI(remain)) {
+    if (!isValidURI(path_abs_empty) || !isValidURI(remain)) {
         return false;
     }
     // - Reject unescaped spaces or bad %
