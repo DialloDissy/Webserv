@@ -31,6 +31,7 @@ class Response
         
         void    routing_(int socket_fd);
         void    parseAbsoluteFormURI_(const std::string& request_target);
+        void    parseOriginFormURI_(const std::string& request_target);
         void    applyMethod_();
         void    handleGet();
         void    handlePost();

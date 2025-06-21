@@ -73,6 +73,18 @@ void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
     }
 }
 
+void    Response::parseOriginFormURI_(const std::string& request_target) {
+    size_t htag_pos = request_target.find('#');
+    size_t question_mark_pos = request_target.find('?');
+    size_t end_path = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+    path_abs_empty_ = request_target.substr(0, end_path);
+    if (end_path < request_target.size()) {
+        size_t start_query = end_path;
+        size_t end_query = request_target.find('#');
+        query_ = request_target.substr(start_query, end_query - start_query);
+    }
+}
+
 void    Response::routing_(int socket_fd)
 {
     // TODO - Implemenent extraction of ip adress and port on socket
@@ -107,17 +119,7 @@ void    Response::routing_(int socket_fd)
             Logger::log(LOG_WARN) << "Error " << error_code_ << ": empty Host";
             return ;
         }
-        std::string request_target = request_.getRequestUri();
-        size_t htag_pos = request_target.find('#');
-        size_t question_mark_pos = request_target.find('?');
-        size_t end_path = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
-        path_abs_empty_ = request_target.substr(0, end_path);
-        if (end_path < request_target.size()) {
-            size_t start_query = end_path;
-            size_t end_query = request_target.find('#');
-            query_ = request_target.substr(start_query, end_query - start_query);
-        }
-
+        parseOriginFormURI_(request_.getRequestUri());
     }
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
     Logger::log(LOG_DEBUG) << "path-abs_empty: " << path_abs_empty_;

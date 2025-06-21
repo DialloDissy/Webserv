@@ -1,7 +1,7 @@
 ^
 ^
 ^
-GET http://a?rrr HTTP/1.1^
+GET /arbre/?ererre#photsynthese HTTP/1.1^
 Content-Type: :application/x-www-form-urlencodedf fdfsd fdsfds^
 Host: 42.fr::^
 Transfer-Encoding: chunked^
