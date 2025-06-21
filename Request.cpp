@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 19:07:47 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/21 01:56:27 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -320,8 +320,14 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     }
     // 3. Extract everything between "//" and next "/" or end → authority
     start += 3;
+    size_t end;
     // TODO - you should search up to the first ?, if no occurences up to the first #, if no occurences, it would take the whole string
-    size_t  end = s.find_first_of("?#", start);
+    {
+        size_t htag_pos = s.find('#', start);
+        size_t question_mark_pos = s.find('?', start);
+        end = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+
+    }
     Logger::log(LOG_TRACE) << "start: " << start;
     Logger::log(LOG_TRACE) << "end: " << end;
     std::string hier_part = s.substr(start, end - start);
@@ -329,7 +335,7 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     std::string authority, path_abs_empty;
     {
         size_t  auth_end = hier_part.find('/');
-        authority = (auth_end < hier_part.size() ? hier_part.substr(0, auth_end) : "");
+        authority = hier_part.substr(0, auth_end);
         path_abs_empty = (auth_end < hier_part.size() ? hier_part.substr(auth_end) : "");
     }
     Logger::log(LOG_TRACE) << "authority: " << authority;
@@ -362,10 +368,15 @@ static bool isValidAbsoluteFormURI(const std::string& s) {
     }
     // 5. Parse path:
     // - Everything after host[:port]
-    std::string remain = (end < s.size() ? s.substr(end) : "");
+    std::string query;
+    if (end < s.size()) {
+        size_t start_query = end;
+        size_t end_query = s.find('#');
+        query = s.substr(start_query, end_query - start_query);
+    }
     // - Validate that it uses only valid URI characters
-    Logger::log(LOG_TRACE) << "remain: " << remain;
-    if (!isValidURI(path_abs_empty) || !isValidURI(remain)) {
+    Logger::log(LOG_TRACE) << "query: " << query;
+    if (!isValidURI(path_abs_empty) || !isValidURI(query)) {
         return false;
     }
     // - Reject unescaped spaces or bad %
