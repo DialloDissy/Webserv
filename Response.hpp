@@ -44,6 +44,8 @@ class Response
         Request&                    request_;
         const std::string&          method_;
         std::string                 host_;
+        std::string                 path_abs_empty_;
+        std::string                 query_;
 
         // Server Conf Data
         int                                 server_index_;
@@ -54,7 +56,6 @@ class Response
         unsigned int                        response_status_;
         std::string                         message_body_;
         std::map<std::string,std::string>   header_fields_;        
-        std::string                         path_abs_empty_;
 
         static const char*                  GET_;
         static const char*                  POST_;
