@@ -142,12 +142,15 @@ static void collapseSlashes(std::string& url) {
 }
 
 static void removeDotSegments(std::string& url) {
+    std::vector<std::string> segements;
     size_t  start = 0, prev_start = 0, end = 0;
     while (start != std::string::npos) {
         end = url.find('/', start + 1);
         Logger::log(LOG_TRACE) << "prev_start: " << prev_start << ", start: " << start << ", end: " << end;
         std::string segment = url.substr(start, end - start);
         Logger::log(LOG_TRACE) << "segment: " << segment;
+        if ()
+
         if (segment == "/." && end < url.length() && segment[end] == '/') {
             url.erase(start, end - start);
         }
