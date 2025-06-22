@@ -142,33 +142,37 @@ static void collapseSlashes(std::string& url) {
 }
 
 static void removeDotSegments(std::string& url) {
-    std::vector<std::string> segements;
-    size_t  start = 0, prev_start = 0, end = 0;
+    std::vector<std::string> segments;
+    size_t  start = 0, end = 0;
     while (start != std::string::npos) {
         end = url.find('/', start + 1);
-        Logger::log(LOG_TRACE) << "prev_start: " << prev_start << ", start: " << start << ", end: " << end;
+        Logger::log(LOG_TRACE) << "start: " << start << ", end: " << end;
         std::string segment = url.substr(start, end - start);
         Logger::log(LOG_TRACE) << "segment: " << segment;
-        if ()
-
-        if (segment == "/." && end < url.length() && segment[end] == '/') {
-            url.erase(start, end - start);
+        if (segment == "/..") {
+            if (!segments.empty()) {
+                segments.pop_back();
+            }
+            if (end == std::string::npos) {
+                segments.push_back("/");
+            }
         }
-        else if (segment == "/." && end >= url.length()) {
-            url.erase(start + 1);
+        else if (segment == "/.") {
+            if (end == std::string::npos) {
+                segments.push_back("/");
+            }
         }
-        else if (segment == "/.." && end < url.length()) {
-            url.erase(prev_start, end - prev_start); // /a/b/.. | /a/b/../c
+        else if (segment != "." && segment != "..") {
+            segments.push_back(segment);
         }
-        else if (segment == "/.." && end >= url.length()) {
-            url.erase(prev_start, end); // /a/b/.. | /a/b/../c
-        }
-        else if (segment.find_first_not_of('.') == std::string::npos || (segment[0] == '/' && segment.find_first_not_of('.') == std::string::npos)) {
-            url.erase(start, end - start);
-        }
-        prev_start = start;
         start = end;
-        // break;
+    }
+    url.clear();
+    for (size_t i = 0; i < segments.size(); ++i) {
+        url += segments[i];
+    }
+    if (url.empty()) {
+        url = "/";
     }
 }
 

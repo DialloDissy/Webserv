@@ -198,7 +198,7 @@ void    Response::routing_(int socket_fd)
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
-    std::string index_loc = getNormalizedURL("/a/b/../c");
+    std::string index_loc = getNormalizedURL("/a/b/c/");
     if (response_status_) {
         return ;
     }
