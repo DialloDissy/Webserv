@@ -552,7 +552,7 @@ bool Request::isAllowedTrailerHeader_(const std::string& line) {
     std::istringstream  iss(line);
     std::string name;
     getline(iss, name, ':');
-    name = lowerStr(name);
+    name = getLowerStr(name);
     for (size_t i = 0; i < n; ++i) {
         if (name == forbidden[i]) {
             return false;  // not allowed in a trailer
@@ -612,7 +612,7 @@ bool Request::parseTransferEncoding_(int& status) {
     int count = 0;
 
     while (std::getline(iss, token, ',')) {
-        token = lowerStr(trim(token, OWS_));  // drop OWS and downcase
+        token = getLowerStr(trim(token, OWS_));  // drop OWS and downcase
 
         // If it's not exactly "chunked", we don't support it
         if (token != CHUNKED_) {

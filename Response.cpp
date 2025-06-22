@@ -125,6 +125,8 @@ void    Response::routing_(int socket_fd)
     Logger::log(LOG_DEBUG) << "path-abs_empty: " << path_abs_empty_;
     Logger::log(LOG_DEBUG) << "query: " << query_;
 
+    std::string normalized_path_abs_empty = getNormalizedURL(path_abs_empty_);
+
 
     // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
     std::vector<int> server_blocks_indexes;
@@ -196,6 +198,10 @@ void    Response::routing_(int socket_fd)
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
+    std::string index_loc = getNormalizedURL("/a/b/../c");
+    if (response_status_) {
+        return ;
+    }
     //  - Check for `allowed_methods` field
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
