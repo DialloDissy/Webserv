@@ -141,40 +141,137 @@ static void collapseSlashes(std::string& url) {
     }
 }
 
-static void removeDotSegments(std::string& url) {
-    std::vector<std::string> segments;
-    size_t  start = 0, end = 0;
-    while (start != std::string::npos) {
-        end = url.find('/', start + 1);
-        Logger::log(LOG_TRACE) << "start: " << start << ", end: " << end;
-        std::string segment = url.substr(start, end - start);
-        Logger::log(LOG_TRACE) << "segment: " << segment;
-        if (segment == "/..") {
-            if (!segments.empty()) {
-                segments.pop_back();
+static void removeDotSegments(std::string& path) {
+    std::string input = path;
+    std::string output = "";
+
+    while (!input.empty()) {
+        // A. Remove leading "../" or "./"
+        if (input.size() >= 3 && input.compare(0, 3, "../") == 0) {
+            input.erase(0, 3);
+        } else if (input.size() >= 2 && input.compare(0, 2, "./") == 0) {
+            input.erase(0, 2);
+        }
+        // B. Replace "/./" or "/." with "/"
+        else if (input.size() >= 3 && input.compare(0, 3, "/./") == 0) {
+            input.replace(0, 3, "/");
+        } else if (input == "/.") {
+            input = "/";
+        }
+        // C. Handle "/../" or "/.." by removing last output segment
+        else if (input.size() >= 4 && input.compare(0, 4, "/../") == 0) {
+            input.replace(0, 4, "/");
+            // Remove last segment from output
+            if (!output.empty()) {
+                std::size_t last_slash = output.rfind('/');
+                if (last_slash != std::string::npos) {
+                    output.erase(last_slash);
+                } else {
+                    output.clear();
+                }
             }
-            if (end == std::string::npos) {
-                segments.push_back("/");
+        } else if (input == "/..") {
+            input = "/";
+            // Remove last segment from output
+            if (!output.empty()) {
+                std::size_t last_slash = output.rfind('/');
+                if (last_slash != std::string::npos) {
+                    output.erase(last_slash);
+                } else {
+                    output.clear();
+                }
             }
         }
-        else if (segment == "/.") {
-            if (end == std::string::npos) {
-                segments.push_back("/");
+        // D. Remove standalone "." or ".."
+        else if (input == "." || input == "..") {
+            input.clear();
+        }
+        // E. Move first path segment to output
+        else {
+            std::size_t pos = input.find('/');
+            if (pos == 0) {
+                // Handle absolute path segment starting with '/'
+                pos = input.find('/', 1);
+            }
+            if (pos == std::string::npos) {
+                // No more slashes, entire input is one segment
+                output += input;
+                input.clear();
+            } else {
+                // Extract segment (including leading '/') and move to output
+                output.append(input, 0, pos);
+                input.erase(0, pos);
             }
         }
-        else if (segment != "." && segment != "..") {
-            segments.push_back(segment);
-        }
-        start = end;
     }
-    url.clear();
-    for (size_t i = 0; i < segments.size(); ++i) {
-        url += segments[i];
-    }
-    if (url.empty()) {
-        url = "/";
-    }
+
+    path = output;
 }
+
+// static void removeDotSegments(std::string& url) {
+
+//     std::vector<std::string> segments;
+//     {
+//         std::istringstream  iss(url);
+//         std::string         seg;
+//         while (!iss.eof()) {
+//             getline(iss, seg, '/');
+//             if (seg.empty() && !iss.eof()) {
+//                 segments.push_back("/");
+//             }
+//             else if (seg == ".." && !segments.empty()) {
+//                 segments.pop_back();
+//             }
+//             else if (seg != "." && seg != "..") {
+//                 segments.push_back((iss.eof() ? seg : seg + "/"));
+//             }
+//         }
+//     }
+//     std::string result;
+//     for (size_t i = 0; i < segments.size(); ++i) {
+//         result += segments[i];
+//     }
+//     if (result.empty()) {
+//         result = "/";
+//     }
+//     url.swap(result);
+
+
+
+    // std::vector<std::string> segments;
+    // size_t  start = 0;
+    // while (start < url.size()) {
+    //     size_t next = url.find('/', start + 1);
+    //     Logger::log(LOG_TRACE) << "start: " << start << ", next: " << next;
+    //     std::string segment = url.substr(start, next - start);
+    //     Logger::log(LOG_TRACE) << "segment: " << segment;
+    //     if (segment == "/..") {
+    //         if (!segments.empty()) {
+    //             segments.pop_back();
+    //         }
+    //         if (next == std::string::npos) {
+    //             segments.push_back("/");
+    //         }
+    //     }
+    //     else if (segment == "/.") {
+    //         if (next == std::string::npos) {
+    //             segments.push_back("/");
+    //         }
+    //     }
+    //     else if (segment != "." && segment != "..") {
+    //         segments.push_back(segment);
+    //     }
+    //     start = next;
+    // }
+    // std::string result;
+    // for (size_t i = 0; i < segments.size(); ++i) {
+    //     result += segments[i];
+    // }
+    // if (result.empty()) {
+    //     result = "/";
+    // }
+    // url.swap(result);
+// }
 
 std::string getNormalizedURL(const std::string& url) {
     std::string result = url;
