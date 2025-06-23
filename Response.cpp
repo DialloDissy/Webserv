@@ -11,6 +11,8 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <time.h>
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
@@ -378,6 +380,22 @@ void    Response::applyMethod_()
     }
 
 }
+
+long getFileSize(std::string filename)
+{
+    struct stat stat_buf;
+    int rc = stat(filename.c_str(), &stat_buf);
+    return rc == 0 ? stat_buf.st_size : -1;
+}
+
+std::string getCreationDate(std::string filename) {
+    struct stat t_stat;
+    stat(filename.c_str(), &t_stat);
+    struct tm * timeinfo = localtime(&t_stat.st_ctime); // or gmtime() depending on what you want
+    asctime(timeinfo));
+
+}
+
 Response::ResourceType Response::getResourceType_(const std::string &path) const
 {
     struct stat path_stat;
@@ -402,13 +420,11 @@ void    Response::resourceRetrieval_() {
         response_status_ = 500;
         return ;
     }
-    std::ifstream::pos_type pos = resource.tellg();
-    if (pos == std::ifstream::pos_type(-1)) {
+    size_t  file_size = getFileSize(target_path_);
+    if (file_size < 0) {
         response_status_ = 500;
         return ;
     }
-    size_t  file_size = static_cast<size_t>(pos);
-    resource.seekg(0, std::ios::beg);
     std::vector<char> buffer(file_size);
     if (!resource.read(&buffer[0], file_size)) {
         response_status_ = 500;
@@ -418,7 +434,57 @@ void    Response::resourceRetrieval_() {
     response_status_ = 200;
 }
 
-std::string getDirectoryListing_(const std::string& path) {
+
+
+std::string Response::getDirectoryListing_(const std::string& path) {
+// HTTP/1.1 200 OK
+// Server: nginx/1.27.5
+// Date: Mon, 23 Jun 2025 20:04:40 GMT
+// Content-Type: text/html
+// Transfer-Encoding: chunked
+// Connection: keep-alive
+
+// 1dd
+// <html>
+// <head><title>Index of /dir/</title></head>
+// <body>
+// <h1>Index of /dir/</h1><hr><pre><a href="../">../</a>
+// <a href="subdir/">subdir/</a>                                            23-Jun-2025 20:04                   -
+// <a href="maladie">maladie</a>                                            19-Jun-2025 14:47                  13
+// <a href="peste">peste</a>                                              23-Jun-2025 20:03                  13
+// </pre><hr></body>
+// </html>
+
+// 0
+    std::ostringstream  oss;
+    
+    oss << "<html>\n"
+        << "<head><title>Index of " << path << "</title></head>\n"
+        << "<body>\n"
+        << "<h1>Index of " << path << "</h1><hr><pre><a href=\"../\">../</a>";
+    
+    DIR *dir;
+    struct dirent *ent;
+    if ((dir = opendir (path.c_str())) != NULL) {
+        /* print all the files and directories within directory */
+        while ((ent = readdir (dir)) != NULL) {
+            // printf ("%s\n", ent->d_name);
+            std::string filename = ent->d_name;
+            long    file_size = getFileSize(filename);
+            std::string creation_date = 
+            oss << "<a href=\"" << filename << "\">" << filename << "</a>                                            "
+                << "23-Jun-2025 20:04" << "                   "
+                << file_size << "\n";
+        }
+        closedir (dir);
+    } else {
+        /* could not open directory */
+        response_status_ = 500;
+        return "";
+    }
+    oss << "</pre><hr></body>\n"
+        << "</html>";
+    return oss.str();
 
 }
 

@@ -37,6 +37,7 @@ class Response
 
         void    handleGet();
         void    resourceRetrieval_();
+        std::string getDirectoryListing_(const std::string& path);
 
         void    handlePost();
         void    handleDelete();
