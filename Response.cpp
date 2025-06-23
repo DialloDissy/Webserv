@@ -126,8 +126,6 @@ void    Response::routing_(int socket_fd)
     Logger::log(LOG_DEBUG) << "query: " << query_;
 
     lowerStr(host_);
-    std::string normalized_path_abs_empty = getNormalizedURL(path_abs_empty_);
-
 
     // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
     std::vector<int> server_blocks_indexes;
@@ -168,14 +166,17 @@ void    Response::routing_(int socket_fd)
 // - Search for the `location` pointed by the `request-target`
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
 
+    std::string normalized_path_abs_empty = getNormalizedURL(path_abs_empty_);
+
     ServerConf::LocationMap::const_iterator it_start = confs_[server_index_].getLocations().begin();
     location_ = &it_start->second;
     size_t prev_size = 0;
     for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
-        if (path_abs_empty_.compare(0, it->first.size(), it->first) == 0) {
-            if (prev_size < it->first.size()){
-                prev_size = it->first.size();
+        std::string normalized_route = getNormalizedURL(it->first);
+        if (normalized_path_abs_empty.compare(0, normalized_route.size(), normalized_route) == 0) {
+            if (prev_size < normalized_route.size()){
+                prev_size = normalized_route.size();
                 location_ = &it->second;
             }
         }
@@ -199,7 +200,7 @@ void    Response::routing_(int socket_fd)
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
-    std::string index_loc = getNormalizedURL("////a///b////c/..");
+    // std::string index_loc = getNormalizedURL("////a///b////c/..");
     if (response_status_) {
         return ;
     }
