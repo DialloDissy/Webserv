@@ -276,8 +276,6 @@ static void removeDotSegments(std::string& path) {
 std::string getNormalizedURL(const std::string& url) {
     std::string result = url;
 
-    lowerStr(result);
-    Logger::log(LOG_TRACE) << "result lower str: " << result;
     decodePercentage(result);
     Logger::log(LOG_TRACE) << "result decoding: " << result;
     collapseSlashes(result);
