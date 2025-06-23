@@ -14,6 +14,7 @@
 # define RESPONSE_HPP
 
 # include <iostream>
+# include <ctime>
 # include "Request.hpp"
 # include "ServerConf.hpp"
 

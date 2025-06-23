@@ -91,6 +91,16 @@ std::string Response::getAllowedMethod_()
 
 }
 
+static std::string getCurrentHttpDate()
+{
+    char buf[100];
+    std::time_t t = std::time(0);
+    std::tm *gmt = std::gmtime(&t);
+    std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+    return std::string(buf);
+}
+
+
 
 void Response::fillHeaderField_()
 {
