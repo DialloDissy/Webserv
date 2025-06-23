@@ -1,6 +1,7 @@
 #include <ServerConf.hpp>
 #include <sstream>
 #include "utils.hpp"
+#include "Logger.hpp"
 
 const char* ServerConf::KEY_INDEX                = "index";
 const char* ServerConf::KEY_LISTEN               = "listen";
@@ -88,6 +89,51 @@ std::vector<unsigned int> ServerConf::getPortByIPAdress(const std::string& ip_ad
 //     return getValidKeys().count(keyword) > 0;
 // }
 
+static bool isValidPath(const std::string& path) {
+    std::istringstream iss(path);
+
+    std::string segment;
+    if (path[0] == '/') {
+        getline(iss, segment, '/');
+    }
+    while (getline(iss, segment, '/')) {
+        if (segment.empty() || segment == ".." || segment == ".") {
+            Logger::log(LOG_ERROR) << "a path contains in '.', '..' segment or consecutive '/'";
+            return false;
+        } 
+    }
+    return true;
+}
+
+static bool isValidRoute(const std::string& path) {
+
+    std::istringstream iss(path);
+    static const std::string hex_digit = "0123456789ABCDEFabcdef";
+
+    std::string segment;
+    while (getline(iss, segment, '/')) {
+        if (segment == ".." || segment == ".") {
+            Logger::log(LOG_ERROR) << "a location contains in '.' or '..' segment";
+            return false;
+        }
+        size_t start = segment.find('%');
+        while (start < segment.length())
+        {
+            std::cout << "start: " << start << std::endl;
+            std::string pct_encoded = segment.substr(start + 1, 2);
+            if (pct_encoded.length() != 2 ||
+                hex_digit.find(pct_encoded[0]) == std::string::npos ||
+                hex_digit.find(pct_encoded[1]) == std::string::npos) {
+                    Logger::log(LOG_ERROR) << "a location contains malformated percentage encoded";
+                    return false;
+            }
+            start = segment.find('%', start + 3);
+        }
+    }
+    return true;
+}
+
+
 bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
     return
         keyword == KEY_ALLOWED_METHODS ||
@@ -167,6 +213,11 @@ void ServerConf::handleErrorPage_(std::string line)
                 }
                 if(countword == 2)
                 {
+                    if (!isValidPath(sub_chunk)) {
+                        parse_status_ = false;
+                        Logger::log(LOG_ERROR) << "invalid error_page path";
+                        return ;
+                    }
                     error_pages_[nbr] = sub_chunk;
                 }
             }
@@ -673,6 +724,10 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
         parse_state_ = PARSE_ERROR_;
         return route;
     }
+    if (!isValidRoute(route)) {
+        parse_state_ = PARSE_ERROR_;
+        return route;
+    }
     parse_state_ = PARSE_LOCATION_ONGOING_;
     return route;
 }
@@ -723,6 +778,10 @@ std::string ServerConf::handleRoot_(const std::string& line)
                 countword ++;
                 if(countword == 1)
                 {
+                    if (!isValidPath(chunk)) {
+                        Logger::log(LOG_ERROR) << "invalid root path";
+                        parse_status_ = false;
+                    }
                     return(chunk);
                 }
                 else if(countword > 1)
@@ -759,6 +818,10 @@ std::string ServerConf::handleIndex_(const std::string& line)
             countword ++;
             if(countword == 1)
             {
+                if (!isValidPath(chunk)) {
+                    Logger::log(LOG_ERROR) << "invalid index path";
+                    parse_status_ = false;
+                }
                 return(chunk);
             }
             else if(countword > 1)
