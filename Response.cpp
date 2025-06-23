@@ -14,7 +14,7 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(405), //test
+    response_status_(200), //test
     path_("/home/sidiallo/Desktop/Webserv/body.txt") //test
 { 
 }
@@ -91,20 +91,41 @@ std::string Response::getAllowedMethod_()
 
 }
 
-static std::string getCurrentHttpDate()
-{
-    char buf[100];
-    std::time_t t = std::time(0);
-    std::tm *gmt = std::gmtime(&t);
-    std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
-    return std::string(buf);
-}
+// static std::string getCurrentHttpDate()
+// {
+//     char buf[100];
+//     std::time_t t = std::time(0);
+//     std::tm *gmt = std::gmtime(&t);
+//     std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+//     return std::string(buf);
+// }
 
+
+static bool changeConnectionType(unsigned int response_status_)
+{
+    std::map<int, bool> connectionCloseStatusCodes;
+
+    connectionCloseStatusCodes[400] = true; // Bad Request
+    connectionCloseStatusCodes[408] = true; // Request Timeout
+    connectionCloseStatusCodes[411] = true; // Length Required
+    connectionCloseStatusCodes[413] = true; // Payload Too Large
+    connectionCloseStatusCodes[414] = true; // URI Too Long
+    connectionCloseStatusCodes[500] = true; // Internal Server Error
+    connectionCloseStatusCodes[501] = true; // Not Implemented
+    connectionCloseStatusCodes[502] = true; // Bad Gateway
+    connectionCloseStatusCodes[503] = true; // Service Unavailable
+    connectionCloseStatusCodes[504] = true; // Gateway Timeout
+    connectionCloseStatusCodes[505] = true; // HTTP Version Not Supported
+
+    if (connectionCloseStatusCodes.count(response_status_) > 0)
+        return(true);
+    return(false);
+}
 
 
 void Response::fillHeaderField_()
 {
-    // std::cout<< "je suis la ____"<<std::endl;
+    std::string 
     message_body_ = read_file(path_);
     std::ostringstream oss;
     oss << message_body_.size();
@@ -112,10 +133,15 @@ void Response::fillHeaderField_()
     header_fields_["Content-Type"] = getMimeType_(path_);
     if(response_status_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
+    if(changeConnectionType(response_status_))
+         header_fields_["Connection"] = "close";
+    else 
+         header_fields_["Connection"] = "keep-alive";
 
-    std::map<std::string, std::string>::iterator it;
-    
-for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
+
+
+    std::map<std::string, std::string>::iterator it;    
+    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
     std::cout << it->first << ": " << it->second << std::endl;
 }
     
