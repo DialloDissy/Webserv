@@ -14,6 +14,7 @@
 # define RESPONSE_HPP
 
 # include <iostream>
+# include <ctime>
 # include "Request.hpp"
 # include "ServerConf.hpp"
 
@@ -30,6 +31,7 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
+        void    fillHeaderField_();
 
         Request&                    request_;
         int&                        error_code_;
@@ -41,6 +43,10 @@ class Response
         std::string                         message_body_;
         std::string                         method_;
         std::string                         path_abs_empty_;
+        std::string                         path_;
+
+        std::string getMimeType_(std::string &path);
+        std::string getAllowedMethod_();
 
 
         

@@ -1,4 +1,4 @@
-GET / HTTP/1.1^
+GET /index.html HTTP/1.1^
 Content-Type: application/x-www-form-urlencodedMORE-STUFF^
 Host: localhost^
 Transfer-Encoding: chunked^
