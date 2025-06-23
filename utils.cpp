@@ -1,4 +1,8 @@
 #include "utils.hpp"
+#include <limits.h>
+#include "Logger.hpp"
+#include <vector>
+#include <sstream>
 
 static bool isValidUriChar(char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -7,10 +11,9 @@ static bool isValidUriChar(char c) {
             c == '[' || c == ']' || c == '@' ||
             c == '!' || c == '$' || c == '&' || c == '\'' ||
             c == '(' || c == ')' || c == '*' || c == '+' ||
-            c == ',' || c == ';' || c == '=');
+            c == ',' || c == ';' || c == '=' || c == '%');
 }
 
-// WARN: % is not handled
 bool isValidURI(const std::string& uri) {
 
     for (std::string::const_iterator it = uri.begin(); it != uri.end(); ++it) {
@@ -32,7 +35,7 @@ std::string trim(const std::string& s, const std::string& charset) {
     return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
 }
 
-std::string lowerStr(const std::string& s)
+std::string getLowerStr(const std::string& s)
 {
     std::string result = s;
     for (std::string::size_type i = 0; i < result.length(); ++i) {
@@ -41,13 +44,27 @@ std::string lowerStr(const std::string& s)
     return result;
 }
 
-std::string upperStr(const std::string& s)
+void    lowerStr(std::string& s)
+{
+    for (std::string::size_type i = 0; i < s.length(); ++i) {
+        s[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
+    }
+}
+
+std::string getUpperStr(const std::string& s)
 {
     std::string result = s;
     for (std::string::size_type i = 0; i < result.length(); ++i) {
         result[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(result[i])));
     }
     return result;
+}
+
+void    upperStr(std::string& s)
+{
+    for (std::string::size_type i = 0; i < s.length(); ++i) {
+        s[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(s[i])));
+    }
 }
 
 bool wholeWordMatch(const std::string& list, const std::string& word)
@@ -62,4 +79,208 @@ bool wholeWordMatch(const std::string& list, const std::string& word)
             return true;
     }
     return false;
+}
+
+bool checkIntPort(const long value)
+{
+    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+    {
+        if(value < 0 || value > 65535)
+         return false;
+        else 
+            return true;
+    }
+    else
+    {
+        return false;   
+    }
+}
+
+std::string concatenateURL(const std::string& url1, const std::string& url2) {
+    Logger::log(LOG_TRACE) << "url1: " << url1 << "; url2: " << url2;
+    if (url1.empty()) return url2;
+    if (url2.empty()) return url1;
+    if (url1[url1.size() - 1] == '/' && url2[0] == '/') {
+        return url1 + url2.substr(1);
+    }
+    if (url1[url1.size() - 1] == '/' && url2[0] != '/') {
+        return url1 + "/" + url2;
+    }
+    return url1 + url2;
+}
+
+void decodePercentage(std::string& url) {
+    for (size_t i = 0; i < url.size(); ++i) {
+        if (url[i] == '%') {
+            std::string pct_encoded = url.substr(i + 1, 2);
+            Logger::log(LOG_TRACE) << "pct_encoded: " << pct_encoded; 
+            unsigned char pct_decoded = 0;
+            extractHex(pct_encoded, pct_decoded);
+            Logger::log(LOG_TRACE) << "pct decode: " << pct_decoded;
+            if (pct_decoded < 0x20 || pct_decoded == '/' || pct_decoded >= 0x7f) {
+                i += 2;
+                continue;
+            }
+            url.erase(i, 3);
+            url.insert(i, 1, pct_decoded);
+            ++i;
+        }
+    }
+    
+}
+
+static void collapseSlashes(std::string& url) {
+    if (url.empty()) return;
+    size_t i = 1;
+    while (i < url.size()) {
+        if (url[i - 1] == '/' && url[i] == '/') {
+            url.erase(i, 1);
+        } else {
+            ++i;
+        }
+    }
+}
+
+static void removeDotSegments(std::string& path) {
+    std::string input = path;
+    std::string output = "";
+
+    while (!input.empty()) {
+        // A. Remove leading "../" or "./"
+        if (input.size() >= 3 && input.compare(0, 3, "../") == 0) {
+            input.erase(0, 3);
+        } else if (input.size() >= 2 && input.compare(0, 2, "./") == 0) {
+            input.erase(0, 2);
+        }
+        // B. Replace "/./" or "/." with "/"
+        else if (input.size() >= 3 && input.compare(0, 3, "/./") == 0) {
+            input.replace(0, 3, "/");
+        } else if (input == "/.") {
+            input = "/";
+        }
+        // C. Handle "/../" or "/.." by removing last output segment
+        else if (input.size() >= 4 && input.compare(0, 4, "/../") == 0) {
+            input.replace(0, 4, "/");
+            // Remove last segment from output
+            if (!output.empty()) {
+                std::size_t last_slash = output.rfind('/');
+                if (last_slash != std::string::npos) {
+                    output.erase(last_slash);
+                } else {
+                    output.clear();
+                }
+            }
+        } else if (input == "/..") {
+            input = "/";
+            // Remove last segment from output
+            if (!output.empty()) {
+                std::size_t last_slash = output.rfind('/');
+                if (last_slash != std::string::npos) {
+                    output.erase(last_slash);
+                } else {
+                    output.clear();
+                }
+            }
+        }
+        // D. Remove standalone "." or ".."
+        else if (input == "." || input == "..") {
+            input.clear();
+        }
+        // E. Move first path segment to output
+        else {
+            std::size_t pos = input.find('/');
+            if (pos == 0) {
+                // Handle absolute path segment starting with '/'
+                pos = input.find('/', 1);
+            }
+            if (pos == std::string::npos) {
+                // No more slashes, entire input is one segment
+                output += input;
+                input.clear();
+            } else {
+                // Extract segment (including leading '/') and move to output
+                output.append(input, 0, pos);
+                input.erase(0, pos);
+            }
+        }
+    }
+
+    path = output;
+}
+
+// static void removeDotSegments(std::string& url) {
+
+//     std::vector<std::string> segments;
+//     {
+//         std::istringstream  iss(url);
+//         std::string         seg;
+//         while (!iss.eof()) {
+//             getline(iss, seg, '/');
+//             if (seg.empty() && !iss.eof()) {
+//                 segments.push_back("/");
+//             }
+//             else if (seg == ".." && !segments.empty()) {
+//                 segments.pop_back();
+//             }
+//             else if (seg != "." && seg != "..") {
+//                 segments.push_back((iss.eof() ? seg : seg + "/"));
+//             }
+//         }
+//     }
+//     std::string result;
+//     for (size_t i = 0; i < segments.size(); ++i) {
+//         result += segments[i];
+//     }
+//     if (result.empty()) {
+//         result = "/";
+//     }
+//     url.swap(result);
+
+
+
+    // std::vector<std::string> segments;
+    // size_t  start = 0;
+    // while (start < url.size()) {
+    //     size_t next = url.find('/', start + 1);
+    //     Logger::log(LOG_TRACE) << "start: " << start << ", next: " << next;
+    //     std::string segment = url.substr(start, next - start);
+    //     Logger::log(LOG_TRACE) << "segment: " << segment;
+    //     if (segment == "/..") {
+    //         if (!segments.empty()) {
+    //             segments.pop_back();
+    //         }
+    //         if (next == std::string::npos) {
+    //             segments.push_back("/");
+    //         }
+    //     }
+    //     else if (segment == "/.") {
+    //         if (next == std::string::npos) {
+    //             segments.push_back("/");
+    //         }
+    //     }
+    //     else if (segment != "." && segment != "..") {
+    //         segments.push_back(segment);
+    //     }
+    //     start = next;
+    // }
+    // std::string result;
+    // for (size_t i = 0; i < segments.size(); ++i) {
+    //     result += segments[i];
+    // }
+    // if (result.empty()) {
+    //     result = "/";
+    // }
+    // url.swap(result);
+// }
+
+std::string getNormalizedURL(const std::string& url) {
+    std::string result = url;
+
+    decodePercentage(result);
+    Logger::log(LOG_TRACE) << "result decoding: " << result;
+    collapseSlashes(result);
+    Logger::log(LOG_TRACE) << "result slashes collapse: " << result;
+    removeDotSegments(result);
+    Logger::log(LOG_TRACE) << "result remove dot segment: " << result;
+    return result;
 }

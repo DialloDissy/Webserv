@@ -74,7 +74,8 @@ class ServerConf
         const std::string&          getAllowedMethode() const { return allowed_methods_; }
         
         
-        const LocationMap& getLocations() const { return location_; }; 
+        const LocationMap&  getLocations() const { return location_; }; 
+        const std::string&  getRoot() const { return root_; };
         
         private:
             std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int

@@ -6,16 +6,22 @@
 #include <sstream>
 #include <algorithm>
 #include <vector>
+#include "Logger.hpp"
+#include "utils.hpp"
 
+const char*         Response::GET_ = "GET";
+const char*         Response::POST_ = "POST";
+const char*         Response::DELETE_ = "DELETE";
 
 Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
-    request_(request),
     error_code_(error_code),
+    request_(request),
+    method_(request_.getMethod()),
+    path_("/home/sbandao/Desktop/Webserv/body.txt"), //test
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(200), //test
-    path_("/home/sidiallo/Desktop/Webserv/body.txt") //test
+    response_status_(200) //test
 { 
 }
 
@@ -142,7 +148,7 @@ void Response::fillHeaderField_()
 
     std::map<std::string, std::string>::iterator it;    
     for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
-    std::cout << it->first << ": " << it->second << std::endl;
+        Logger::log(LOG_DEBUG) << it->first << ": " << it->second;
 }
     
 }
@@ -153,10 +159,47 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     connection_alive = false;
 
     routing_(socket_fd);
+    applyMethod_();
     fillHeaderField_();
 
 
     return false;
+}
+
+void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
+    size_t start_hier = request_target.find("://") + 3;
+    size_t end_hier;
+    {
+        size_t htag_pos = request_target.find('#', start_hier);
+        size_t question_mark_pos = request_target.find('?', start_hier);
+        end_hier = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+    }
+    std::string hier_part = request_target.substr(start_hier, end_hier - start_hier);
+    std::string authority;
+    {
+        size_t end_auth = hier_part.find('/');
+        authority = hier_part.substr(0, end_auth);
+        path_abs_empty_ = (end_auth < hier_part.size() ? hier_part.substr(end_auth) : "");
+        size_t end_host = authority.find(':');
+        host_ = authority.substr(0, end_host);
+    }
+    if (end_hier < request_target.size()) {
+        size_t start_query = end_hier;
+        size_t end_query = request_target.find('#');
+        query_ = request_target.substr(start_query, end_query - start_query);
+    }
+}
+
+void    Response::parseOriginFormURI_(const std::string& request_target) {
+    size_t htag_pos = request_target.find('#');
+    size_t question_mark_pos = request_target.find('?');
+    size_t end_path = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+    path_abs_empty_ = request_target.substr(0, end_path);
+    if (end_path < request_target.size()) {
+        size_t start_query = end_path;
+        size_t end_query = request_target.find('#');
+        query_ = request_target.substr(start_query, end_query - start_query);
+    }
 }
 
 void    Response::routing_(int socket_fd)
@@ -179,20 +222,27 @@ void    Response::routing_(int socket_fd)
     char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
     (void)socket_fd;
 
-    // TODO - Implement absolute form parsing
     // - If the `request-target` is in **absolute-form**, parse it & IGNORE the `Host` field *(the host field is necessarily non-empty after request parsing)*
-
-    // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
-    std::istringstream iss(request_.getHeaderField("Host"));
-    iss >> std::ws;
-    std::string host;
-    getline(iss, host, ':');
-    std::cout << "host parsed: " << host << std::endl;
-    if (host.empty()) {
-        std::cerr << "Error: empty Host" << std::endl;
-        error_code_ = 400;
-        return ;
+    if (request_.getRequestUri().find("://") != std::string::npos) {
+        parseAbsoluteFormURI_(request_.getRequestUri());
     }
+    else {
+        // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
+        std::istringstream iss(request_.getHeaderField("Host"));
+        iss >> std::ws;
+        getline(iss, host_, ':');
+        if (host_.empty()) {
+            error_code_ = 400;
+            Logger::log(LOG_WARN) << "Error " << error_code_ << ": empty Host";
+            return ;
+        }
+        parseOriginFormURI_(request_.getRequestUri());
+    }
+    Logger::log(LOG_DEBUG) << "host parsed: " << host_;
+    Logger::log(LOG_DEBUG) << "path-abs_empty: " << path_abs_empty_;
+    Logger::log(LOG_DEBUG) << "query: " << query_;
+
+    lowerStr(host_);
 
     // - Search within the `std::vector` of `ServerConf`  for the matching server bloc(s) (par rapport address ip & port extrait precedement)
     std::vector<int> server_blocks_indexes;
@@ -219,7 +269,7 @@ void    Response::routing_(int socket_fd)
     
           for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
             std::string server_names = confs_[server_blocks_indexes[i]].getServerNames();
-            if (wholeWordMatch(server_names, host)) {
+            if (wholeWordMatch(server_names, host_)) {
                 server_index_ = i;
                 break;
             }
@@ -233,12 +283,17 @@ void    Response::routing_(int socket_fd)
 // - Search for the `location` pointed by the `request-target`
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
 
+    std::string normalized_path_abs_empty = getNormalizedURL(path_abs_empty_);
+
+    ServerConf::LocationMap::const_iterator it_start = confs_[server_index_].getLocations().begin();
+    location_ = &it_start->second;
     size_t prev_size = 0;
-    for(ServerConf::LocationMap::const_iterator it = confs_[server_index_].getLocations().begin(); it != confs_[server_index_].getLocations().end(); ++it)
+    for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
-        if (request_.getRequestUri().compare(0, it->first.size(), it->first) == 0) {
-            if (prev_size < it->first.size()){
-                prev_size = it->first.size();
+        std::string normalized_route = getNormalizedURL(it->first);
+        if (normalized_path_abs_empty.compare(0, normalized_route.size(), normalized_route) == 0) {
+            if (prev_size < normalized_route.size()){
+                prev_size = normalized_route.size();
                 location_ = &it->second;
             }
         }
@@ -258,3 +313,78 @@ void    Response::routing_(int socket_fd)
     }
     
 }
+
+// NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
+void    Response::applyMethod_()
+{
+    // std::string index_loc = getNormalizedURL("////a///b////c/..");
+    if (error_code_) {
+        return ;
+    }
+    //  - Check for `allowed_methods` field
+    //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
+    //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
+    if (location_->count(ServerConf::KEY_ALLOWED_METHODS)) {
+        std::string allowed_methods = location_->at(ServerConf::KEY_ALLOWED_METHODS);
+        Logger::log(LOG_TRACE) << "allowed methods: " << allowed_methods;
+        if (allowed_methods.find(method_) == std::string::npos) {
+            response_status_ = 405;
+            Logger::log(LOG_WARN) << "Error " << response_status_ << ": method '" << method_ << "' not allowed";
+            return ;
+        }
+    }
+    else if (method_ != GET_) {
+        response_status_ = 405;
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": method '" << method_ << "' not allowed";
+        return ;
+    }
+
+    // TODO - make a call to a redirection algo (maybe method dependant)
+    // - Check for `return` field
+    //     - if it exist → perform the redirection
+
+
+    // - Check for `root` field
+    //     - if no root field → we get the default `root` (defined at the root of the server block)
+    //     - else we can use root dir
+    std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
+    
+    // - Build the *target_path* rom `request-target` & `root`
+    // path_abs_empty_ = "/main.cpp";
+    std::string  normalized_path = getNormalizedURL(path_abs_empty_);
+    std::string target_path = concatenateURL(root, normalized_path);
+    Logger::log(LOG_DEBUG) << "target path: " << target_path;
+
+    // - Check the *target_path*
+    //     - if file or directory doesn’t exist →  setup `404` response
+    if (::access(target_path.c_str(), F_OK) != 0) {
+        response_status_ = 404;
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path << "' not found";
+        return ;
+    }
+    // - run the appropriate method
+    //     - if `method`  == GET → apply **get handler**
+    //     - if `method`  == POST → apply **post handler**
+    //     - if `method`  == DELETE → apply **delete handler**
+    if (method_ == GET_) {
+        handleGet();
+    } else if (method_ == POST_) {
+        handlePost();
+    } else if (method_ == DELETE_) {
+        handleDelete();
+    }
+
+}
+
+void    Response::handleGet() {
+
+}
+
+void    Response::handlePost() {
+
+}
+
+void    Response::handleDelete() {
+
+}
+

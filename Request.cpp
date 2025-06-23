@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 19:07:47 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/21 04:56:25 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -250,20 +250,139 @@ static bool is_all_uppercase(const std::string& str) {
 }
 
  static bool isTChar(char c) {
-        return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
-                c == '!' || c == '#' || c == '$' || c == '%' ||
-                c == '&' || c == '\'' || c == '*' || c == '+' ||
-                c == '-' || c == '.' || c == '^' || c == '_' ||
-                c == '`' || c == '|' || c == '~');
-    }
+    return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
+            c == '!' || c == '#' || c == '$' || c == '%' ||
+            c == '&' || c == '\'' || c == '*' || c == '+' ||
+            c == '-' || c == '.' || c == '^' || c == '_' ||
+            c == '`' || c == '|' || c == '~');
+}
 
-    static bool isTCharString(const std::string& s) {
-        for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
-            if (!isTChar(*it))
-                return false;
-        }
-        return true;
+static bool isTCharString(const std::string& s) {
+    for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
+        if (!isTChar(*it))
+            return false;
     }
+    return true;
+}
+
+static bool isValidHTTPHost(const std::string& s) {
+    static const std::string unreserved_non_alnum  = "-._~";
+    static const std::string hex_digit = "0123456789ABCDEFabcdef";
+    static const std::string sub_delims = "!$&'()*+,;=";
+
+    Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
+    Logger::log(LOG_TRACE) << "s: " << s;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (
+            !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
+            sub_delims.find(c) == std::string::npos &&
+            !(c == '%' && s[++i] && hex_digit.find(s[i]) != std::string::npos && s[++i] && hex_digit.find(s[i]) != std::string::npos)
+        ) {
+            Logger::log(LOG_TRACE) << "returned false on index " << i;
+            Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+            return false;
+        }
+    }
+    Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+    return true;
+}
+
+static bool isValidURIScheme(const std::string& s) {
+    //   scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
+    if (!::isalpha(s[0])) {
+        return false;
+    }
+    for (size_t i = 1; i < s.size(); ++i) {
+        int c = s[i];
+        if (!::isalnum(c) && c != '+' && c != '-' && c != '.') {
+            return false;
+        } 
+    }
+    return true;
+}
+
+static bool isValidAbsoluteFormURI(const std::string& s) {
+    Logger::log(LOG_TRACE) << "[function call] isValidAbsoluteFormURI()";
+    // 1. Check if URI contains ":" — if not, error 400
+    // 2. Check that after ":" is "//" — if not, error 400
+    size_t  start = s.find("://");
+    Logger::log(LOG_TRACE) << "start: " << start;
+    if (start == std::string::npos) {
+        Logger::log(LOG_TRACE) << "[parsing error] no '://' in URI absolute-form";
+        return false;
+    }
+    // check if scheme is valid
+    if (!isValidURIScheme(s.substr(0, start))) {
+        Logger::log(LOG_TRACE) << "[parsing error] invalid uri scheme in URI absolute-form";
+        return false;
+
+    }
+    // 3. Extract everything between "//" and next "/" or end → authority
+    start += 3;
+    size_t end;
+    // TODO - you should search up to the first ?, if no occurences up to the first #, if no occurences, it would take the whole string
+    {
+        size_t htag_pos = s.find('#', start);
+        size_t question_mark_pos = s.find('?', start);
+        end = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+
+    }
+    Logger::log(LOG_TRACE) << "start: " << start;
+    Logger::log(LOG_TRACE) << "end: " << end;
+    std::string hier_part = s.substr(start, end - start);
+    Logger::log(LOG_TRACE) << "hier part: " << hier_part;
+    std::string authority, path_abs_empty;
+    {
+        size_t  auth_end = hier_part.find('/');
+        authority = hier_part.substr(0, auth_end);
+        path_abs_empty = (auth_end < hier_part.size() ? hier_part.substr(auth_end) : "");
+    }
+    Logger::log(LOG_TRACE) << "authority: " << authority;
+    Logger::log(LOG_TRACE) << "path abs_empty: " << path_abs_empty;
+    // b. Else → IPv4 or domain
+    //     - Split at ":" if present → host and port
+    std::string host, port;
+    {
+        std::istringstream  iss(authority);
+        getline(iss, host, ':');
+        Logger::log(LOG_TRACE) << "host: " << host;
+        getline(iss, port);
+        Logger::log(LOG_TRACE) << "port: " << port;
+        // 4. Validate:
+        // - Port (if any) is numeric and in [1, 65535]
+        // - Host is not empty, no userinfo, valid chars
+        if (!port.empty()) {
+            char *end_str;
+            long port_int = strtol(port.c_str(), &end_str, 10);
+            Logger::log(LOG_TRACE) << "port_int: " << port_int;
+        
+            if (iss.fail() || !iss.eof() || !(checkIntPort(port_int) && end_str[0] == '\0')) {
+              return false;
+            }
+    
+        }
+    }
+    if (host.empty() || !isValidHTTPHost(host)) {
+        return false;
+    }
+    // 5. Parse path:
+    // - Everything after host[:port]
+    std::string query;
+    if (end < s.size()) {
+        size_t start_query = end;
+        size_t end_query = s.find('#');
+        query = s.substr(start_query, end_query - start_query);
+    }
+    // - Validate that it uses only valid URI characters
+    Logger::log(LOG_TRACE) << "query: " << query;
+    if (!isValidURI(path_abs_empty) || !isValidURI(query)) {
+        return false;
+    }
+    // - Reject unescaped spaces or bad %
+    // ... todo maybe 
+    return true;
+}
 
 bool Request::parseRequestLine_()
 {
@@ -281,8 +400,12 @@ bool Request::parseRequestLine_()
         return false;
     }
     getline(iss, request_uri_, SP_);
-    if (request_uri_[0] != '/' || !isValidURI(request_uri_)) {
-        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid URI";
+    if (request_uri_[0] != '/' && !isValidAbsoluteFormURI(request_uri_)) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid absolute-form URI";
+        return false;
+    }
+    else if(request_uri_[0] == '/' && !isValidURI(request_uri_)) {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid origine-form URI";
         return false;
     }
     getline(iss, token, '/');
@@ -429,7 +552,7 @@ bool Request::isAllowedTrailerHeader_(const std::string& line) {
     std::istringstream  iss(line);
     std::string name;
     getline(iss, name, ':');
-    name = lowerStr(name);
+    name = getLowerStr(name);
     for (size_t i = 0; i < n; ++i) {
         if (name == forbidden[i]) {
             return false;  // not allowed in a trailer
@@ -489,7 +612,7 @@ bool Request::parseTransferEncoding_(int& status) {
     int count = 0;
 
     while (std::getline(iss, token, ',')) {
-        token = lowerStr(trim(token, OWS_));  // drop OWS and downcase
+        token = getLowerStr(trim(token, OWS_));  // drop OWS and downcase
 
         // If it's not exactly "chunked", we don't support it
         if (token != CHUNKED_) {
@@ -546,7 +669,7 @@ int Request::getBodyByTransferEncoding_()
         &Request::parseBodyChunkFinalRoutine_
     };
 
-    int status;
+    int status = NEED_MORE_DATA_;
     while ((this->*decode_routine[decode_state_])(status));
 
     return status;

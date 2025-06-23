@@ -23,7 +23,7 @@ LogStream::~LogStream()
     }
 
     std::string timestamp = getTimestamp_();
-    std::string level_str = upperStr(levelToString_(level_));
+    std::string level_str = getUpperStr(levelToString_(level_));
 
     if (!quiet_) {
         std::cout << ANSI_GRAY << "[" << timestamp << "]"

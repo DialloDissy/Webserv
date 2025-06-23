@@ -3,24 +3,36 @@
 
 #include <string>
 #include <sstream>
+#include <limits>
 
 bool isValidURI(const std::string& uri);
 std::string trim(const std::string& s, const char* charset);
 std::string trim(const std::string& s, const std::string& charset);
-std::string lowerStr(const std::string& s);
-std::string upperStr(const std::string& s);
+void        lowerStr(std::string& s);
+void        upperStr(std::string& s);
+std::string getLowerStr(const std::string& s);
+std::string getUpperStr(const std::string& s);
 bool    wholeWordMatch(const std::string& list, const std::string& word);
+bool    checkIntPort(const long value);
+std::string concatenateURL(const std::string& url1, const std::string& url2);
+std::string getNormalizedURL(const std::string& url);
 
 template<typename T>
 bool extractHex(const std::string& hexString, T& result) {
     std::stringstream ss;
     ss << std::hex << hexString; // Put the string into the stringstream and set hex mode
 
-    ss >> result;
+    unsigned long long  temp;
+    ss >> temp;
 
     if (ss.fail() || !ss.eof()) {
         return false; // Conversion failed or extra characters present
     }
+    // Check if the value fits in type T
+    if (temp > std::numeric_limits<T>::max()) {
+        return false;
+    }
+    result = static_cast<T>(temp);
     return true; // Conversion successful
 }
 

@@ -31,24 +31,42 @@ class Response
         Response& operator=(const Response & rhs);
         
         void    routing_(int socket_fd);
+        void    parseAbsoluteFormURI_(const std::string& request_target);
+        void    parseOriginFormURI_(const std::string& request_target);
+        void    applyMethod_();
+        void    handleGet();
+        void    handlePost();
+        void    handleDelete();
+
+
+        int&                        error_code_;
+        
+        // Request Data
         void    fillHeaderField_();
 
         Request&                    request_;
-        int&                        error_code_;
-        int                         server_index_;
+        const std::string&          method_;
+        std::string                 host_;
+        std::string                 path_;
+        std::string                 path_abs_empty_;
+        std::string                 query_;
+
+        // Server Conf Data
+        int                                 server_index_;
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
+
+        // Response Data
         unsigned int                        response_status_;
-        std::map<std::string,std::string>   header_fields_;
+        std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
-        std::string                         method_;
-        std::string                         path_abs_empty_;
-        std::string                         path_;
 
         std::string getMimeType_(std::string &path);
         std::string getAllowedMethod_();
 
-
+        static const char*                  GET_;
+        static const char*                  POST_;
+        static const char*                  DELETE_;
         
 };
 

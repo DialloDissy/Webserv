@@ -45,7 +45,7 @@ bool    CommandParser::parse(int ac, char** av)
             if (i + 1 == ac) {
                 break;
             }
-            arg = lowerStr(av[++i]);
+            arg = getLowerStr(av[++i]);
             log_level_ = strToLogLevel_(arg);
             if (log_level_ == LOG_UNKNOWN) {
                 std::cerr << "webserv: unknown log level: " << arg << std::endl;

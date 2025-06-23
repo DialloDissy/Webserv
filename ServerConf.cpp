@@ -1,5 +1,6 @@
 #include <ServerConf.hpp>
 #include <sstream>
+#include "utils.hpp"
 
 const char* ServerConf::KEY_INDEX                = "index";
 const char* ServerConf::KEY_LISTEN               = "listen";
@@ -329,7 +330,7 @@ void ServerConf::handleServerName_(std::string line)
             while(iss_chunk>>chunk)
                 countword ++;
             if(countword == 1)
-                server_name_ = chunk;
+                server_name_ = getLowerStr(chunk);
             else if(countword > 1)
                 parse_status_ = false;    
         }
@@ -340,20 +341,20 @@ void ServerConf::handleServerName_(std::string line)
 }
 
 
-bool static checkIntPort(const long value)
-{
-    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
-    {
-        if(value < 0 || value > 65535)
-         return false;
-        else 
-            return true;
-    }
-    else
-    {
-        return false;   
-    }
-}
+// bool static checkIntPort(const long value)
+// {
+//     if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+//     {
+//         if(value < 0 || value > 65535)
+//          return false;
+//         else 
+//             return true;
+//     }
+//     else
+//     {
+//         return false;   
+//     }
+// }
 
 
 static bool check_format_ip(std::string const id_host)
@@ -699,27 +700,6 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
     }
     // std::cout << "handler notf found" << std::endl;
     return "";
-}
-
-
-static  bool isValidUriChar(char c) {
-    return (std::isalnum(static_cast<unsigned char>(c)) ||
-            c == '-' || c == '.' || c == '_' || c == '~' ||
-            c == ':' || c == '/' || c == '?' || c == '#' ||
-            c == '[' || c == ']' || c == '@' ||
-            c == '!' || c == '$' || c == '&' || c == '\'' ||
-            c == '(' || c == ')' || c == '*' || c == '+' ||
-            c == ',' || c == ';' || c == '=');
-}
-
-// WARN: % is not handled
-static bool isValidURI(const std::string& uri) {
-
-    for (std::string::const_iterator it = uri.begin(); it != uri.end(); ++it) {
-        if (!isValidUriChar(*it))
-            return false;
-    }
-    return true;
 }
 
 std::string ServerConf::handleRoot_(const std::string& line)
