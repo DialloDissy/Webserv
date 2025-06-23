@@ -8,6 +8,9 @@
 #include <vector>
 #include "Logger.hpp"
 #include "utils.hpp"
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
@@ -352,14 +355,14 @@ void    Response::applyMethod_()
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
     std::string  normalized_path = getNormalizedURL(path_abs_empty_);
-    std::string target_path = concatenateURL(root, normalized_path);
-    Logger::log(LOG_DEBUG) << "target path: " << target_path;
+    target_path_ = concatenateURL(root, normalized_path);
+    Logger::log(LOG_DEBUG) << "target path: " << target_path_;
 
     // - Check the *target_path*
     //     - if file or directory doesn’t exist →  setup `404` response
-    if (::access(target_path.c_str(), F_OK) != 0) {
+    if (::access(target_path_.c_str(), F_OK) != 0) {
         response_status_ = 404;
-        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path << "' not found";
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
         return ;
     }
     // - run the appropriate method
@@ -375,9 +378,63 @@ void    Response::applyMethod_()
     }
 
 }
+Response::ResourceType Response::getResourceType_(const std::string &path) const
+{
+    struct stat path_stat;
+    stat(path.c_str(), &path_stat);
+    if (S_ISREG(path_stat.st_mode))
+        return REGULAR_FILE_TYPE_;
+    else if (S_ISDIR(path_stat.st_mode))
+        return DIR_TYPE_;
+    return OTHER_TYPE_;
+}
+
+void    resourceRetrieval_() {
+//     - we check the path:
+//     - if it is directory → setup response `403`
+//     - if file is not readable → setup response `403`
+// - we retrieve the content of the file and store it inside a string. If anything bad happen during retrieval → set up response `5XX`
+// - if anything was fine → setup response `200` OK with message body = file
+}
+
+std::string getDirectoryListing_(const std::string& path) {
+
+}
 
 void    Response::handleGet() {
-
+    if (0) { // cgi check
+        // cgi execution
+        return ;
+    }
+    if (getResourceType_(target_path_) == REGULAR_FILE_TYPE_) {
+        resourceRetrieval_();
+        return ;
+    }
+    if (getResourceType_(target_path_) == OTHER_TYPE_) {
+        response_status_ = 403;
+        return ;
+    }
+    if (location_->count(ServerConf::KEY_AUTOINDEX) && location_->at(ServerConf::KEY_AUTOINDEX) == "on") {
+        if (::access(target_path_.c_str(), R_OK | X_OK) != 0) {
+            response_status_ = 403;
+            return ;
+        }
+        message_body_ = getDirectoryListing_(target_path_);
+    }
+    if (location_->count(ServerConf::KEY_INDEX)) {
+        std::string  index = location_->at(ServerConf::KEY_INDEX);
+        target_path_ = concatenateURL(target_path_, index);
+        if (::access(target_path_.c_str(), F_OK) != 0) {
+            response_status_ == 404;
+            return ;
+        }
+        else if (::access(target_path_.c_str(), R_OK) != 0) {
+            response_status_ == 403;
+            return;
+        }
+        resourceRetrieval_();
+        return ;
+    }
 }
 
 void    Response::handlePost() {

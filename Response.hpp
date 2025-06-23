@@ -38,6 +38,14 @@ class Response
         void    handlePost();
         void    handleDelete();
 
+        typedef enum {
+            OTHER_TYPE_,
+            REGULAR_FILE_TYPE_,
+            DIR_TYPE_,
+            NB_RESSOURCE_TYPE_
+        }   ResourceType;
+        ResourceType    getResourceType_(const std::string& path) const;
+
 
         int&                        error_code_;
         
@@ -55,6 +63,7 @@ class Response
         int                                 server_index_;
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
+        std::string                         target_path_;
 
         // Response Data
         unsigned int                        response_status_;
