@@ -330,7 +330,7 @@ void ServerConf::handleServerName_(std::string line)
             while(iss_chunk>>chunk)
                 countword ++;
             if(countword == 1)
-                server_name_ = chunk;
+                server_name_ = getLowerStr(chunk);
             else if(countword > 1)
                 parse_status_ = false;    
         }

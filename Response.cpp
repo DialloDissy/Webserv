@@ -125,6 +125,7 @@ void    Response::routing_(int socket_fd)
     Logger::log(LOG_DEBUG) << "path-abs_empty: " << path_abs_empty_;
     Logger::log(LOG_DEBUG) << "query: " << query_;
 
+    lowerStr(host_);
     std::string normalized_path_abs_empty = getNormalizedURL(path_abs_empty_);
 
 
