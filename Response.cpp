@@ -17,7 +17,7 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     error_code_(error_code),
     request_(request),
     method_(request_.getMethod()),
-    path_("/home/sbandao/Desktop/Webserv/body.txt"), //test
+    path_("/home/sidiallo/Desktop/Webserv/body.txt"), //test
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -39,6 +39,10 @@ Response::~Response(){};
 //     }
 //     return(*this);
 // }
+
+
+
+
 
 
 std::string read_file(const std::string& nom) {
@@ -107,6 +111,9 @@ std::string Response::getAllowedMethod_()
 // }
 
 
+
+
+
 static bool changeConnectionType(unsigned int response_status_)
 {
     std::map<int, bool> connectionCloseStatusCodes;
@@ -153,6 +160,38 @@ void Response::fillHeaderField_()
     
 }
 
+// std::string  Response::getReasonPhrase(int response_status_)
+// {
+    
+    
+//     const size_t HTTP_STATUS_COUNT = sizeof(Client::HTTP_STATUS_CODES_) / sizeof(Client::HTTP_STATUS_CODES_[0]);
+//     for (size_t i = 0; i < HTTP_STATUS_COUNT; ++i)
+//     {
+//         if (Client::HTTP_STATUS_CODES_[i].code == response_status_)
+//             return std::string(Client::HTTP_STATUS_CODES_[i].reason);
+//     }
+//     return "Unknown Status";
+// }
+
+std::string Response::generateStatusLine(int code)
+{
+    std::ostringstream oss;
+    oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << "\r\n";
+    return oss.str();
+}
+
+void Response::responseGeneration_()
+{
+    
+    std::string response_;
+
+    response_ += generateStatusLine(response_status_);
+    std::cout<<response_<<std::endl;
+
+}
+
+
+
 bool  Response::respond(int socket_fd,bool &connection_alive)
 {
     (void)socket_fd;
@@ -161,6 +200,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     routing_(socket_fd);
     applyMethod_();
     fillHeaderField_();
+    responseGeneration_();
 
 
     return false;

@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/18 20:19:12 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/23 21:34:16 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -61,6 +61,7 @@ class ServerConf
         static const char* KEY_LOCATION;
         static const char* KEY_CGI;
 
+        static std::string  getStatusReason(int status);
         
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
@@ -119,6 +120,13 @@ class ServerConf
             std::string handleAutoindex_(const std::string& value);
             std::string handleMethods_(const std::string& value);
             std::string handleReturn(const std::string& value);
+
+            typedef struct {
+        int status;
+        const std::string reason;
+       } HttpStatus;
+       static const  HttpStatus    HTTP_STATUS_CODES_[];
+       
     
 };
 
