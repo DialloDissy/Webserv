@@ -19,7 +19,8 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     method_(request_.getMethod()),
     server_index_(0),
     confs_(confs),
-    location_(0)
+    location_(0),
+    response_status_(0)
 {   
 }
 
@@ -201,7 +202,7 @@ void    Response::routing_(int socket_fd)
 void    Response::applyMethod_()
 {
     // std::string index_loc = getNormalizedURL("////a///b////c/..");
-    if (response_status_) {
+    if (error_code_) {
         return ;
     }
     //  - Check for `allowed_methods` field
@@ -232,11 +233,11 @@ void    Response::applyMethod_()
     //     - else we can use root dir
     std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
     
-    // TODO - ensure path_abs_empty is resolved and normalize, as well as root (must be done before this function)
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
-    std::string target_path = concatenateURL(root, path_abs_empty_);
-    Logger::log(LOG_TRACE) << "target path: " << target_path;
+    std::string  normalized_path = getNormalizedURL(path_abs_empty_);
+    std::string target_path = concatenateURL(root, normalized_path);
+    Logger::log(LOG_DEBUG) << "target path: " << target_path;
 
     // - Check the *target_path*
     //     - if file or directory doesn’t exist →  setup `404` response
