@@ -389,12 +389,33 @@ Response::ResourceType Response::getResourceType_(const std::string &path) const
     return OTHER_TYPE_;
 }
 
-void    resourceRetrieval_() {
-//     - we check the path:
-//     - if it is directory → setup response `403`
-//     - if file is not readable → setup response `403`
-// - we retrieve the content of the file and store it inside a string. If anything bad happen during retrieval → set up response `5XX`
-// - if anything was fine → setup response `200` OK with message body = file
+void    Response::resourceRetrieval_() {
+    ResourceType type = getResourceType_(target_path_);
+    if ((type == REGULAR_FILE_TYPE_ && ::access(target_path_.c_str(), R_OK) != 0) ||
+        (type == DIR_TYPE_ && ::access(target_path_.c_str(), R_OK | X_OK) != 0)) {
+        response_status_ = 403;
+        return ;
+    }
+
+    std::ifstream resource(target_path_.c_str(), std::ios::binary | std::ios::ate);
+    if (resource.fail()) {
+        response_status_ = 500;
+        return ;
+    }
+    std::ifstream::pos_type pos = resource.tellg();
+    if (pos == std::ifstream::pos_type(-1)) {
+        response_status_ = 500;
+        return ;
+    }
+    size_t  file_size = static_cast<size_t>(pos);
+    resource.seekg(0, std::ios::beg);
+    std::vector<char> buffer(file_size);
+    if (!resource.read(&buffer[0], file_size)) {
+        response_status_ = 500;
+        return ;
+    }
+    message_body_.assign(buffer.begin(), buffer.end());
+    response_status_ = 200;
 }
 
 std::string getDirectoryListing_(const std::string& path) {

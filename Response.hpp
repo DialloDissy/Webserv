@@ -34,7 +34,10 @@ class Response
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
         void    applyMethod_();
+
         void    handleGet();
+        void    resourceRetrieval_();
+
         void    handlePost();
         void    handleDelete();
 
