@@ -357,8 +357,12 @@ void    Response::applyMethod_()
     
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
-    std::string  normalized_path = getNormalizedURL(path_abs_empty_);
-    target_path_ = concatenateURL(root, normalized_path);
+    target_path_ = getNormalizedURL(concatenateURL(root, path_abs_empty_));
+    if (target_path_.compare(0, root.size(), root) != 0) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": Root traversal attempt";
+        return ;
+    }
     if (target_path_[target_path_.size() - 1] == '/') {
         request_resource_type_intent_ = DIR_TYPE_;
     }
