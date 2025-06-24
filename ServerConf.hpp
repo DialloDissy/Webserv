@@ -60,6 +60,7 @@ class ServerConf
         static const char* KEY_RETURN;
         static const char* KEY_LOCATION;
         static const char* KEY_CGI;
+        static const char* KEY_UPLOAD;
 
         
         // Access to keyword dictionary
@@ -118,7 +119,8 @@ class ServerConf
             std::string handleIndex_(const std::string& line);
             std::string handleAutoindex_(const std::string& value);
             std::string handleMethods_(const std::string& value);
-            std::string handleReturn(const std::string& value);
+            std::string handleReturn_(const std::string& value);
+            std::string handleUpload_(const std::string& value);
     
 };
 

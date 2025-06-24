@@ -14,6 +14,7 @@ const char* ServerConf::KEY_AUTOINDEX            = "autoindex";
 const char* ServerConf::KEY_RETURN               = "return";
 const char* ServerConf::KEY_LOCATION             = "location";
 const char* ServerConf::KEY_CGI                  = "cgi";
+const char* ServerConf::KEY_UPLOAD               = "upload";
 
 
 
@@ -141,7 +142,8 @@ bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
         keyword == KEY_ROOT ||
         keyword == KEY_AUTOINDEX ||
         keyword == KEY_INDEX ||
-        keyword == KEY_CGI
+        keyword == KEY_CGI ||
+        keyword == KEY_UPLOAD
     ;      
 }
 
@@ -743,7 +745,8 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
         { KEY_INDEX, &ServerConf::handleIndex_ },
         { KEY_AUTOINDEX, &ServerConf::handleAutoindex_ },
         { KEY_ALLOWED_METHODS, &ServerConf::handleMethods_},
-        { KEY_RETURN, &ServerConf::handleReturn },
+        { KEY_RETURN, &ServerConf::handleReturn_},
+        { KEY_UPLOAD, &ServerConf::handleUpload_},
         { 0, 0 } // sentinel
     };
     // std::cout << "Choose location handler" << std::endl;
@@ -908,7 +911,7 @@ std::string ServerConf::handleAutoindex_(const std::string& value)
     return word;
 }
 
-std::string ServerConf::handleReturn(const std::string& value)
+std::string ServerConf::handleReturn_(const std::string& value)
 {
     std::stringstream   ss(value);
     std::string         word, ret_val;
@@ -952,6 +955,36 @@ std::string ServerConf::handleReturn(const std::string& value)
     }
     ret_val += word;
     return ret_val;
+}
+
+std::string ServerConf::handleUpload_(const std::string& value)
+{
+    std::stringstream   ss(value);
+    std::string         word;
+
+    getline(ss, word, ':');
+    ss >> word;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: upload: empty directive" << std::endl;
+        return "";
+    }
+    if (!ss.eof()) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: upload: more than 2 value entries " << std::endl;
+        return "";
+    }
+    if (!isValidPath(word)) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: upload: invalid file path: " << word << std::endl;
+        return "";
+    }
+    return word;
+
 }
 
 // TODO: make display of error message more accurate & cleaner

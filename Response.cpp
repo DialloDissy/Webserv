@@ -471,8 +471,6 @@ void    Response::resourceRetrieval_() {
     response_status_ = 200;
 }
 
-
-
 void    Response::getDirectoryListing_() {
     static const size_t FILENAME_COLUMN_SIZE = 50;
     static const size_t DATE_COLUMN_SIZE = 20;
@@ -571,7 +569,41 @@ void    Response::handleGet() {
 }
 
 void    Response::handlePost() {
-
+// - Check *target_path*
+//     - if it is a file & CGI is applicable → apply **cgi execution algorithm**
+//     - if it is a just a regular file → ~~setup `4XX` response~~ **Find a way to gracefully handle request like that**
+    
+//     *target_path is now necessarily a directory*
+    
+// - Check for `upload` directive
+//     - if it doesn’t exist → setup  `403` or `4XX` response
+// - Check `Content-type`
+//     - if it is `multipart/form-data` → apply **multipart form-data post algorithm**
+//     - if it is `text/plain` → generate a generic file name with the date as id and apply **post file algorithm** with message_body & filename as arguments
+//     - if it is `application/x-www-form-urlencoded` → setup `202` Accepted response
+    Logger::log(LOG_TRACE) << "handle POST() called ";
+    if (0) { // cgi check
+        // cgi execution
+        return ;
+    }
+    if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
+        // postFileRoutine_();
+        return ;
+    }
+    if (location_->count(ServerConf::KEY_UPLOAD)) {
+        return ;
+    }
+    // if (location_->count(ServerConf::KEY_INDEX)) {
+    //     Logger::log(LOG_TRACE) << "index in location handling...";
+    //     request_resource_type_intent_ = REGULAR_FILE_TYPE_;
+    //     std::string  index = location_->at(ServerConf::KEY_INDEX);
+    //     target_path_ = concatenateURL(target_path_, index);
+    //     Logger::log(LOG_TRACE) << "new target path: " << target_path_;
+    //     resourceRetrieval_();
+    //     return ;
+    // }
+    // response_status_ = 403;
+    // Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
 void    Response::handleDelete() {
