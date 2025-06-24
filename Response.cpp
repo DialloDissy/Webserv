@@ -590,8 +590,17 @@ void    Response::handlePost() {
         // postFileRoutine_();
         return ;
     }
-    if (location_->count(ServerConf::KEY_UPLOAD)) {
+    if (!location_->count(ServerConf::KEY_UPLOAD)) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
+    }
+    std::string content_type = request_.getHeaderField("Content-type");
+    if (!content_type.empty()) {
+        
+    }
+    else {
+
     }
     // if (location_->count(ServerConf::KEY_INDEX)) {
     //     Logger::log(LOG_TRACE) << "index in location handling...";
