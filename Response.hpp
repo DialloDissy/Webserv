@@ -37,7 +37,7 @@ class Response
 
         void    handleGet();
         void    resourceRetrieval_();
-        std::string getDirectoryListing_(const std::string& path);
+        void    getDirectoryListing_();
 
         void    handlePost();
         void    handleDelete();
@@ -68,12 +68,14 @@ class Response
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
         std::string                         target_path_;
-        std::string                         root_;
 
         // Response Data
         unsigned int                        response_status_;
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
+        ResourceType                        request_resource_type_intent_;
+        std::string                         redir_location_;
+
 
         std::string getMimeType_(std::string &path);
         std::string getAllowedMethod_();

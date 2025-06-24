@@ -26,7 +26,8 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(200) //test
+    response_status_(200), //test
+    request_resource_type_intent_(REGULAR_FILE_TYPE_)
 { 
 }
 
@@ -345,30 +346,24 @@ void    Response::applyMethod_()
         return ;
     }
 
-    // TODO - make a call to a redirection algo (maybe method dependant)
-    // TODO - fix bug of GET file intent interpreted as folder because no redirection check
     // - Check for `return` field
+    // TODO - make a call to a redirection algo (maybe method dependant)
     //     - if it exist → perform the redirection
-
 
     // - Check for `root` field
     //     - if no root field → we get the default `root` (defined at the root of the server block)
     //     - else we can use root dir
-    root_ = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
+    std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
     
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
     std::string  normalized_path = getNormalizedURL(path_abs_empty_);
-    target_path_ = concatenateURL(root_, normalized_path);
+    target_path_ = concatenateURL(root, normalized_path);
+    if (target_path_[target_path_.size() - 1] == '/') {
+        request_resource_type_intent_ = DIR_TYPE_;
+    }
     Logger::log(LOG_DEBUG) << "target path: " << target_path_;
 
-    // - Check the *target_path*
-    //     - if file or directory doesn’t exist →  setup `404` response
-    if (::access(target_path_.c_str(), F_OK) != 0) {
-        response_status_ = 404;
-        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
-        return ;
-    }
     // - run the appropriate method
     //     - if `method`  == GET → apply **get handler**
     //     - if `method`  == POST → apply **post handler**
@@ -424,10 +419,27 @@ Response::ResourceType Response::getResourceType_(const std::string &path) const
 }
 
 void    Response::resourceRetrieval_() {
+    Logger::log(LOG_TRACE) << "Ressource retrieval...";
+    if (::access(target_path_.c_str(), F_OK) != 0) {
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
+        response_status_ = 404;
+        return ;
+    }
     ResourceType type = getResourceType_(target_path_);
-    if ((type == REGULAR_FILE_TYPE_ && ::access(target_path_.c_str(), R_OK) != 0) ||
-        (type == DIR_TYPE_ && ::access(target_path_.c_str(), R_OK | X_OK) != 0)) {
+    if (type == OTHER_TYPE_) {
+        Logger::log(LOG_WARN) << "Access to a forbidden type fo file denied";
         response_status_ = 403;
+        return ;
+    }
+    if (type == DIR_TYPE_) {
+        response_status_ = 301;
+        redir_location_ = target_path_ + "/";
+        Logger::log(LOG_WARN) << "Status " << response_status_ << ": " << target_path_ << " moved permantly. New location: " << redir_location_;
+        return ;
+    }
+    if (::access(target_path_.c_str(), R_OK) != 0) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "Error 403: forbidden access to " << target_path_;
         return ;
     }
 
@@ -456,7 +468,7 @@ void    Response::resourceRetrieval_() {
 
 
 
-std::string Response::getDirectoryListing_(const std::string& path) {
+void    Response::getDirectoryListing_() {
 // HTTP/1.1 200 OK
 // Server: nginx/1.27.5
 // Date: Mon, 23 Jun 2025 20:04:40 GMT
@@ -476,16 +488,31 @@ std::string Response::getDirectoryListing_(const std::string& path) {
 // </html>
 
 // 0
+    if (::access(target_path_.c_str(), F_OK) != 0) {
+        response_status_ = 404;
+        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
+        return ;
+    }
+    if (getResourceType_(target_path_) == OTHER_TYPE_) {
+        Logger::log(LOG_WARN) << "Access to a forbidden type fo file denied";
+        response_status_ = 403;
+        return ;
+    }
+    if (::access(target_path_.c_str(), R_OK | X_OK) != 0) {
+        Logger::log(LOG_WARN) << "Access to a forbidden location denied";
+        response_status_ = 403;
+        return ;
+    }
     std::ostringstream  oss;
     
     oss << "<html>\n"
-        << "<head><title>Index of " << path << "</title></head>\n"
+        << "<head><title>Index of " << target_path_ << "</title></head>\n"
         << "<body>\n"
-        << "<h1>Index of " << path << "</h1><hr><pre><a href=\"../\">../</a>\n";
+        << "<h1>Index of " << target_path_ << "</h1><hr><pre><a href=\"../\">../</a>\n";
     
     DIR *dir;
     struct dirent *ent;
-    if ((dir = opendir (path.c_str())) != NULL) {
+    if ((dir = opendir (target_path_.c_str())) != NULL) {
         /* print all the files and directories within directory */
         while ((ent = readdir (dir)) != NULL) {
             // printf ("%s\n", ent->d_name);
@@ -509,53 +536,39 @@ std::string Response::getDirectoryListing_(const std::string& path) {
     } else {
         /* could not open directory */
         response_status_ = 500;
-        return "";
+        return ;
     }
     oss << "</pre><hr></body>\n"
         << "</html>";
-    return oss.str();
+    response_status_ = 200;
+    message_body_ = oss.str();
 }
 
 void    Response::handleGet() {
+    Logger::log(LOG_TRACE) << "handle GET() called ";
     if (0) { // cgi check
         // cgi execution
         return ;
     }
-    if (getResourceType_(target_path_) == REGULAR_FILE_TYPE_) {
+    if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
         resourceRetrieval_();
-        return ;
-    }
-    if (getResourceType_(target_path_) == OTHER_TYPE_) {
-        response_status_ = 403;
         return ;
     }
     if (location_->count(ServerConf::KEY_AUTOINDEX) && location_->at(ServerConf::KEY_AUTOINDEX) == "on") {
-        if (::access(target_path_.c_str(), R_OK | X_OK) != 0) {
-            response_status_ = 403;
-            return ;
-        }
-        message_body_ = getDirectoryListing_(target_path_);
+        getDirectoryListing_();
+        return ;
     }
     if (location_->count(ServerConf::KEY_INDEX)) {
-        std::string target_path_root = target_path_;
-        if (target_path_root != root_) {
-            response_status_ = 403;
-            return;
-        }
+        Logger::log(LOG_TRACE) << "index in location handling...";
+        request_resource_type_intent_ = REGULAR_FILE_TYPE_;
         std::string  index = location_->at(ServerConf::KEY_INDEX);
         target_path_ = concatenateURL(target_path_, index);
         Logger::log(LOG_TRACE) << "new target path: " << target_path_;
-        if (::access(target_path_.c_str(), F_OK) != 0) {
-            response_status_ = 404;
-            return ;
-        }
-        else if (::access(target_path_.c_str(), R_OK) != 0) {
-            response_status_ = 403;
-            return;
-        }
         resourceRetrieval_();
         return ;
     }
+    response_status_ = 403;
+    Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
 void    Response::handlePost() {

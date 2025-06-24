@@ -1,7 +1,7 @@
 ^
 ^
 ^
-GET /obj HTTP/1.1^
+GET /obj/ HTTP/1.1^
 Host: 42.fr^
 Connection: close^
 ^
