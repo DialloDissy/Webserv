@@ -68,6 +68,7 @@ class Response
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
         std::string                         target_path_;
+        std::string                         root_;
 
         // Response Data
         unsigned int                        response_status_;

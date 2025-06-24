@@ -1,4 +1,5 @@
 #include "Client.hpp"
+#include "Logger.hpp"
 
 const Client::HttpStatus Client::HTTP_STATUS_CODES_[] = {
     {200, "OK"},
@@ -49,6 +50,9 @@ void    Client::parseRequest()
     if (!is_parsing_request_)
         return ;
     is_parsing_request_ =  client_request_.testRequest(socket_fd_, error_code_);
+    if (error_code_) {
+        Logger::log(LOG_WARN) << "HTTP request parsing: error " << error_code_;
+    }
 }
 
 bool    errorCodeValid_(int code)

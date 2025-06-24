@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/21 04:56:25 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/06/24 14:04:05 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -441,6 +441,10 @@ int Request::parseBody_()
 	if (header_fields_.count("Transfer-Encoding")) {
 		return getBodyByTransferEncoding_();
 	}
+	if (!header_fields_.count("Transfer-Encoding")
+        && !header_fields_.count("Content-Length")) {
+        return parse_status_ = DONE_;
+    }
     return getBodyByContentLength_();
 }   
 

@@ -103,7 +103,7 @@ std::string concatenateURL(const std::string& url1, const std::string& url2) {
     if (url1[url1.size() - 1] == '/' && url2[0] == '/') {
         return url1 + url2.substr(1);
     }
-    if (url1[url1.size() - 1] == '/' && url2[0] != '/') {
+    if (url1[url1.size() - 1] != '/' && url2[0] != '/') {
         return url1 + "/" + url2;
     }
     return url1 + url2;

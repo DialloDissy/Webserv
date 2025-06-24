@@ -323,6 +323,7 @@ void    Response::routing_(int socket_fd)
 void    Response::applyMethod_()
 {
     // std::string index_loc = getNormalizedURL("////a///b////c/..");
+    Logger::log(LOG_TRACE) << "applyMethod(): error code : " << error_code_;
     if (error_code_) {
         return ;
     }
@@ -345,6 +346,7 @@ void    Response::applyMethod_()
     }
 
     // TODO - make a call to a redirection algo (maybe method dependant)
+    // TODO - fix bug of GET file intent interpreted as folder because no redirection check
     // - Check for `return` field
     //     - if it exist → perform the redirection
 
@@ -352,12 +354,12 @@ void    Response::applyMethod_()
     // - Check for `root` field
     //     - if no root field → we get the default `root` (defined at the root of the server block)
     //     - else we can use root dir
-    std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
+    root_ = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
     
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
     std::string  normalized_path = getNormalizedURL(path_abs_empty_);
-    target_path_ = concatenateURL(root, normalized_path);
+    target_path_ = concatenateURL(root_, normalized_path);
     Logger::log(LOG_DEBUG) << "target path: " << target_path_;
 
     // - Check the *target_path*
@@ -372,7 +374,12 @@ void    Response::applyMethod_()
     //     - if `method`  == POST → apply **post handler**
     //     - if `method`  == DELETE → apply **delete handler**
     if (method_ == GET_) {
+        Logger::log(LOG_TRACE) << "GET method applied";
         handleGet();
+        if (response_status_ >= 400 && response_status_ <= 599) {
+            Logger::log(LOG_WARN) << "Error " << response_status_;
+        }
+        Logger::log(LOG_TRACE) << message_body_;
     } else if (method_ == POST_) {
         handlePost();
     } else if (method_ == DELETE_) {
@@ -381,19 +388,28 @@ void    Response::applyMethod_()
 
 }
 
-long getFileSize(std::string filename)
+// Returns the file size in bytes, or -1 if the file does not exist or is inaccessible.
+ssize_t getFileSizeInBytes(const std::string& filename)
 {
     struct stat stat_buf;
     int rc = stat(filename.c_str(), &stat_buf);
     return rc == 0 ? stat_buf.st_size : -1;
 }
 
-std::string getCreationDate(std::string filename) {
+std::string getCreationDate(const std::string& filename) {
     struct stat t_stat;
-    stat(filename.c_str(), &t_stat);
-    struct tm * timeinfo = localtime(&t_stat.st_ctime); // or gmtime() depending on what you want
-    asctime(timeinfo));
-
+    if (stat(filename.c_str(), &t_stat) != 0) {
+        return ""; // or handle error as needed
+    }
+    struct tm timeinfo;
+    if (localtime_r(&t_stat.st_ctime, &timeinfo) == NULL) {
+        return "";
+    }
+    char buf[64];
+    if (strftime(buf, sizeof(buf), "%d-%b-%Y %H:%M", &timeinfo) == 0) {
+        return "";
+    }
+    return std::string(buf);
 }
 
 Response::ResourceType Response::getResourceType_(const std::string &path) const
@@ -415,18 +431,22 @@ void    Response::resourceRetrieval_() {
         return ;
     }
 
-    std::ifstream resource(target_path_.c_str(), std::ios::binary | std::ios::ate);
+    std::ifstream resource(target_path_.c_str(), std::ios::binary);
     if (resource.fail()) {
         response_status_ = 500;
+        Logger::log(LOG_ERROR) << "GET: failed to open resource '" << target_path_ << "'"; 
         return ;
     }
-    size_t  file_size = getFileSize(target_path_);
+    ssize_t  file_size = getFileSizeInBytes(target_path_);
+    Logger::log(LOG_TRACE) << "GET: file size: " << file_size;
     if (file_size < 0) {
+        Logger::log(LOG_ERROR) << "GET: failed to retrieve file size of '" << target_path_ << "'"; 
         response_status_ = 500;
         return ;
     }
     std::vector<char> buffer(file_size);
     if (!resource.read(&buffer[0], file_size)) {
+        Logger::log(LOG_ERROR) << "GET: error during read of '" << target_path_ << "'"; 
         response_status_ = 500;
         return ;
     }
@@ -461,7 +481,7 @@ std::string Response::getDirectoryListing_(const std::string& path) {
     oss << "<html>\n"
         << "<head><title>Index of " << path << "</title></head>\n"
         << "<body>\n"
-        << "<h1>Index of " << path << "</h1><hr><pre><a href=\"../\">../</a>";
+        << "<h1>Index of " << path << "</h1><hr><pre><a href=\"../\">../</a>\n";
     
     DIR *dir;
     struct dirent *ent;
@@ -470,11 +490,20 @@ std::string Response::getDirectoryListing_(const std::string& path) {
         while ((ent = readdir (dir)) != NULL) {
             // printf ("%s\n", ent->d_name);
             std::string filename = ent->d_name;
-            long    file_size = getFileSize(filename);
-            std::string creation_date = 
-            oss << "<a href=\"" << filename << "\">" << filename << "</a>                                            "
-                << "23-Jun-2025 20:04" << "                   "
-                << file_size << "\n";
+            if (filename[0] == '.') {
+                continue;
+            }
+            ssize_t    file_size = getFileSizeInBytes(filename);
+            std::string creation_date = getCreationDate(filename);
+            oss << "<a href=\"" << filename << (ent->d_type == DT_DIR ? "/" : "") << "\">"
+                << filename << (ent->d_type == DT_DIR ? "/" : "")  << "</a>                                            "
+                << (creation_date.empty() ? "???" : creation_date) << "                   ";
+            if (file_size < 0) {
+                oss << "-";   
+            } else {
+                oss << file_size;
+            }
+            oss << "\n";
         }
         closedir (dir);
     } else {
@@ -485,7 +514,6 @@ std::string Response::getDirectoryListing_(const std::string& path) {
     oss << "</pre><hr></body>\n"
         << "</html>";
     return oss.str();
-
 }
 
 void    Response::handleGet() {
@@ -509,14 +537,20 @@ void    Response::handleGet() {
         message_body_ = getDirectoryListing_(target_path_);
     }
     if (location_->count(ServerConf::KEY_INDEX)) {
+        std::string target_path_root = target_path_;
+        if (target_path_root != root_) {
+            response_status_ = 403;
+            return;
+        }
         std::string  index = location_->at(ServerConf::KEY_INDEX);
         target_path_ = concatenateURL(target_path_, index);
+        Logger::log(LOG_TRACE) << "new target path: " << target_path_;
         if (::access(target_path_.c_str(), F_OK) != 0) {
-            response_status_ == 404;
+            response_status_ = 404;
             return ;
         }
         else if (::access(target_path_.c_str(), R_OK) != 0) {
-            response_status_ == 403;
+            response_status_ = 403;
             return;
         }
         resourceRetrieval_();
