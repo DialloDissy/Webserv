@@ -21,7 +21,7 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(200) //test
+    response_status_(405) //test
 { 
 }
 
@@ -180,15 +180,28 @@ std::string Response::generateStatusLine(int code)
     return oss.str();
 }
 
+std::string Response::generateErrorPage_()
+{
+    std::ostringstream oss;
+    oss << "<html>\n"
+        << "<head><title>" << response_status_ << " " << ServerConf::getStatusReason(response_status_) << "</title></head>\n"
+        << "<body>\n"
+        << "<h1>" << response_status_ << " " << ServerConf::getStatusReason(response_status_) << "</h1>\n"
+        << "<p>The server encountered an error.</p>\n"
+        << "</body>\n"
+        << "</html>";
+    return oss.str();
+}
+
+
+
 void Response::responseGeneration_()
 {
     
-    // std::cout<<message_body_<<std::endl;
 
     response_ += generateStatusLine(response_status_);
     header_fields_["Date"] = getCurrentHttpDate();
     header_fields_["Server"] = "Webserv";
-
     std::map<std::string, std::string>::iterator it;    
     for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
             response_+= it->first;
@@ -197,6 +210,8 @@ void Response::responseGeneration_()
             response_ += "\r\n";
         }
     response_ += "\r\n";
+    if(response_status_ >= 400 && response_status_ <=599)
+        message_body_ = generateErrorPage_();
     response_ += message_body_;
     std::cout<<response_<<std::endl;
 

@@ -67,6 +67,7 @@ class Response
         std::string getAllowedMethod_();
         std::string generateStatusLine(int code);
         std::string getReasonPhrase(int response_status_);
+        std::string generateErrorPage_();
 
         
         
