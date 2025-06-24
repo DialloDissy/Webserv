@@ -101,14 +101,14 @@ std::string Response::getAllowedMethod_()
 
 }
 
-// static std::string getCurrentHttpDate()
-// {
-//     char buf[100];
-//     std::time_t t = std::time(0);
-//     std::tm *gmt = std::gmtime(&t);
-//     std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
-//     return std::string(buf);
-// }
+static std::string getCurrentHttpDate()
+{
+    char buf[100];
+    std::time_t t = std::time(0);
+    std::tm *gmt = std::gmtime(&t);
+    std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+    return std::string(buf);
+}
 
 
 
@@ -117,7 +117,7 @@ std::string Response::getAllowedMethod_()
 static bool changeConnectionType(unsigned int response_status_)
 {
     std::map<int, bool> connectionCloseStatusCodes;
-
+    
     connectionCloseStatusCodes[400] = true; // Bad Request
     connectionCloseStatusCodes[408] = true; // Request Timeout
     connectionCloseStatusCodes[411] = true; // Length Required
@@ -138,7 +138,6 @@ static bool changeConnectionType(unsigned int response_status_)
 
 void Response::fillHeaderField_()
 {
-    std::string 
     message_body_ = read_file(path_);
     std::ostringstream oss;
     oss << message_body_.size();
@@ -152,11 +151,12 @@ void Response::fillHeaderField_()
          header_fields_["Connection"] = "keep-alive";
 
 
+    // std::cout<<message_body_<<std::endl;
 
-    std::map<std::string, std::string>::iterator it;    
-    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
-        Logger::log(LOG_DEBUG) << it->first << ": " << it->second;
-}
+    // std::map<std::string, std::string>::iterator it;    
+    // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
+    //     Logger::log(LOG_DEBUG) << it->first << ": " << it->second;
+// }
     
 }
 
@@ -183,10 +183,23 @@ std::string Response::generateStatusLine(int code)
 void Response::responseGeneration_()
 {
     
-    std::string response_;
+    // std::cout<<message_body_<<std::endl;
 
     response_ += generateStatusLine(response_status_);
+    header_fields_["Date"] = getCurrentHttpDate();
+    header_fields_["Server"] = "Webserv";
+
+    std::map<std::string, std::string>::iterator it;    
+    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
+            response_+= it->first;
+            response_+= ": ";
+            response_ += it->second;
+            response_ += "\r\n";
+        }
+    response_ += "\r\n";
+    response_ += message_body_;
     std::cout<<response_<<std::endl;
+
 
 }
 
@@ -198,7 +211,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     connection_alive = false;
 
     routing_(socket_fd);
-    applyMethod_();
+    // applyMethod_();
     fillHeaderField_();
     responseGeneration_();
 
