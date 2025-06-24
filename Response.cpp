@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <dirent.h>
 #include <time.h>
+#include <iomanip>
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
@@ -473,25 +474,10 @@ void    Response::resourceRetrieval_() {
 
 
 void    Response::getDirectoryListing_() {
-// HTTP/1.1 200 OK
-// Server: nginx/1.27.5
-// Date: Mon, 23 Jun 2025 20:04:40 GMT
-// Content-Type: text/html
-// Transfer-Encoding: chunked
-// Connection: keep-alive
+    static const size_t FILENAME_COLUMN_SIZE = 50;
+    static const size_t DATE_COLUMN_SIZE = 20;
+    static const size_t SIZE_COLUMN_SIZE = 20;
 
-// 1dd
-// <html>
-// <head><title>Index of /dir/</title></head>
-// <body>
-// <h1>Index of /dir/</h1><hr><pre><a href="../">../</a>
-// <a href="subdir/">subdir/</a>                                            23-Jun-2025 20:04                   -
-// <a href="maladie">maladie</a>                                            19-Jun-2025 14:47                  13
-// <a href="peste">peste</a>                                              23-Jun-2025 20:03                  13
-// </pre><hr></body>
-// </html>
-
-// 0
     if (::access(target_path_.c_str(), F_OK) != 0) {
         response_status_ = 404;
         Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
@@ -519,16 +505,25 @@ void    Response::getDirectoryListing_() {
     if ((dir = opendir (target_path_.c_str())) != NULL) {
         /* print all the files and directories within directory */
         while ((ent = readdir (dir)) != NULL) {
-            // printf ("%s\n", ent->d_name);
             std::string filename = ent->d_name;
+            filename += (ent->d_type == DT_DIR ? "/" : "");
             if (filename[0] == '.') {
                 continue;
             }
             ssize_t    file_size = getFileSizeInBytes(filename);
             std::string creation_date = getCreationDate(filename);
-            oss << "<a href=\"" << filename << (ent->d_type == DT_DIR ? "/" : "") << "\">"
-                << filename << (ent->d_type == DT_DIR ? "/" : "")  << "</a>                                            "
-                << (creation_date.empty() ? "???" : creation_date) << "                   ";
+
+            oss << "<a href=\"" << filename << "\">" << filename << "</a>";
+            int padding = FILENAME_COLUMN_SIZE - filename.length();
+            if (padding > 0) {
+                oss << std::string(padding, ' ');
+            }
+            oss    << (creation_date.empty() ? "???" : creation_date);
+            padding = DATE_COLUMN_SIZE - creation_date.length();
+            if (padding > 0) {
+                oss << std::string(padding, ' ');
+            }
+            oss << std::setw(SIZE_COLUMN_SIZE);
             if (file_size < 0) {
                 oss << "-";   
             } else {
