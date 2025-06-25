@@ -573,6 +573,9 @@ void    Response::handleGet() {
 bool    Response::parseContentType_(ContentTypeMap&  content_type) {
     const std::string   raw_value = request_.getHeaderField("Content-Type");
 
+    if (raw_value.empty()) {
+        return false;
+    }
     std::istringstream  iss(raw_value);
     Logger::log(LOG_TRACE) << "raw_value: " << raw_value;
 
