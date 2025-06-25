@@ -572,15 +572,73 @@ Response::ContentTypeMap    Response::parseContentType_() {
     const std::string   raw_value = request_.getHeaderField("Content-type");
     ContentTypeMap      content_type_map;
 
+    std::istringstream  iss(raw_value);
+
+    iss >> std::ws;
+    std::string token;
+    getline(iss, token, '/');
+    if (iss.eof()) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "Malformed content type.";
+        return ;
+    }
+    if (!isTCharString(token)) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "Malformed content type.";
+        return ;
+    }
+    content_type_map["type"] = token;
+
+    getline(iss, token, ';');
+    token = trim(token, " ");
+    if (!isTCharString(token)) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "Malformed content type.";
+        return ;
+    }
+    content_type_map["subtype"] = token;
+
+    while (getline(iss, token, ';'))
+    {
+        if (token.empty()) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Malformed content type.";
+            return ;
+        }
+        std::istringstream  parameter_iss(token);
+
+        std::string param_key, param_value;
+        getline(parameter_iss, param_key, '=');
+        if (parameter_iss.eof()) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Malformed content type.";
+            return ;
+        }
+        getline(parameter_iss, param_value);
+        if (param_value[0] == '\"') {
+            if (!unquoteQuotedString(param_value)) {
+                response_status_ = 400;
+                Logger::log(LOG_WARN) << "Malformed content type.";
+                return ;
+            }
+        }
+        else if (!isTCharString(param_value)) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Malformed content type.";
+            return ;
+        }
+        content_type_map[param_key] = param_value;
+    }
 
     return content_type_map;
 }
 
 void    Response::postFileRoutine_(ContentTypeMap& content_type) {
-
+    (void)content_type;
 }
 
 void    Response::multipartFormDataRoutine_(ContentTypeMap& content_type) {
+    (void)content_type;
 
 }
 
@@ -609,7 +667,7 @@ void    Response::handlePost() {
     }
     ContentTypeMap content_type = parseContentType_();
     if (!content_type.empty()) {
-        if (content_type["type"] == "multipart") {
+        if (content_type["type"] == "multipart" && content_type["subtype"] == "form-data") {
             multipartFormDataRoutine_(content_type);
             return ;
         }

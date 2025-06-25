@@ -284,3 +284,19 @@ std::string getNormalizedURL(const std::string& url) {
     Logger::log(LOG_TRACE) << "result remove dot segment: " << result;
     return result;
 }
+
+static bool isTChar(char c) {
+    return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
+            c == '!' || c == '#' || c == '$' || c == '%' ||
+            c == '&' || c == '\'' || c == '*' || c == '+' ||
+            c == '-' || c == '.' || c == '^' || c == '_' ||
+            c == '`' || c == '|' || c == '~');
+}
+
+bool isTCharString(const std::string& s) {
+    for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
+        if (!isTChar(*it))
+            return false;
+    }
+    return true;
+}

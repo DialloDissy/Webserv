@@ -13,6 +13,7 @@
 #include "Request.hpp"
 #include "ServerConf.hpp"
 #include "Logger.hpp"
+#include "utils.hpp"
 
 #define BUFFER_SIZE 100
 
@@ -249,21 +250,21 @@ static bool is_all_uppercase(const std::string& str) {
     return true;
 }
 
- static bool isTChar(char c) {
-    return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
-            c == '!' || c == '#' || c == '$' || c == '%' ||
-            c == '&' || c == '\'' || c == '*' || c == '+' ||
-            c == '-' || c == '.' || c == '^' || c == '_' ||
-            c == '`' || c == '|' || c == '~');
-}
+//  static bool isTChar(char c) {
+//     return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
+//             c == '!' || c == '#' || c == '$' || c == '%' ||
+//             c == '&' || c == '\'' || c == '*' || c == '+' ||
+//             c == '-' || c == '.' || c == '^' || c == '_' ||
+//             c == '`' || c == '|' || c == '~');
+// }
 
-static bool isTCharString(const std::string& s) {
-    for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
-        if (!isTChar(*it))
-            return false;
-    }
-    return true;
-}
+// static bool isTCharString(const std::string& s) {
+//     for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
+//         if (!isTChar(*it))
+//             return false;
+//     }
+//     return true;
+// }
 
 static bool isValidHTTPHost(const std::string& s) {
     static const std::string unreserved_non_alnum  = "-._~";
