@@ -1,7 +1,14 @@
 ^
 ^
 ^
-GET /obj/ HTTP/1.1^
+POST / HTTP/1.1^
 Host: 42.fr^
-Connection: close^
+Content-Type:     multipart/form-data      ;   quoted_string="asassaas" ; boundary=----WebKitFormBoundaryAbCdEfGhIj    ^
+Content-Length: 190^
 ^
+------WebKitFormBoundaryAbCdEfGhIj
+Content-Disposition: form-data; name="file"; filename="picture.jpg"
+Content-Type: image/jpeg
+
+<binary image data here>
+------WebKitFormBoundaryAbCdEfGhIj--

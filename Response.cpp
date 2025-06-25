@@ -19,6 +19,8 @@ const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
 const char*         Response::DELETE_ = "DELETE";
 
+const char*         Response::OWS_ = " \t";
+
 Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
     error_code_(error_code),
     request_(request),
@@ -568,69 +570,64 @@ void    Response::handleGet() {
     Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
-Response::ContentTypeMap    Response::parseContentType_() {
-    const std::string   raw_value = request_.getHeaderField("Content-type");
-    ContentTypeMap      content_type_map;
+bool    Response::parseContentType_(ContentTypeMap&  content_type) {
+    const std::string   raw_value = request_.getHeaderField("Content-Type");
 
     std::istringstream  iss(raw_value);
+    Logger::log(LOG_TRACE) << "raw_value: " << raw_value;
 
     iss >> std::ws;
     std::string token;
     getline(iss, token, '/');
     if (iss.eof()) {
-        response_status_ = 400;
-        Logger::log(LOG_WARN) << "Malformed content type.";
-        return ;
+        Logger::log(LOG_WARN) << "No '/' char for type / subtype";
+        return false;
     }
     if (!isTCharString(token)) {
-        response_status_ = 400;
-        Logger::log(LOG_WARN) << "Malformed content type.";
-        return ;
+        Logger::log(LOG_WARN) << "Non token char inside 'type'";
+        return false;
     }
-    content_type_map["type"] = token;
+    content_type["type"] = token;
 
     getline(iss, token, ';');
-    token = trim(token, " ");
+    token = trim(token, OWS_);
     if (!isTCharString(token)) {
-        response_status_ = 400;
-        Logger::log(LOG_WARN) << "Malformed content type.";
-        return ;
+        Logger::log(LOG_WARN) << "Non token char inside 'subtype'";
+        return false;
     }
-    content_type_map["subtype"] = token;
+    content_type["subtype"] = token;
 
     while (getline(iss, token, ';'))
     {
-        if (token.empty()) {
-            response_status_ = 400;
-            Logger::log(LOG_WARN) << "Malformed content type.";
-            return ;
-        }
         std::istringstream  parameter_iss(token);
 
+        parameter_iss >> std::ws;
         std::string param_key, param_value;
         getline(parameter_iss, param_key, '=');
         if (parameter_iss.eof()) {
-            response_status_ = 400;
-            Logger::log(LOG_WARN) << "Malformed content type.";
-            return ;
+            Logger::log(LOG_WARN) << "No '=' char for param_key / param_value";
+            return false;
         }
         getline(parameter_iss, param_value);
+        param_value = trim(param_value, OWS_);
         if (param_value[0] == '\"') {
-            if (!unquoteQuotedString(param_value)) {
-                response_status_ = 400;
-                Logger::log(LOG_WARN) << "Malformed content type.";
-                return ;
+            if (!evaluateQuotedString(param_value)) {
+                Logger::log(LOG_WARN) << "Invalid quoted string";
+                return false;
             }
         }
         else if (!isTCharString(param_value)) {
-            response_status_ = 400;
-            Logger::log(LOG_WARN) << "Malformed content type.";
-            return ;
+            Logger::log(LOG_WARN) << "Non token char inside 'param_value'";
+            return false;
         }
-        content_type_map[param_key] = param_value;
+        content_type[param_key] = param_value;
+    }
+    if (token.empty()) {
+        Logger::log(LOG_WARN) << "empty parameter";
+        return false;
     }
 
-    return content_type_map;
+    return true;
 }
 
 void    Response::postFileRoutine_(ContentTypeMap& content_type) {
@@ -665,7 +662,15 @@ void    Response::handlePost() {
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
     }
-    ContentTypeMap content_type = parseContentType_();
+    ContentTypeMap content_type;
+    if (!parseContentType_(content_type)) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "Malformed content type.";
+        return ;
+    }
+    for (std::map<std::string, std::string>::const_iterator it = content_type.begin(); it != content_type.end(); ++it) {
+        Logger::log(LOG_TRACE) << "'" << it->first << "'" << ": '" << it->second << "'";
+    }
     if (!content_type.empty()) {
         if (content_type["type"] == "multipart" && content_type["subtype"] == "form-data") {
             multipartFormDataRoutine_(content_type);

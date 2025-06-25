@@ -300,3 +300,50 @@ bool isTCharString(const std::string& s) {
     }
     return true;
 }
+
+static inline bool isVChar(char c) {
+    return (c >= 0x21 && c <= 0x7E);
+}
+
+static inline bool isObsTextChar(char c) {
+
+    return (c >= '\x80' && c <= '\xff');
+}
+
+static bool isValidQdTextChar(char c) {
+    return (c == 0x09 ||
+            c == ' ' ||
+            c == 0x21 ||
+            (c >= 0x23 && c <= 0x5b) ||
+            (c >= 0x5d && c <= 0x7e) ||
+            isObsTextChar(c));
+}
+
+static bool isValidQuotedPairChar(char c) {
+    return (c == 0x09 ||
+            c == ' ' ||
+            isVChar(c) ||
+            isObsTextChar(c));
+}
+
+bool    evaluateQuotedString(std::string& str) {
+    if (str[0] != '\"') {
+        return false;
+    }
+    str.erase(0, 1);
+    for (size_t i = 0; i < str.size(); ++i) {
+        if (str[i] == '\"' && i + 1 != str.size()) {
+            return false;
+        }
+        else if (str[i] == '\\') {
+            if (!isValidQuotedPairChar(str[i + 1])) {
+                return false;
+            }
+            str.erase(i++, 1);
+        }
+        else if (!isValidQdTextChar(str[i])) {
+            return false;
+        }
+    }
+    return true;
+}

@@ -48,7 +48,7 @@ class Response
         void    getDirectoryListing_();
 
         void    handlePost();
-        ContentTypeMap  parseContentType_() ;
+        bool    parseContentType_(ContentTypeMap& content_type);
         void    postFileRoutine_(ContentTypeMap& content_type);
         void    multipartFormDataRoutine_(ContentTypeMap& content_type);
 
@@ -89,6 +89,7 @@ class Response
         static const char*                  GET_;
         static const char*                  POST_;
         static const char*                  DELETE_;
+        static const char*                  OWS_;
         
 };
 
