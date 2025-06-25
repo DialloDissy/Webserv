@@ -332,8 +332,12 @@ bool    evaluateQuotedString(std::string& str) {
     }
     str.erase(0, 1);
     for (size_t i = 0; i < str.size(); ++i) {
-        if (str[i] == '\"' && i + 1 != str.size()) {
-            return false;
+        if (str[i] == '\"') {
+            if (i + 1 != str.size()) {
+                return false;
+            }
+            str.erase(i, 1);
+            break ;
         }
         else if (str[i] == '\\') {
             if (!isValidQuotedPairChar(str[i + 1])) {

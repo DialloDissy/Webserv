@@ -632,10 +632,12 @@ bool    Response::parseContentType_(ContentTypeMap&  content_type) {
 
 void    Response::postFileRoutine_(ContentTypeMap& content_type) {
     (void)content_type;
+    // TODO - generate a location for the posted file for headerFill part
 }
 
 void    Response::multipartFormDataRoutine_(ContentTypeMap& content_type) {
     (void)content_type;
+    // TODO - generate a location for the posted file MAYBE for headerFill part
 
 }
 
