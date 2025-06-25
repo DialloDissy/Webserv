@@ -568,6 +568,22 @@ void    Response::handleGet() {
     Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
+Response::ContentTypeMap    Response::parseContentType_() {
+    const std::string   raw_value = request_.getHeaderField("Content-type");
+    ContentTypeMap      content_type_map;
+
+
+    return content_type_map;
+}
+
+void    Response::postFileRoutine_(ContentTypeMap& content_type) {
+
+}
+
+void    Response::multipartFormDataRoutine_(ContentTypeMap& content_type) {
+
+}
+
 void    Response::handlePost() {
 // - Check *target_path*
 //     - if it is a file & CGI is applicable → apply **cgi execution algorithm**
@@ -586,33 +602,28 @@ void    Response::handlePost() {
         // cgi execution
         return ;
     }
-    if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
-        // postFileRoutine_();
-        return ;
-    }
     if (!location_->count(ServerConf::KEY_UPLOAD)) {
         response_status_ = 403;
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
     }
-    std::string content_type = request_.getHeaderField("Content-type");
+    ContentTypeMap content_type = parseContentType_();
     if (!content_type.empty()) {
-        
+        if (content_type["type"] == "multipart") {
+            multipartFormDataRoutine_(content_type);
+            return ;
+        }
+        else if (content_type["type"] == "application" && content_type["subtype"] == "x-www-form-urlencoded") {
+            response_status_ = 202;
+            Logger::log(LOG_WARN) << "Post application/x-www-form-urlencoded requested, server will do nothing";
+            return ;
+        }
+        else {
+            postFileRoutine_(content_type);
+            return ;
+        }
     }
-    else {
-
-    }
-    // if (location_->count(ServerConf::KEY_INDEX)) {
-    //     Logger::log(LOG_TRACE) << "index in location handling...";
-    //     request_resource_type_intent_ = REGULAR_FILE_TYPE_;
-    //     std::string  index = location_->at(ServerConf::KEY_INDEX);
-    //     target_path_ = concatenateURL(target_path_, index);
-    //     Logger::log(LOG_TRACE) << "new target path: " << target_path_;
-    //     resourceRetrieval_();
-    //     return ;
-    // }
-    // response_status_ = 403;
-    // Logger::log(LOG_WARN) << "Access to a forbidden location denied";
+    postFileRoutine_(content_type);
 }
 
 void    Response::handleDelete() {

@@ -30,6 +30,14 @@ class Response
         Response(const Response &other);
         Response& operator=(const Response & rhs);
         
+        typedef std::map<std::string, std::string>  ContentTypeMap;
+        typedef enum {
+            OTHER_TYPE_,
+            REGULAR_FILE_TYPE_,
+            DIR_TYPE_,
+            NB_RESSOURCE_TYPE_
+        }   ResourceType;
+
         void    routing_(int socket_fd);
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
@@ -40,14 +48,12 @@ class Response
         void    getDirectoryListing_();
 
         void    handlePost();
+        ContentTypeMap  parseContentType_() ;
+        void    postFileRoutine_(ContentTypeMap& content_type);
+        void    multipartFormDataRoutine_(ContentTypeMap& content_type);
+
         void    handleDelete();
 
-        typedef enum {
-            OTHER_TYPE_,
-            REGULAR_FILE_TYPE_,
-            DIR_TYPE_,
-            NB_RESSOURCE_TYPE_
-        }   ResourceType;
         ResourceType    getResourceType_(const std::string& path) const;
 
 
