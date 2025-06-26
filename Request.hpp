@@ -43,7 +43,7 @@ class Request
         Request& operator=(const Request & rhs);
         
         
-        std::string getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); }
+        bool    getHeaderField(const std::string& field_name, std::string& field_value) {return (header_fields_.count(field_name) ? field_value = header_fields_[field_name], true : false); }
         const std::string &getMessageBody() const { return message_body_; }
         const std::string &getMethod() const { return method_;}
         const std::string &getHttpVersion() const { return http_version_; }

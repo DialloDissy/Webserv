@@ -237,11 +237,11 @@ void    Response::routing_(int socket_fd)
     }
     else {
         // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
-        std::istringstream iss(request_.getHeaderField("Host"));
-        iss >> std::ws;
-        getline(iss, host_, ':');
-        if (host_.empty()) {
+        bool    host_field = request_.getHeaderField("Host", host_);
+        host_ = trim(host_, " ");
+        if (!host_field || host_.empty()) {
             error_code_ = 400;
+            response_status_ = 400;
             Logger::log(LOG_WARN) << "Error " << error_code_ << ": empty Host";
             return ;
         }
@@ -571,9 +571,8 @@ void    Response::handleGet() {
 }
 
 bool    Response::parseContentType_(ContentTypeMap&  content_type) {
-    const std::string   raw_value = request_.getHeaderField("Content-Type");
-
-    if (raw_value.empty()) {
+    std::string   raw_value;
+    if (!request_.getHeaderField("Content-Type", raw_value)) {
         return false;
     }
     std::istringstream  iss(raw_value);
