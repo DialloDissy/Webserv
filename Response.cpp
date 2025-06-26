@@ -610,7 +610,19 @@ bool    Response::parseContentType_(ContentTypeMap&  content_type) {
             Logger::log(LOG_WARN) << "No '=' char for param_key / param_value";
             return false;
         }
+        if (!isTCharString(param_key)) {
+            Logger::log(LOG_WARN) << "Non token char inside 'param_key'";
+            return false;
+        }
+        if (content_type.count(param_key)) {
+            Logger::log(LOG_WARN) << "Duplicates 'param_key' not allowed";
+            return false;
+        }
         getline(parameter_iss, param_value);
+        if (param_value.find_first_not_of(OWS_) != 0) {
+            Logger::log(LOG_WARN) << "Invalid 'param_valid': leading spaces or empty";
+            return false;
+        }
         param_value = trim(param_value, OWS_);
         if (param_value[0] == '\"') {
             if (!evaluateQuotedString(param_value)) {
