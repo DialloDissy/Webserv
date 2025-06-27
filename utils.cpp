@@ -3,6 +3,7 @@
 #include "Logger.hpp"
 #include <vector>
 #include <sstream>
+#include <ctime>
 
 static bool isValidUriChar(char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -350,4 +351,17 @@ bool    evaluateQuotedString(std::string& str) {
         }
     }
     return true;
+}
+std::string generateTimestampFilename() {
+    std::ostringstream oss;
+    std::time_t t = std::time(0);
+    std::tm* now = std::localtime(&t);
+    oss << (now->tm_year + 1900)
+        << (now->tm_mon + 1)
+        << now->tm_mday
+        << "_"
+        << now->tm_hour
+        << now->tm_min
+        << now->tm_sec;
+    return oss.str();
 }

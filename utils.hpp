@@ -18,6 +18,7 @@ bool    checkIntPort(const long value);
 std::string concatenateURL(const std::string& url1, const std::string& url2);
 std::string getNormalizedURL(const std::string& url);
 bool    evaluateQuotedString(std::string& str);
+std::string generateTimestampFilename();
 
 template<typename T>
 bool extractHex(const std::string& hexString, T& result) {

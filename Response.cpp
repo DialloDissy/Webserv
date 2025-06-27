@@ -21,6 +21,51 @@ const char*         Response::DELETE_ = "DELETE";
 
 const char*         Response::OWS_ = " \t";
 
+// Static MIME table
+const Response::MimeType Response::MIMES_TYPES_[] = {
+    { "txt",  "text/plain" },
+    { "html", "text/html" },
+    { "htm",  "text/html" },
+    { "css",  "text/css" },
+    { "csv",  "text/csv" },
+    { "js",   "application/javascript" },
+
+    { "json", "application/json" },
+    { "xml",  "application/xml" },
+    { "xhtml","application/xhtml+xml" },
+    { "pdf",  "application/pdf" },
+    { "zip",  "application/zip" },
+    { "gz",   "application/gzip" },
+    { "tar",  "application/x-tar" },
+    { "bin",  "application/octet-stream" },
+    { "exe",  "application/octet-stream" },
+    { "dat",  "application/octet-stream" },
+    { "",     "application/octet-stream" },
+    { "wasm", "application/wasm" },
+
+    { "form", "application/x-www-form-urlencoded" },
+
+    { "png",  "image/png" },
+    { "jpg",  "image/jpeg" },
+    { "jpeg", "image/jpeg" },
+    { "gif",  "image/gif" },
+    { "bmp",  "image/bmp" },
+    { "webp", "image/webp" },
+    { "svg",  "image/svg+xml" },
+
+    { "mp3",  "audio/mpeg" },
+    { "ogg",  "audio/ogg" },
+    { "wav",  "audio/wav" },
+
+    { "mp4",  "video/mp4" },
+    { "webm", "video/webm" },
+    { "mov",  "video/quicktime" },
+    { "avi",  "video/x-msvideo" },
+
+    { 0, 0 } // Sentinel value
+};
+
+
 Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
     error_code_(error_code),
     request_(request),
@@ -114,6 +159,52 @@ std::string Response::getAllowedMethod_()
 //     std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
 //     return std::string(buf);
 // }
+
+bool Response::isKnownExtension_(const std::string& ext) {
+    for (int i = 0; MIMES_TYPES_[i].extension != 0; ++i) {
+        if (ext == MIMES_TYPES_[i].extension)
+            return true;
+    }
+    return false;
+}
+
+bool    Response::isKnownMimeType_(const std::string& mime_type) {
+    for (int i = 0; MIMES_TYPES_[i].mime != 0; ++i) {
+        if (mime_type == MIMES_TYPES_[i].mime)
+            return true;
+    }
+    return false;
+}
+
+const char* Response::getMimeType2_(const std::string& ext) {
+    for (int i = 0; MIMES_TYPES_[i].extension != 0; ++i) {
+        if (ext == MIMES_TYPES_[i].extension)
+            return MIMES_TYPES_[i].mime;
+    }
+    return "application/octet-stream"; // Fallback default
+}
+
+const char* Response::getMimeExtension_(const std::string& mime_type) {
+    for (int i = 0; MIMES_TYPES_[i].extension != 0; ++i) {
+        if (mime_type == MIMES_TYPES_[i].mime)
+            return MIMES_TYPES_[i].extension;
+    }
+    return "";
+}
+
+bool Response::isAllowedPostExtension_(const std::string& ext) {
+    static const char* UNSAFE_EXTENSIONS[] = {"js", "exe", "sh", "bat", "php", "pl", "py", "cgi", "jar", 0};
+    // First, make sure the extension is known at all
+    if (!isKnownExtension_(ext))
+        return false;
+
+    // Then reject if it's part of the unsafe list
+    for (int i = 0; UNSAFE_EXTENSIONS[i] != 0; ++i) {
+        if (ext == UNSAFE_EXTENSIONS[i])
+            return false;
+    }
+    return true;
+}
 
 
 static bool changeConnectionType(unsigned int response_status_)
@@ -296,6 +387,7 @@ void    Response::routing_(int socket_fd)
 
     ServerConf::LocationMap::const_iterator it_start = confs_[server_index_].getLocations().begin();
     location_ = &it_start->second;
+    location_route_ = it_start->first;
     size_t prev_size = 0;
     for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
@@ -304,6 +396,7 @@ void    Response::routing_(int socket_fd)
             if (prev_size < normalized_route.size()){
                 prev_size = normalized_route.size();
                 location_ = &it->second;
+                location_route_ = it->first;
             }
         }
     }
@@ -384,6 +477,7 @@ void    Response::applyMethod_()
         Logger::log(LOG_TRACE) << message_body_;
     } else if (method_ == POST_) {
         handlePost();
+        Logger::log(LOG_TRACE) << "response location: " << response_location_;
     } else if (method_ == DELETE_) {
         handleDelete();
     }
@@ -440,8 +534,8 @@ void    Response::resourceRetrieval_() {
     }
     if (type == DIR_TYPE_) {
         response_status_ = 301;
-        redir_location_ = target_path_ + "/";
-        Logger::log(LOG_WARN) << "Status " << response_status_ << ": " << target_path_ << " moved permantly. New location: " << redir_location_;
+        response_location_ = target_path_ + "/";
+        Logger::log(LOG_WARN) << "Status " << response_status_ << ": " << target_path_ << " moved permantly. New location: " << response_location_;
         return ;
     }
     if (::access(target_path_.c_str(), R_OK) != 0) {
@@ -645,14 +739,74 @@ bool    Response::parseContentType_(ContentTypeMap&  content_type) {
 }
 
 void    Response::postFileRoutine_(ContentTypeMap& content_type) {
-    (void)content_type;
-    // TODO - generate a location for the posted file for headerFill part
+    const std::string mime_type = content_type["type"] + "/" + content_type["subtype"];
+
+    if (!isKnownMimeType_(mime_type)) {
+        response_status_ = 415;
+        Logger::log(LOG_WARN) << "Unknown MIME type for upload: " << mime_type;
+        return;
+    }
+    std::string filename;
+    if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
+        size_t  start = target_path_.find_last_of('/') + 1;
+        filename = target_path_.substr(start);
+    }
+    else {
+        filename = "upload_";
+        filename += generateTimestampFilename();
+    }
+    std::string extension;
+    if (request_resource_type_intent_ == REGULAR_FILE_TYPE_){
+        size_t start = filename.find('.');
+        if (start != std::string::npos) {
+            extension = filename.substr(start + 1);
+        }
+    }
+    else {
+        extension = getMimeExtension_(mime_type);
+        filename += "." + extension;
+    }
+    Logger::log(LOG_TRACE) << "extension: " << extension;
+    if (!isAllowedPostExtension_(extension)) {
+        response_status_ = 415;
+        Logger::log(LOG_WARN) << "file extension is not allowed for upload";
+        return ;
+    }
+    if (getMimeType2_(extension) != mime_type) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "file extension doesn't match content-type";
+        return ;
+    }
+    std::string upload_folder = location_->at("upload");
+    std::string file_to_post_path = concatenateURL(upload_folder, filename);
+    // Ensure file does not already exist
+    if (::access(file_to_post_path.c_str(), F_OK) == 0) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "POST: file '" << file_to_post_path << "' already exists, refusing to overwrite";
+        return;
+    }
+
+    std::ofstream file_to_post(file_to_post_path.c_str(), std::ios::binary | std::ios::out | std::ios::trunc);
+    if (file_to_post.fail()) {
+        response_status_ = 500;
+        Logger::log(LOG_ERROR) << "POST: failed to create resource '" << file_to_post_path << "'";
+        return;
+    }
+
+    const std::string& file_content = request_.getMessageBody();
+    size_t file_size = file_content.size();
+
+    if (!file_to_post.write(file_content.data(), file_size)) {
+        Logger::log(LOG_ERROR) << "POST: error during write of '" << file_to_post_path << "'";
+        response_status_ = 500;
+        return;
+    }
+    response_location_ = concatenateURL(location_route_, filename);
 }
 
 void    Response::multipartFormDataRoutine_(ContentTypeMap& content_type) {
     (void)content_type;
     // TODO - generate a location for the posted file MAYBE for headerFill part
-
 }
 
 void    Response::handlePost() {

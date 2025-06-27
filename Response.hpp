@@ -26,6 +26,11 @@ class Response
 
         bool respond(int socket_fd,bool &connection_alive);
         
+    struct MimeType {
+        const char* extension;
+        const char* mime;
+    };
+
     private:
         Response(const Response &other);
         Response& operator=(const Response & rhs);
@@ -53,6 +58,12 @@ class Response
         void    multipartFormDataRoutine_(ContentTypeMap& content_type);
 
         void    handleDelete();
+        
+        bool    isKnownExtension_(const std::string& ext);
+        bool    isKnownMimeType_(const std::string& mime_type);
+        bool    isAllowedPostExtension_(const std::string& ext);
+        const char* getMimeType2_(const std::string& ext);
+        const char* getMimeExtension_(const std::string& mime_type);
 
         ResourceType    getResourceType_(const std::string& path) const;
 
@@ -73,6 +84,7 @@ class Response
         int                                 server_index_;
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
+        std::string                         location_route_;
         std::string                         target_path_;
 
         // Response Data
@@ -80,7 +92,7 @@ class Response
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
         ResourceType                        request_resource_type_intent_;
-        std::string                         redir_location_;
+        std::string                         response_location_;
 
 
         std::string getMimeType_(std::string &path);
@@ -90,6 +102,7 @@ class Response
         static const char*                  POST_;
         static const char*                  DELETE_;
         static const char*                  OWS_;
+        static const MimeType               MIMES_TYPES_[];
         
 };
 
