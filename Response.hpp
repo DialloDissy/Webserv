@@ -61,7 +61,8 @@ class Response
         bool    parseContentType_(HeaderValueMap& content_type, const std::string& raw_value);
         bool    parseContentDisposition_(HeaderValueMap& content_disposition, const std::string& raw_value);
         bool    parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_);
-        void    postFileRoutine_(HeaderValueMap& content_type);
+        void    singleFilePostRoutine_(HeaderValueMap& content_type);
+        bool    saveFile(const std::string& filepath, const std::string& content);
         void    multipartFormDataRoutine_(HeaderValueMap& content_type);
 
         void    handleDelete();

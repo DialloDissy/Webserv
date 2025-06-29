@@ -758,7 +758,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
     }
 }
 
-void    Response::postFileRoutine_(HeaderValueMap& content_type) {
+void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     const std::string mime_type = content_type["type"] + "/" + content_type["subtype"];
 
     if (!isKnownMimeType_(mime_type)) {
@@ -797,36 +797,44 @@ void    Response::postFileRoutine_(HeaderValueMap& content_type) {
         Logger::log(LOG_WARN) << "file extension doesn't match content-type";
         return ;
     }
-    std::string upload_folder = location_->at("upload");
-    std::string file_to_post_path = concatenateURL(upload_folder, filename);
-    // Ensure file does not already exist
-    if (::access(file_to_post_path.c_str(), F_OK) == 0) {
-        response_status_ = 403;
-        Logger::log(LOG_WARN) << "POST: file '" << file_to_post_path << "' already exists, refusing to overwrite";
-        return;
-    }
 
-    std::ofstream file_to_post(file_to_post_path.c_str(), std::ios::binary | std::ios::out | std::ios::trunc);
+    saveFile(filename, request_.getMessageBody());
+}
+
+bool    Response::saveFile(const std::string& filename, const std::string& content)
+{
+    std::string upload_folder = location_->at("upload");
+    std::string filepath = concatenateURL(upload_folder, filename);
+
+    // Ensure file does not already exist
+    if (::access(filepath.c_str(), F_OK) == 0) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "POST: file '" << filepath << "' already exists, refusing to overwrite";
+        return false;
+    }
+    std::ofstream file_to_post(filepath.c_str(), std::ios::binary | std::ios::out | std::ios::trunc);
     if (file_to_post.fail()) {
         response_status_ = 500;
-        Logger::log(LOG_ERROR) << "POST: failed to create resource '" << file_to_post_path << "'";
-        return;
+        Logger::log(LOG_ERROR) << "POST: failed to create resource '" << filepath << "'";
+        return false;
     }
 
     const std::string& file_content = request_.getMessageBody();
     size_t file_size = file_content.size();
 
     if (!file_to_post.write(file_content.data(), file_size)) {
-        Logger::log(LOG_ERROR) << "POST: error during write of '" << file_to_post_path << "'";
+        Logger::log(LOG_ERROR) << "POST: error during write of '" << filepath << "'";
         response_status_ = 500;
-        return;
+        return false;
     }
+    return true;
 }
 
 void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
 //     - parse `boundary` form `Content-type`
 // - for each file, from the `message_body`
 //     - retrieve the filename from `Content-Disposition`
+//     - strip bad char like "/": "/" -> "_"
 //     - retrieve its content up to the `boundary`  into a file_content string
 //     - apply the **post file algorithm** by transmitting file_content string and filename
 // - set up response `201` if everything was fine, or other fitting status :
@@ -887,11 +895,11 @@ void    Response::handlePost() {
             return ;
         }
         else {
-            postFileRoutine_(content_type);
+            singleFilePostRoutine_(content_type);
             return ;
         }
     }
-    postFileRoutine_(content_type);
+    singleFilePostRoutine_(content_type);
 }
 
 void    Response::handleDelete() {
