@@ -35,13 +35,18 @@ class Response
         Response(const Response &other);
         Response& operator=(const Response & rhs);
         
-        typedef std::map<std::string, std::string>  ContentTypeMap;
+        typedef std::map<std::string, std::string>  HeaderValueMap;
         typedef enum {
             OTHER_TYPE_,
             REGULAR_FILE_TYPE_,
             DIR_TYPE_,
             NB_RESSOURCE_TYPE_
         }   ResourceType;
+        typedef enum {
+            PARSE_STRICT_ = 1,
+            PARSE_LENIENT_ = 0,
+            PARSE_DEFAULT_ = PARSE_STRICT_
+        } ParseStrictness;
 
         void    routing_(int socket_fd);
         void    parseAbsoluteFormURI_(const std::string& request_target);
@@ -53,9 +58,11 @@ class Response
         void    getDirectoryListing_();
 
         void    handlePost();
-        bool    parseContentType_(ContentTypeMap& content_type);
-        void    postFileRoutine_(ContentTypeMap& content_type);
-        void    multipartFormDataRoutine_(ContentTypeMap& content_type);
+        bool    parseContentType_(HeaderValueMap& content_type, const std::string& raw_value);
+        bool    parseContentDisposition_(HeaderValueMap& content_disposition, const std::string& raw_value);
+        bool    parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_);
+        void    postFileRoutine_(HeaderValueMap& content_type);
+        void    multipartFormDataRoutine_(HeaderValueMap& content_type);
 
         void    handleDelete();
         
@@ -92,7 +99,7 @@ class Response
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
         ResourceType                        request_resource_type_intent_;
-        std::string                         response_location_;
+        std::string                         location_header_;
 
 
         std::string getMimeType_(std::string &path);

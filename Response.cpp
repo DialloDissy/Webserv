@@ -477,7 +477,7 @@ void    Response::applyMethod_()
         Logger::log(LOG_TRACE) << message_body_;
     } else if (method_ == POST_) {
         handlePost();
-        Logger::log(LOG_TRACE) << "response location: " << response_location_;
+        Logger::log(LOG_TRACE) << "response location: " << location_header_;
     } else if (method_ == DELETE_) {
         handleDelete();
     }
@@ -534,8 +534,8 @@ void    Response::resourceRetrieval_() {
     }
     if (type == DIR_TYPE_) {
         response_status_ = 301;
-        response_location_ = target_path_ + "/";
-        Logger::log(LOG_WARN) << "Status " << response_status_ << ": " << target_path_ << " moved permantly. New location: " << response_location_;
+        location_header_ = target_path_ + "/";
+        Logger::log(LOG_WARN) << "Status " << response_status_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
         return ;
     }
     if (::access(target_path_.c_str(), R_OK) != 0) {
@@ -664,11 +664,8 @@ void    Response::handleGet() {
     Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
-bool    Response::parseContentType_(ContentTypeMap&  content_type) {
-    std::string   raw_value;
-    if (!request_.getHeaderField("Content-Type", raw_value)) {
-        return false;
-    }
+
+bool    Response::parseContentType_(HeaderValueMap&  content_type, const std::string& raw_value) {
     std::istringstream  iss(raw_value);
     Logger::log(LOG_TRACE) << "raw_value: " << raw_value;
 
@@ -693,7 +690,29 @@ bool    Response::parseContentType_(ContentTypeMap&  content_type) {
     }
     content_type["subtype"] = token;
 
-    while (getline(iss, token, ';'))
+    return (parseHeaderValueParameters_(content_type, iss));
+}
+
+bool    Response::parseContentDisposition_(HeaderValueMap&  content_disposition, const std::string& raw_value) {
+    std::istringstream  iss(raw_value);
+    Logger::log(LOG_TRACE) << "raw_value: " << raw_value;
+
+    iss >> std::ws;
+    std::string token;
+    getline(iss, token, ';');
+    token = trim(token, OWS_);
+    if (!isTCharString(token)) {
+        Logger::log(LOG_WARN) << "Non token char inside 'disposition-type'";
+        return false;
+    }
+    content_disposition["disposition-type"] = token;
+
+    return (parseHeaderValueParameters_(content_disposition, iss, PARSE_LENIENT_));
+}
+
+bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_) {
+    std::string token;
+    while (getline(raw_value_iss, token, ';'))
     {
         std::istringstream  parameter_iss(token);
 
@@ -704,16 +723,19 @@ bool    Response::parseContentType_(ContentTypeMap&  content_type) {
             Logger::log(LOG_WARN) << "No '=' char for param_key / param_value";
             return false;
         }
+        if (parse_strictness == PARSE_LENIENT_) {
+            param_key = trim(param_key, OWS_);
+        }
         if (!isTCharString(param_key)) {
             Logger::log(LOG_WARN) << "Non token char inside 'param_key'";
             return false;
         }
-        if (content_type.count(param_key)) {
+        if (header_value.count(param_key)) {
             Logger::log(LOG_WARN) << "Duplicates 'param_key' not allowed";
             return false;
         }
         getline(parameter_iss, param_value);
-        if (param_value.find_first_not_of(OWS_) != 0) {
+        if (parse_strictness == PARSE_STRICT_ && param_value.find_first_not_of(OWS_) != 0) {
             Logger::log(LOG_WARN) << "Invalid 'param_valid': leading spaces or empty";
             return false;
         }
@@ -728,17 +750,15 @@ bool    Response::parseContentType_(ContentTypeMap&  content_type) {
             Logger::log(LOG_WARN) << "Non token char inside 'param_value'";
             return false;
         }
-        content_type[param_key] = param_value;
+        header_value[param_key] = param_value;
     }
     if (token.empty()) {
         Logger::log(LOG_WARN) << "empty parameter";
         return false;
     }
-
-    return true;
 }
 
-void    Response::postFileRoutine_(ContentTypeMap& content_type) {
+void    Response::postFileRoutine_(HeaderValueMap& content_type) {
     const std::string mime_type = content_type["type"] + "/" + content_type["subtype"];
 
     if (!isKnownMimeType_(mime_type)) {
@@ -801,12 +821,21 @@ void    Response::postFileRoutine_(ContentTypeMap& content_type) {
         response_status_ = 500;
         return;
     }
-    response_location_ = concatenateURL(location_route_, filename);
 }
 
-void    Response::multipartFormDataRoutine_(ContentTypeMap& content_type) {
-    (void)content_type;
-    // TODO - generate a location for the posted file MAYBE for headerFill part
+void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
+//     - parse `boundary` form `Content-type`
+// - for each file, from the `message_body`
+//     - retrieve the filename from `Content-Disposition`
+//     - retrieve its content up to the `boundary`  into a file_content string
+//     - apply the **post file algorithm** by transmitting file_content string and filename
+// - set up response `201` if everything was fine, or other fitting status :
+//     - `200`
+    
+//     *if anything serious happens*
+    
+//     - `4XX`  if the request is malformed (e.g., missing boundary, bad headers).
+//     - `5XX Internal Server Error` if writing fails on server side.
 }
 
 void    Response::handlePost() {
@@ -832,8 +861,14 @@ void    Response::handlePost() {
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
     }
-    ContentTypeMap content_type;
-    if (!parseContentType_(content_type)) {
+    std::string content_type_raw_value;
+    if (!request_.getHeaderField("Content-Type", content_type_raw_value)) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "No Content-type header field.";
+        return ;
+    }
+    HeaderValueMap content_type;
+    if (!parseContentType_(content_type, content_type_raw_value)) {
         response_status_ = 400;
         Logger::log(LOG_WARN) << "Malformed content type.";
         return ;
@@ -847,8 +882,8 @@ void    Response::handlePost() {
             return ;
         }
         else if (content_type["type"] == "application" && content_type["subtype"] == "x-www-form-urlencoded") {
-            response_status_ = 202;
-            Logger::log(LOG_WARN) << "Post application/x-www-form-urlencoded requested, server will do nothing";
+            response_status_ = 415;
+            Logger::log(LOG_WARN) << "application/x-www-form-urlencoded type not handled";
             return ;
         }
         else {
