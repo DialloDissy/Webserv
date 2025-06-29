@@ -110,6 +110,7 @@ class Response
         static const char*                  POST_;
         static const char*                  DELETE_;
         static const char*                  OWS_;
+        static const char*                  CRLF_;
         static const MimeType               MIMES_TYPES_[];
         
 };

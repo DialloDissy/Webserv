@@ -20,6 +20,7 @@ const char*         Response::POST_ = "POST";
 const char*         Response::DELETE_ = "DELETE";
 
 const char*         Response::OWS_ = " \t";
+const char*         Response::CRLF_ = "^\n";
 
 // Static MIME table
 const Response::MimeType Response::MIMES_TYPES_[] = {
@@ -844,6 +845,111 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
     
 //     - `4XX`  if the request is malformed (e.g., missing boundary, bad headers).
 //     - `5XX Internal Server Error` if writing fails on server side.
+    if (!content_type.count("boundary")) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "No boundary for multipart/form-data type";
+        return ;
+    }
+    const std::string  boundary = content_type["boundary"];
+    const std::string&  message_body = request_.getMessageBody();
+    std::map<std::string, std::string>  files_to_post;
+    size_t start = 0;
+    while (start < message_body.size()) {
+        size_t end = message_body.find(CRLF_, start);
+        std::string line = message_body.substr(start, end - start);
+        if (end == std::string::npos) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Bad part-body for multipart/form-data type";
+            return ;
+        }
+        if (line != boundary) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Bad first boundary for multipart/form-data type";
+            return ;
+        }
+        HeaderValueMap  content_disposition, content_type;
+        while (true) {
+            start = end;
+            end = message_body.find(CRLF_, start);
+            if (end == std::string::npos) {
+                break;
+            }
+            line = message_body.substr(start, end - start);
+            if (!parseHeaderFieldsMultipartFormData(line, content_disposition, content_type)) {
+                response_status_ = 400;
+                Logger::log(LOG_WARN) << "Bad header field for multipart/form-data type";
+                return ;
+            }
+        }
+        if (content_disposition.empty()) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "No Content-Disposition field for multipart/form-data type";
+            return ;
+        }
+        if (!content_disposition.count("name")) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "No name field in Content-Disposition field for multipart/form-data type";
+            return ;
+        }
+        if (!content_disposition.count("filename")) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "No filename field in Content-Disposition field for multipart/form-data type";
+            return ;
+        }
+        std::string filename = content_disposition["filename"]; 
+        std::string extension;
+        {
+            size_t  start_ext = filename.find('.');
+            if (start_ext != std::string::npos) {
+                extension = filename.substr(start_ext);
+            }
+        }
+        Logger::log(LOG_TRACE) << "extension: " << extension;
+        if (!isAllowedPostExtension_(extension)) {
+            response_status_ = 415;
+            Logger::log(LOG_WARN) << "file extension is not allowed for upload";
+            return ;
+        }
+        if (!content_type.empty()) {
+            if (content_type.count("boundary")) {
+                response_status_ = 415;
+                Logger::log(LOG_WARN) << "No support for nested boundary part for multipart/form-data type";
+                return ;
+            }
+            std::string mime_type;
+            mime_type = content_type["type"] + "/" + content_type["subtype"];
+            if (getMimeType2_(extension) != mime_type) {
+                response_status_ = 400;
+                Logger::log(LOG_WARN) << "file extension doesn't match content-type";
+                return ;
+            }
+        }
+        end = message_body.find(boundary + CRLF_, start);
+        if (end == std::string::npos) {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Bad boundary for multipart/form-data type";
+            return ;
+        }
+        std::string content = message_body.substr(start, end - start);
+        files_to_post[filename] = content;
+        start = end;
+        end = message_body.find(CRLF_, start);
+        start = end;
+    }
+    if (files_to_post.empty()) {
+        response_status_ = 400;
+        Logger::log(LOG_WARN) << "empty message body for multipart/fomr-data type";
+        return ;
+    }
+    for (std::map<std::string, std::string>::iterator it = files_to_post.begin(); it != files_to_post.end(); ++it) {
+        const std::string& filename = it->first;
+        const std::string& content = it->second;
+        if (!saveFile(filename, content)) {
+            cancelBunchPost_(files_to_post, it);
+            return ;
+        }
+    }
+
 }
 
 void    Response::handlePost() {

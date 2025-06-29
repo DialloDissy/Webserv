@@ -6,9 +6,9 @@ Host: 42.fr^
 Content-Type:     multipart/form-data      ; quoted_string="as\ assaas"     ; boundary=----WebKitFormBoundaryAbCdEfGhIj    ^
 Content-Length: 190^
 ^
-------WebKitFormBoundaryAbCdEfGhIj
-Content-Disposition: form-data; name="file"; filename="picture.jpg"
-Content-Type: image/jpeg
-
+------WebKitFormBoundaryAbCdEfGhIj^
+Content-Disposition: form-data; name="file"; filename="picture.jpg"^
+Content-Type: image/jpeg^
+^
 <binary image data here>
-------WebKitFormBoundaryAbCdEfGhIj--
+------WebKitFormBoundaryAbCdEfGhIj--^
