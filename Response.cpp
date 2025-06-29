@@ -799,10 +799,10 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
         return ;
     }
 
-    saveFile(filename, request_.getMessageBody());
+    saveFile_(filename, request_.getMessageBody());
 }
 
-bool    Response::saveFile(const std::string& filename, const std::string& content)
+bool    Response::saveFile_(const std::string& filename, const std::string& content)
 {
     std::string upload_folder = location_->at("upload");
     std::string filepath = concatenateURL(upload_folder, filename);
@@ -944,7 +944,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
     for (std::map<std::string, std::string>::iterator it = files_to_post.begin(); it != files_to_post.end(); ++it) {
         const std::string& filename = it->first;
         const std::string& content = it->second;
-        if (!saveFile(filename, content)) {
+        if (!saveFile_(filename, content)) {
             cancelBunchPost_(files_to_post, it);
             return ;
         }
