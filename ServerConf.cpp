@@ -50,10 +50,25 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
     if(!parseConf_(ifs))
         throw ServerConf::ParsingConfException();
 
-    for (std::map<std::string, std::map<std::string, std::string> >::const_iterator it = location_.begin(); it != location_.end(); ++it) {
+    for (LocationMap::const_iterator it = location_.begin(); it != location_.end(); ++it) {
         std::cout << "location: '" << it->first << "'" << std::endl;
-        for (std::map<std::string, std::string>::const_iterator inner_it = it->second.begin(); inner_it != it->second.end(); ++inner_it) {
-            std::cout << "  " << inner_it->first << ": '" << inner_it->second << "'" << std::endl;
+        const ServerConf::Location& loc = it->second;
+        if (loc.hasDirective("root"))
+            std::cout << "  root: '" << loc.root << "'" << std::endl;
+        if (loc.hasDirective("index"))
+            std::cout << "  index: '" << loc.index << "'" << std::endl;
+        if (loc.hasDirective("autoindex"))
+            std::cout << "  autoindex: '" << loc.autoindex << "'" << std::endl;
+        if (loc.hasDirective("allowed_methods"))
+            std::cout << "  allowed_methods: '" << loc.allowed_methods << "'" << std::endl;
+        if (loc.hasDirective("return"))
+            std::cout << "  return: '" << loc.redir << "'" << std::endl;
+        if (loc.hasDirective("upload"))
+            std::cout << "  upload: '" << loc.upload << "'" << std::endl;
+        if (loc.hasDirective("cgi")) {
+            for (std::map<std::string, std::string>::const_iterator cgi_it = loc.cgi.begin(); cgi_it != loc.cgi.end(); ++cgi_it) {
+                std::cout << "  cgi: '" << cgi_it->first << "' -> '" << cgi_it->second << "'" << std::endl;
+            }
         }
     }
     for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
@@ -688,13 +703,13 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
 
 void    ServerConf::generateDefaultLocation_()
 {
-    location_["/"][KEY_ROOT] = root_;
-    location_["/"][KEY_AUTOINDEX] = autoindex_;
+    location_["/"].setDirective(KEY_ROOT, root_);
+    location_["/"].setDirective(KEY_AUTOINDEX, autoindex_);
     if (!allowed_methods_.empty()) {
-        location_["/"][KEY_ALLOWED_METHODS] = allowed_methods_;
+        location_["/"].setDirective(KEY_ALLOWED_METHODS, allowed_methods_);
     }
     if (!index_.empty()) {
-        location_["/"][KEY_INDEX] = index_;
+        location_["/"].setDirective(KEY_INDEX, index_);
     }
 }
 
@@ -964,6 +979,52 @@ std::string ServerConf::handleReturn_(const std::string& value)
     return ret_val;
 }
 
+std::string ServerConf::handleCGI_(const std::string& value)
+{
+    std::stringstream   ss(value);
+    std::string         word, ret_val;
+    
+    getline(ss, word, ':');
+    ss >> word;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: empty directive" << std::endl;
+        return "";
+    }
+    if (word.find('.') == std::string::npos || word.find('.') != 0 || word.find('.', 1) != std::string::npos) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: bad extension format '" << word << "'" << std::endl;
+        return "";
+    }
+    ret_val += word.substr(1) + " ";
+    ss >> word >> std::ws;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: missing binary path" << std::endl;
+        return "";
+    }
+    if (!isValidPath(word)) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: invalid path: " << word << std::endl;
+        return "";
+    }
+    if (!ss.eof()) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: more than 2 value entries " << std::endl;
+        return "";
+    }
+    ret_val += word;
+    return ret_val;
+}
+
+
 std::string ServerConf::handleUpload_(const std::string& value)
 {
     std::stringstream   ss(value);
@@ -1097,7 +1158,7 @@ void    ServerConf::Location::setDirective(const std::string& key, const std::st
     } else if (key == "autoindex") {
         autoindex = value;
     } else if (key == "allowed_methods") {
-        allowed_methods == value;
+        allowed_methods = value;
     } else if (key == "return") {
         redir = value;
     } else if (key == "upload") {
@@ -1117,37 +1178,37 @@ void    ServerConf::Location::setDirective(const std::string& key, const std::st
 bool    ServerConf::Location::hasDirective(const std::string& key) const
 {
     if (key == "root") {
-        return root.empty();
+        return !root.empty();
     } else if (key == "index") {
-        return index.empty();
+        return !index.empty();
     } else if (key == "autoindex") {
-        return autoindex.empty();
+        return !autoindex.empty();
     } else if (key == "allowed_methods") {
-        return allowed_methods.empty();
+        return !allowed_methods.empty();
     } else if (key == "return") {
-        return redir.empty();
+        return !redir.empty();
     } else if (key == "upload") {
-        return upload.empty();
+        return !upload.empty();
     } else if (key == "cgi") {
-        return cgi.empty();
+        return !cgi.empty();
     }
     return false;
 }
 
-const std::string& ServerConf::Location::getDirective(const std::string& key) const {
+// const std::string& ServerConf::Location::getDirective(const std::string& key) const {
 
-    if (key == "root") {
-        return root;
-    } else if (key == "index") {
-        return index;
-    } else if (key == "autoindex") {
-        return autoindex;
-    } else if (key == "allowed_methods") {
-        return allowed_methods;
-    } else if (key == "return") {
-        return redir;
-    } else if (key == "upload") {
-        return upload;
-    }
-    return "";
-}
+//     if (key == "root") {
+//         return root;
+//     } else if (key == "index") {
+//         return index;
+//     } else if (key == "autoindex") {
+//         return autoindex;
+//     } else if (key == "allowed_methods") {
+//         return allowed_methods;
+//     } else if (key == "return") {
+//         return redir;
+//     } else if (key == "upload") {
+//         return upload;
+//     }
+//     return "";
+// }

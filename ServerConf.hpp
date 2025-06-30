@@ -80,7 +80,7 @@ class ServerConf
 
             bool                hasDirective(const std::string& key) const;
             void                setDirective(const std::string& key, const std::string& value);
-            const std::string&  getDirective(const std::string& key) const;
+            // const std::string&  getDirective(const std::string& key) const;
         };
         
         typedef std::map<std::string, Location> LocationMap;
@@ -138,6 +138,7 @@ class ServerConf
             std::string handleMethods_(const std::string& value);
             std::string handleReturn_(const std::string& value);
             std::string handleUpload_(const std::string& value);
+            std::string handleCGI_(const std::string& value);
     
 };
 

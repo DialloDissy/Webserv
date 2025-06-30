@@ -145,8 +145,8 @@ std::string Response::getAllowedMethod_()
     value = confs_[server_index_].getAllowedMethode();
     if(location_)
     {
-        if(location_->count("allowed_methods") > 0)
-            value = location_->at("allowed_methods");
+        if(location_->hasDirective("allowed_methods") > 0)
+            value = location_->allowed_methods;
     }
     if(value.empty())
         return("GET");
@@ -413,8 +413,20 @@ void    Response::routing_(int socket_fd)
 
     if (location_) {
         std::cout << "Selected location:" << std::endl;
-        for (std::map<std::string, std::string>::const_iterator it = location_->begin(); it != location_->end(); ++it) {
-            std::cout << it->first << ": " << it->second << std::endl;
+        std::cout << "  route: " << location_route_ << std::endl;
+        // Display all Location directives except cgi
+        std::cout << "  Location config:" << std::endl;
+        std::cout << "    root: " << location_->root << std::endl;
+        std::cout << "    index: " << location_->index << std::endl;
+        std::cout << "    autoindex: " << location_->autoindex << std::endl;
+        std::cout << "    allowed_methods: " << location_->allowed_methods << std::endl;
+        std::cout << "    redir: " << location_->redir << std::endl;
+        std::cout << "    upload: " << location_->upload << std::endl;
+
+        // Display cgi map
+        std::cout << "    cgi config:" << std::endl;
+        for (std::map<std::string, std::string>::const_iterator it = location_->cgi.begin(); it != location_->cgi.end(); ++it) {
+            std::cout << "      " << it->first << ": " << it->second << std::endl;
         }
     }
     
@@ -431,8 +443,8 @@ void    Response::applyMethod_()
     //  - Check for `allowed_methods` field
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
-    if (location_->count(ServerConf::KEY_ALLOWED_METHODS)) {
-        std::string allowed_methods = location_->at(ServerConf::KEY_ALLOWED_METHODS);
+    if (location_->hasDirective(ServerConf::KEY_ALLOWED_METHODS)) {
+        std::string allowed_methods = location_->allowed_methods;
         Logger::log(LOG_TRACE) << "allowed methods: " << allowed_methods;
         if (allowed_methods.find(method_) == std::string::npos) {
             response_status_ = 405;
@@ -453,7 +465,7 @@ void    Response::applyMethod_()
     // - Check for `root` field
     //     - if no root field → we get the default `root` (defined at the root of the server block)
     //     - else we can use root dir
-    std::string root = (location_->count(ServerConf::KEY_ROOT)) ? location_->at(ServerConf::KEY_ROOT) : confs_[server_index_].getRoot();
+    std::string root = (location_->hasDirective(ServerConf::KEY_ROOT)) ? location_->root : confs_[server_index_].getRoot();
     
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
@@ -654,14 +666,14 @@ void    Response::handleGet() {
         resourceRetrieval_();
         return ;
     }
-    if (location_->count(ServerConf::KEY_AUTOINDEX) && location_->at(ServerConf::KEY_AUTOINDEX) == "on") {
+    if (location_->hasDirective(ServerConf::KEY_AUTOINDEX) && location_->autoindex == "on") {
         getDirectoryListing_();
         return ;
     }
-    if (location_->count(ServerConf::KEY_INDEX)) {
+    if (location_->hasDirective(ServerConf::KEY_INDEX)) {
         Logger::log(LOG_TRACE) << "index in location handling...";
         request_resource_type_intent_ = REGULAR_FILE_TYPE_;
-        std::string  index = location_->at(ServerConf::KEY_INDEX);
+        std::string  index = location_->index;
         target_path_ = concatenateURL(target_path_, index);
         Logger::log(LOG_TRACE) << "new target path: " << target_path_;
         resourceRetrieval_();
@@ -814,7 +826,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
 
 bool    Response::saveFile_(const std::string& filename, const std::string& content)
 {
-    const std::string& upload_folder = location_->at("upload");
+    const std::string& upload_folder = location_->upload;
     std::string filepath = concatenateURL(upload_folder, filename);
 
     // Ensure file does not already exist
@@ -845,7 +857,7 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
 }
 
 void Response::cancelFilesPost_(const std::vector<std::string>& saved_files) {
-    const std::string& upload_folder = location_->at("upload");
+    const std::string& upload_folder = location_->upload;
 
     for (size_t i = 0; i < saved_files.size(); ++i) {
         std::string filename = saved_files[i];
@@ -1056,7 +1068,7 @@ void    Response::handlePost() {
         // cgi execution
         return ;
     }
-    if (!location_->count(ServerConf::KEY_UPLOAD)) {
+    if (!location_->hasDirective(ServerConf::KEY_UPLOAD)) {
         response_status_ = 403;
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
