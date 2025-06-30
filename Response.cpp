@@ -820,7 +820,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     }
 
     if (saveFile_(filename, request_.getMessageBody())) {
-        response_status_ = 201;
+        response_status_ = 204;
     }
 }
 
@@ -1047,7 +1047,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         }
         saved_files.push_back(filepath);
     }
-    response_status_ = 201;
+    response_status_ = 204;
 }
 
 void    Response::handlePost() {
@@ -1151,6 +1151,6 @@ void    Response::handleDelete() {
         Logger::log(LOG_ERROR) << "Failed to remove file: " << target_path_;
         return ;
     }
-    response_status_ = 200;
+    response_status_ = 204;
 }
 
