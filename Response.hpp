@@ -64,7 +64,7 @@ class Response
         void    singleFilePostRoutine_(HeaderValueMap& content_type);
         bool    saveFile_(const std::string& filepath, const std::string& content);
         bool    parseHeaderFieldsMultipartFormData(const std::string& line, HeaderValueMap& content_disposition, HeaderValueMap& content_type);
-        void    cancelFilesPost_(std::map<std::string,std::string>& files_to_post, std::map<std::string, std::string>::iterator it_last);
+        void    cancelFilesPost_(const std::vector<std::string>& saved_files);
         void    multipartFormDataRoutine_(HeaderValueMap& content_type);
 
         void    handleDelete();

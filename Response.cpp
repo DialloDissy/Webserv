@@ -110,6 +110,8 @@ std::string read_file(const std::string& nom) {
     // Lire les octets directement dans la string
     file.read(&contenu[0], taille);
 
+    file.close();
+
     return (contenu);
 }
 
@@ -556,14 +558,17 @@ void    Response::resourceRetrieval_() {
     if (file_size < 0) {
         Logger::log(LOG_ERROR) << "GET: failed to retrieve file size of '" << target_path_ << "'"; 
         response_status_ = 500;
+        resource.close();
         return ;
     }
     std::vector<char> buffer(file_size);
     if (!resource.read(&buffer[0], file_size)) {
         Logger::log(LOG_ERROR) << "GET: error during read of '" << target_path_ << "'"; 
         response_status_ = 500;
+        resource.close();
         return ;
     }
+    resource.close();
     message_body_.assign(buffer.begin(), buffer.end());
     response_status_ = 200;
 }
@@ -781,7 +786,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     }
     std::string extension;
     if (request_resource_type_intent_ == REGULAR_FILE_TYPE_){
-        size_t start = filename.find('.');
+        size_t start = filename.rfind('.');
         if (start != std::string::npos) {
             extension = filename.substr(start + 1);
         }
@@ -807,7 +812,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
 
 bool    Response::saveFile_(const std::string& filename, const std::string& content)
 {
-    std::string upload_folder = location_->at("upload");
+    const std::string& upload_folder = location_->at("upload");
     std::string filepath = concatenateURL(upload_folder, filename);
 
     // Ensure file does not already exist
@@ -820,6 +825,7 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
     if (file_to_post.fail()) {
         response_status_ = 500;
         Logger::log(LOG_ERROR) << "POST: failed to create resource '" << filepath << "'";
+        file_to_post.close();
         return false;
     }
 
@@ -829,19 +835,24 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
     if (!file_to_post.write(file_content.data(), file_size)) {
         Logger::log(LOG_ERROR) << "POST: error during write of '" << filepath << "'";
         response_status_ = 500;
+        file_to_post.close();
         return false;
     }
+    file_to_post.close();
     return true;
 }
 
-void    Response::cancelFilesPost_(std::map<std::string,std::string>& files_to_post, std::map<std::string, std::string>::iterator it_last) {
-    std::string filename;
-    for (std::map<std::string, std::string>::iterator it = it_last; it != files_to_post.begin(); --it) {
-        filename = it->first;
-        std::remove(filename.c_str());
+void Response::cancelFilesPost_(const std::vector<std::string>& saved_files) {
+    const std::string& upload_folder = location_->at("upload");
+
+    for (size_t i = 0; i < saved_files.size(); ++i) {
+        std::string filename = saved_files[i];
+        std::string filepath = concatenateURL(upload_folder, filename);
+        Logger::log(LOG_TRACE) << "to remove: " << filepath;
+        if (std::remove(filepath.c_str()) != 0) {
+            Logger::log(LOG_ERROR) << "Failed to remove file: " << filepath;
+        }
     }
-    filename = files_to_post.begin()->first;
-    std::remove(filename.c_str());
 }
 
 bool Response::parseHeaderFieldsMultipartFormData(const std::string& line, HeaderValueMap& content_disposition, HeaderValueMap& content_type) {
@@ -956,11 +967,22 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
             return ;
         }
         std::string filename = content_disposition["filename"]; 
+        if (filename == "." || filename == "..") {
+            response_status_ = 403;
+            Logger::log(LOG_WARN) << "attempt to write protected file '" << filename << "'";
+            return ;
+        }
+        std::replace(filename.begin(), filename.end(), '/', '_');
+        if (filename == "." || filename == "..") {
+            response_status_ = 403;
+            Logger::log(LOG_WARN) << "attempt to write protected file '" << filename << "'";
+            return ;
+        }
         std::string extension;
         {
-            size_t  start_ext = filename.find('.') + 1;
+            size_t  start_ext = filename.rfind('.');
             if (start_ext != std::string::npos) {
-                extension = filename.substr(start_ext);
+                extension = filename.substr(start_ext + 1);
             }
         }
         Logger::log(LOG_TRACE) << "extension: " << extension;
@@ -1002,13 +1024,16 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         Logger::log(LOG_WARN) << "empty message body for multipart/fomr-data type";
         return ;
     }
+    std::vector<std::string>    saved_files;
     for (std::map<std::string, std::string>::iterator it = files_to_post.begin(); it != files_to_post.end(); ++it) {
-        const std::string& filename = it->first;
+        const std::string& filepath = it->first;
         const std::string& content = it->second;
-        if (!saveFile_(filename, content)) {
-            cancelFilesPost_(files_to_post, it);
+        Logger::log(LOG_TRACE) << "file to save: " << filepath;
+        if (!saveFile_(filepath, content)) {
+            cancelFilesPost_(saved_files);
             return ;
         }
+        saved_files.push_back(filepath);
     }
 
 }
