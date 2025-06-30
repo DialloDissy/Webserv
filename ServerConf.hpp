@@ -68,7 +68,21 @@ class ServerConf
         // static const std::map<std::string, bool>& getValidKeys();
         
         typedef std::vector<ServerConf> List;
-        typedef std::map<std::string,std::string> Location;
+        struct Location
+        {
+            std::string                         root;
+            std::string                         index;
+            std::string                         autoindex;
+            std::string                         allowed_methods;
+            std::string                         redir;
+            std::string                         upload;
+            std::map<std::string, std::string>  cgi;
+
+            bool                hasDirective(const std::string& key) const;
+            void                setDirective(const std::string& key, const std::string& value);
+            const std::string&  getDirective(const std::string& key) const;
+        };
+        
         typedef std::map<std::string, Location> LocationMap;
         
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;

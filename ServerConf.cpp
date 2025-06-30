@@ -2,6 +2,7 @@
 #include <sstream>
 #include "utils.hpp"
 #include "Logger.hpp"
+#include <exception>
 
 const char* ServerConf::KEY_INDEX                = "index";
 const char* ServerConf::KEY_LISTEN               = "listen";
@@ -752,6 +753,7 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
         { KEY_ALLOWED_METHODS, &ServerConf::handleMethods_},
         { KEY_RETURN, &ServerConf::handleReturn_},
         { KEY_UPLOAD, &ServerConf::handleUpload_},
+        { KEY_CGI, &ServerConf::handleCGI_},
         { 0, 0 } // sentinel
     };
     // std::cout << "Choose location handler" << std::endl;
@@ -1032,7 +1034,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         return ;
     }
     // Directive validation
-    std::string key, value;
+    std::string key;
     key = word;
     if (!isValidLocationDirective_(key)) {
         parse_status_ = false;
@@ -1040,17 +1042,32 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         std::cerr << "location: invalid directive: '" << key << "'" << std::endl;
         return ;
     }
-    if (location_[route].count(key)) {
-        parse_status_ = false;
-        parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
-        return ;
+    std::string value = addLocationDirective_(key, line);
+
+    if (location_[route].hasDirective(key)) {
+        if (key == "cgi") {
+            std::istringstream iss_cgi(value);
+            std::string ext;
+            iss_cgi >> ext;
+            if (location_[route].cgi.count(ext)) {
+                parse_status_ = false;
+                parse_state_ = PARSE_ERROR_;
+                std::cerr << "location: route '" << route << "': cgi directive extenstion duplicate '" << ext << "'" << std::endl;
+                return ;
+            }
+        }
+        else {
+            parse_status_ = false;
+            parse_state_ = PARSE_ERROR_;
+            std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
+            return ;
+        }
     }
     // std::cout << "about to add a loc directive" << std::endl;
     // Add directive
     // getline(ss, value);
     // std::cout << "value: " << value << std::endl;
-    location_[route][key] = addLocationDirective_(key, line);
+    location_[route].setDirective(key, value);
 }
 
 bool    ServerConf::isWithinUploadLocations(const std::string& path) const
@@ -1069,4 +1086,68 @@ bool    ServerConf::isWithinUploadLocations(const std::string& path) const
         }
     }
     return false;
+}
+
+void    ServerConf::Location::setDirective(const std::string& key, const std::string& value)
+{
+    if (key == "root") {
+        root = value;
+    } else if (key == "index") {
+        index = value;
+    } else if (key == "autoindex") {
+        autoindex = value;
+    } else if (key == "allowed_methods") {
+        allowed_methods == value;
+    } else if (key == "return") {
+        redir = value;
+    } else if (key == "upload") {
+        upload = value;
+    } else if (key == "cgi") {
+        std::istringstream iss(value);
+        std::string ext, bin;
+        iss >> ext >> bin;
+        if (!ext.empty() && !bin.empty()) {
+            cgi[ext] = bin;
+        }
+    } else {
+        throw::std::runtime_error("Unknown directive: " + key);
+    }
+}
+
+bool    ServerConf::Location::hasDirective(const std::string& key) const
+{
+    if (key == "root") {
+        return root.empty();
+    } else if (key == "index") {
+        return index.empty();
+    } else if (key == "autoindex") {
+        return autoindex.empty();
+    } else if (key == "allowed_methods") {
+        return allowed_methods.empty();
+    } else if (key == "return") {
+        return redir.empty();
+    } else if (key == "upload") {
+        return upload.empty();
+    } else if (key == "cgi") {
+        return cgi.empty();
+    }
+    return false;
+}
+
+const std::string& ServerConf::Location::getDirective(const std::string& key) const {
+
+    if (key == "root") {
+        return root;
+    } else if (key == "index") {
+        return index;
+    } else if (key == "autoindex") {
+        return autoindex;
+    } else if (key == "allowed_methods") {
+        return allowed_methods;
+    } else if (key == "return") {
+        return redir;
+    } else if (key == "upload") {
+        return upload;
+    }
+    return "";
 }
