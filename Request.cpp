@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/24 14:04:05 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/06/30 03:19:00 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -229,17 +229,6 @@ bool Request::parseHeaderFields_()
     return(true);
 }
 
-
-static bool isForbiddenChar(std::string &line_)
-{
-    for (size_t i = 0; i < line_.size(); ++i) {
-        unsigned char c = line_[i];
-        if (c < 0x20 && c != 0x09) { // Allow only HT (\t)
-            return true; // Invalid character in line
-        }
-    }
-    return(false);
-}
 
 static bool is_all_uppercase(const std::string& str) {
     for (std::string::const_iterator it = str.begin(); it != str.end(); ++it) {
@@ -582,7 +571,7 @@ bool    Request::parseBodyChunkTrailer_(int& status)
         parse_status_ = DONE_;
         return false;
     }
-    if (isForbiddenChar(line)) {
+    if (isForbiddenHeaderFieldChar(line)) {
         // respond 400 Bad Request
         return status = ERROR_, false;
     }
@@ -722,7 +711,7 @@ bool Request::testRequest(int socket_fd, int& error_code)
         // int j = 0;
         while (parse_status_ < BODY_ && getLineCRLF_()) 
         {
-            if(isForbiddenChar(line_))
+            if(isForbiddenHeaderFieldChar(line_))
                 return(error_code = 400,false);
             switch (parse_status_)
             {

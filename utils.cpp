@@ -5,7 +5,7 @@
 #include <sstream>
 #include <ctime>
 
-static bool isValidUriChar(char c) {
+static bool isValidUriChar(unsigned char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
             c == '-' || c == '.' || c == '_' || c == '~' ||
             c == ':' || c == '/' || c == '?' || c == '#' ||
@@ -286,7 +286,7 @@ std::string getNormalizedURL(const std::string& url) {
     return result;
 }
 
-static bool isTChar(char c) {
+static bool isTChar(unsigned char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
             c == '!' || c == '#' || c == '$' || c == '%' ||
             c == '&' || c == '\'' || c == '*' || c == '+' ||
@@ -302,16 +302,16 @@ bool isTCharString(const std::string& s) {
     return true;
 }
 
-static inline bool isVChar(char c) {
+static inline bool isVChar(unsigned char c) {
     return (c >= 0x21 && c <= 0x7E);
 }
 
-static inline bool isObsTextChar(char c) {
+static inline bool isObsTextChar(unsigned char c) {
 
-    return (c >= '\x80' && c <= '\xff');
+    return (c >= 0x80);
 }
 
-static bool isValidQdTextChar(char c) {
+static bool isValidQdTextChar(unsigned char c) {
     return (c == 0x09 ||
             c == ' ' ||
             c == 0x21 ||
@@ -320,7 +320,7 @@ static bool isValidQdTextChar(char c) {
             isObsTextChar(c));
 }
 
-static bool isValidQuotedPairChar(char c) {
+static bool isValidQuotedPairChar(unsigned char c) {
     return (c == 0x09 ||
             c == ' ' ||
             isVChar(c) ||
@@ -352,6 +352,7 @@ bool    evaluateQuotedString(std::string& str) {
     }
     return true;
 }
+
 std::string generateTimestampFilename() {
     std::ostringstream oss;
     std::time_t t = std::time(0);
@@ -364,4 +365,15 @@ std::string generateTimestampFilename() {
         << now->tm_min
         << now->tm_sec;
     return oss.str();
+}
+
+bool isForbiddenHeaderFieldChar(const std::string &line)
+{
+    for (size_t i = 0; i < line.size(); ++i) {
+        unsigned char c = line[i];
+        if (c < 0x20 && c != 0x09) { // Allow only HT (\t)
+            return true; // Invalid character in line
+        }
+    }
+    return(false);
 }

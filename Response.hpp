@@ -63,6 +63,8 @@ class Response
         bool    parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_);
         void    singleFilePostRoutine_(HeaderValueMap& content_type);
         bool    saveFile_(const std::string& filepath, const std::string& content);
+        bool    parseHeaderFieldsMultipartFormData(const std::string& line, HeaderValueMap& content_disposition, HeaderValueMap& content_type);
+        void    cancelFilesPost_(std::map<std::string,std::string>& files_to_post, std::map<std::string, std::string>::iterator it_last);
         void    multipartFormDataRoutine_(HeaderValueMap& content_type);
 
         void    handleDelete();

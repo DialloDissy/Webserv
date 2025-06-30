@@ -707,12 +707,14 @@ bool    Response::parseContentDisposition_(HeaderValueMap&  content_disposition,
         return false;
     }
     content_disposition["disposition-type"] = token;
-
     return (parseHeaderValueParameters_(content_disposition, iss, PARSE_LENIENT_));
 }
 
-bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_) {
+bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness) {
     std::string token;
+    if (raw_value_iss.eof()) {
+        return true;
+    }
     while (getline(raw_value_iss, token, ';'))
     {
         std::istringstream  parameter_iss(token);
@@ -757,6 +759,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
         Logger::log(LOG_WARN) << "empty parameter";
         return false;
     }
+    return true;
 }
 
 void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
@@ -820,7 +823,7 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
         return false;
     }
 
-    const std::string& file_content = request_.getMessageBody();
+    const std::string& file_content = content;
     size_t file_size = file_content.size();
 
     if (!file_to_post.write(file_content.data(), file_size)) {
@@ -831,6 +834,48 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
     return true;
 }
 
+void    Response::cancelFilesPost_(std::map<std::string,std::string>& files_to_post, std::map<std::string, std::string>::iterator it_last) {
+    std::string filename;
+    for (std::map<std::string, std::string>::iterator it = it_last; it != files_to_post.begin(); --it) {
+        filename = it->first;
+        std::remove(filename.c_str());
+    }
+    filename = files_to_post.begin()->first;
+    std::remove(filename.c_str());
+}
+
+bool Response::parseHeaderFieldsMultipartFormData(const std::string& line, HeaderValueMap& content_disposition, HeaderValueMap& content_type) {
+    if (isForbiddenHeaderFieldChar(line)) {
+        return false;
+    }
+    std::istringstream   iss(line);
+    std::string  token;
+    getline(iss, token, ':');
+    if (iss.eof()) {
+        return false;
+    }
+    if (!isTCharString(token)) {
+        return false;
+    }
+    if (token == "Content-Disposition") {
+        if (content_disposition.count("Content-Disposition")) {
+            Logger::log(LOG_WARN) << "Content-Disposition duplicates";
+            return false;
+        }
+        getline(iss, token);
+        return (parseContentDisposition_(content_disposition, token));
+    }
+    if (token == "Content-Type") {
+        if (content_type.count("Content-Type")) {
+            Logger::log(LOG_WARN) << "Content-Type duplicates";
+            return false;
+        }
+        getline(iss, token);
+        return (parseContentType_(content_type, token));
+    }
+    return true;
+}
+ 
 void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
 //     - parse `boundary` form `Content-type`
 // - for each file, from the `message_body`
@@ -850,7 +895,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         Logger::log(LOG_WARN) << "No boundary for multipart/form-data type";
         return ;
     }
-    const std::string  boundary = content_type["boundary"];
+    const std::string  boundary = "--" + content_type["boundary"];
     const std::string&  message_body = request_.getMessageBody();
     std::map<std::string, std::string>  files_to_post;
     size_t start = 0;
@@ -862,6 +907,11 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
             Logger::log(LOG_WARN) << "Bad part-body for multipart/form-data type";
             return ;
         }
+        Logger::log(LOG_TRACE) << "line    : '" << line << "'";
+        Logger::log(LOG_TRACE) << "boundary: '" << boundary << "'";
+        if (line == boundary + "--") {
+            break;
+        }
         if (line != boundary) {
             response_status_ = 400;
             Logger::log(LOG_WARN) << "Bad first boundary for multipart/form-data type";
@@ -869,12 +919,16 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         }
         HeaderValueMap  content_disposition, content_type;
         while (true) {
-            start = end;
+            start = end + 2;
             end = message_body.find(CRLF_, start);
-            if (end == std::string::npos) {
+            Logger::log(LOG_TRACE) << "start: " << start;
+            Logger::log(LOG_TRACE) << "end: " << end;
+            line = message_body.substr(start, end - start);
+            Logger::log(LOG_TRACE) << "line part: '" << line << "'";
+            if (line.empty()) {
+                start = end + 2;
                 break;
             }
-            line = message_body.substr(start, end - start);
             if (!parseHeaderFieldsMultipartFormData(line, content_disposition, content_type)) {
                 response_status_ = 400;
                 Logger::log(LOG_WARN) << "Bad header field for multipart/form-data type";
@@ -884,6 +938,11 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         if (content_disposition.empty()) {
             response_status_ = 400;
             Logger::log(LOG_WARN) << "No Content-Disposition field for multipart/form-data type";
+            return ;
+        }
+        if (content_disposition["disposition-type"] != "form-data") {
+            response_status_ = 400;
+            Logger::log(LOG_WARN) << "Bad disposition type for multipart/form-data type";
             return ;
         }
         if (!content_disposition.count("name")) {
@@ -899,7 +958,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         std::string filename = content_disposition["filename"]; 
         std::string extension;
         {
-            size_t  start_ext = filename.find('.');
+            size_t  start_ext = filename.find('.') + 1;
             if (start_ext != std::string::npos) {
                 extension = filename.substr(start_ext);
             }
@@ -924,16 +983,18 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
                 return ;
             }
         }
-        end = message_body.find(boundary + CRLF_, start);
+        Logger::log(LOG_TRACE) << "start: " << start;
+        Logger::log(LOG_TRACE) << "end: " << end;
+        end = message_body.find(boundary, start);
+        Logger::log(LOG_TRACE) << "end: " << end;
         if (end == std::string::npos) {
             response_status_ = 400;
             Logger::log(LOG_WARN) << "Bad boundary for multipart/form-data type";
             return ;
         }
         std::string content = message_body.substr(start, end - start);
+        Logger::log(LOG_TRACE) << "content: " << content;
         files_to_post[filename] = content;
-        start = end;
-        end = message_body.find(CRLF_, start);
         start = end;
     }
     if (files_to_post.empty()) {
@@ -945,7 +1006,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         const std::string& filename = it->first;
         const std::string& content = it->second;
         if (!saveFile_(filename, content)) {
-            cancelBunchPost_(files_to_post, it);
+            cancelFilesPost_(files_to_post, it);
             return ;
         }
     }
