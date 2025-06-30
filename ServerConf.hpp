@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   ServerConf.hpp                                     :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/18 20:19:12 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/30 07:07:13 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,6 +27,7 @@
 # include <sstream>
 # include <stdlib.h>
 # include <limits.h>
+# include <set>
 
 
 class ServerConf
@@ -77,6 +78,7 @@ class ServerConf
         
         const LocationMap&  getLocations() const { return location_; }; 
         const std::string&  getRoot() const { return root_; };
+        bool                isWithinUploadLocations(const std::string& path) const;
         
         private:
             std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int
@@ -89,6 +91,7 @@ class ServerConf
             std::string root_;
             std::string index_;
             std::map<unsigned int, std::string> error_pages_;
+            std::set<std::string> upload_locations_;
             LocationMap location_;
                 int     parse_state_;
             

@@ -68,6 +68,7 @@ class Response
         void    multipartFormDataRoutine_(HeaderValueMap& content_type);
 
         void    handleDelete();
+        bool    deleteFile_(const std::string& filepath);
         
         bool    isKnownExtension_(const std::string& ext);
         bool    isKnownMimeType_(const std::string& mime_type);

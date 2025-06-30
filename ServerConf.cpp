@@ -37,6 +37,8 @@ ServerConf &ServerConf::operator=(const ServerConf &rhs)
         root_ = rhs.root_;
         error_pages_ = rhs.error_pages_;
         location_ = rhs.location_;
+        autoindex_ = rhs.autoindex_;
+        upload_locations_ = rhs.upload_locations_;
     }
     return(*this);
 }
@@ -52,6 +54,9 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
         for (std::map<std::string, std::string>::const_iterator inner_it = it->second.begin(); inner_it != it->second.end(); ++inner_it) {
             std::cout << "  " << inner_it->first << ": '" << inner_it->second << "'" << std::endl;
         }
+    }
+    for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
+        std::cout << "upload location: '" << *it << "'" << std::endl;
     }
 }
 
@@ -983,6 +988,9 @@ std::string ServerConf::handleUpload_(const std::string& value)
         std::cerr << "location: upload: invalid file path: " << word << std::endl;
         return "";
     }
+    if (!upload_locations_.count(word)) {
+        upload_locations_.insert(word);
+    }
     return word;
 
 }
@@ -1043,4 +1051,22 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     // getline(ss, value);
     // std::cout << "value: " << value << std::endl;
     location_[route][key] = addLocationDirective_(key, line);
+}
+
+bool    ServerConf::isWithinUploadLocations(const std::string& path) const
+{
+    Logger::log(LOG_TRACE) << "is within locations() call";
+    Logger::log(LOG_TRACE) << (upload_locations_.empty() ? "empty" : "non-empty");
+    for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
+        Logger::log(LOG_TRACE) << "upload location: '" << *it << "'";
+    }
+    for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
+        std::string upload_folder = *it;
+        upload_folder += upload_folder[upload_folder.size() - 1] != '/' ? "/" : "";
+        Logger::log(LOG_TRACE) << "upload folder: " << upload_folder;
+        if (path.compare(0, upload_folder.size(), upload_folder) == 0) {
+            return true;
+        }
+    }
+    return false;
 }

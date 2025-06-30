@@ -263,6 +263,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
 
     routing_(socket_fd);
     applyMethod_();
+    Logger::log(LOG_DEBUG) << "Status: " << response_status_; 
     fillHeaderField_();
 
 
@@ -670,7 +671,6 @@ void    Response::handleGet() {
     Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
-
 bool    Response::parseContentType_(HeaderValueMap&  content_type, const std::string& raw_value) {
     std::istringstream  iss(raw_value);
     Logger::log(LOG_TRACE) << "raw_value: " << raw_value;
@@ -807,7 +807,9 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
         return ;
     }
 
-    saveFile_(filename, request_.getMessageBody());
+    if (saveFile_(filename, request_.getMessageBody())) {
+        response_status_ = 201;
+    }
 }
 
 bool    Response::saveFile_(const std::string& filename, const std::string& content)
@@ -849,9 +851,7 @@ void Response::cancelFilesPost_(const std::vector<std::string>& saved_files) {
         std::string filename = saved_files[i];
         std::string filepath = concatenateURL(upload_folder, filename);
         Logger::log(LOG_TRACE) << "to remove: " << filepath;
-        if (std::remove(filepath.c_str()) != 0) {
-            Logger::log(LOG_ERROR) << "Failed to remove file: " << filepath;
-        }
+        deleteFile_(filepath);
     }
 }
 
@@ -1035,7 +1035,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         }
         saved_files.push_back(filepath);
     }
-
+    response_status_ = 201;
 }
 
 void    Response::handlePost() {
@@ -1094,7 +1094,51 @@ void    Response::handlePost() {
     singleFilePostRoutine_(content_type);
 }
 
-void    Response::handleDelete() {
+bool    Response::deleteFile_(const std::string& filepath) {
+    return (std::remove(filepath.c_str()) == 0);
+}
 
+void    Response::handleDelete() {
+// - Check *target_path*
+//     - if it is a directory →  set up `403` response (or `501`)
+
+// *target_path is now necessarily a directory*
+
+// - if target_path is not within `upload_locations` → set up `403` response
+// - apply **deletion routine**
+
+// **deletion routine:**
+
+// - check `request_target`
+//     - if non-writable → set up response `403`
+// - rm the file
+// - setup response `204`  if everything was fine, else setup response `5XX`
+    if (request_resource_type_intent_ == DIR_TYPE_) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "DELETE: Attempt to delete a directory is forbidden";
+        return ;
+    }
+    
+    if (!confs_[0].isWithinUploadLocations(target_path_)) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "DELETE: Target path is not within an upload location: " << target_path_;
+        return ;
+    }
+    if (::access(target_path_.c_str(), F_OK) != 0) {
+        response_status_ = 404;
+        Logger::log(LOG_WARN) << "DELETE: File not found: " << target_path_;
+        return ;
+    }
+    if (::access(target_path_.c_str(), W_OK) != 0) {
+        response_status_ = 403;
+        Logger::log(LOG_WARN) << "DELETE: No write permission for file: " << target_path_;
+        return ;
+    }
+    if (!deleteFile_(target_path_)) {
+        response_status_ = 500;
+        Logger::log(LOG_ERROR) << "Failed to remove file: " << target_path_;
+        return ;
+    }
+    response_status_ = 200;
 }
 
