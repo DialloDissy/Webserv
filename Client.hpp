@@ -17,6 +17,7 @@
 # include "Response.hpp"
 # include <vector>
 # include "ServerConf.hpp"
+# include "defs.hpp"
 
 class Client
 {
@@ -31,7 +32,7 @@ class Client
 
   
     private:
-        int error_code_;
+        HttpStatusCode status_code_;
         bool is_parsing_request_;
         int  socket_fd_;
         bool connection_alive_;

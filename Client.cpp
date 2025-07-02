@@ -9,22 +9,22 @@ const Client::HttpStatus Client::HTTP_STATUS_CODES_[] = {
 };
 
 Client::Client(const ServerConf::List& confs):
-    error_code_(0),
+    status_code_(0),
     is_parsing_request_(true),
     socket_fd_(-1),
     connection_alive_(true),
-    client_request_(),
-    client_response_(client_request_, error_code_, confs)
+    client_request_(status_code_),
+    client_response_(client_request_, status_code_, confs)
 {   
 }
 
 Client::Client(int socket_fd, const ServerConf::List& confs):
-    error_code_(0),
+    status_code_(0),
     is_parsing_request_(true),
     socket_fd_(socket_fd),
     connection_alive_(true),
-    client_request_(),
-    client_response_(client_request_, error_code_, confs)
+    client_request_(status_code_),
+    client_response_(client_request_, status_code_, confs)
 {   
 }
 
@@ -49,15 +49,15 @@ void    Client::parseRequest()
 {
     if (!is_parsing_request_)
         return ;
-    is_parsing_request_ =  client_request_.testRequest(socket_fd_, error_code_);
-    if (error_code_) {
-        Logger::log(LOG_WARN) << "HTTP request parsing: error " << error_code_;
+    is_parsing_request_ =  client_request_.testRequest(socket_fd_);
+    if (status_code_) {
+        Logger::log(LOG_WARN) << "HTTP request parsing: error " << status_code_;
     }
 }
 
-bool    errorCodeValid_(int code)
+bool    isValidStatusCode(unsigned int code)
 {
-    return (code >= 400 && code <= 599);
+    return (code >= 100 && code <= 599);
 }
 
 std::string    Client::getStatusReason_(int status) const
@@ -77,8 +77,8 @@ void    Client::respondRequest()
 {
     if (is_parsing_request_)
         return ;
-    if (error_code_ && !errorCodeValid_(error_code_))
-        error_code_ = 500;
+    if (status_code_ && !isValidStatusCode(status_code_))
+        status_code_ = 500;
     
     // responsee...
     is_parsing_request_ = client_response_.respond(socket_fd_, connection_alive_);
