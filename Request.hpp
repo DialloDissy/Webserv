@@ -44,10 +44,12 @@ class Request
         
         
         bool    getHeaderField(const std::string& field_name, std::string& field_value) {return (header_fields_.count(field_name) ? field_value = header_fields_[field_name], true : false); }
-        const std::string &getMessageBody() const { return message_body_; }
-        const std::string &getMethod() const { return method_;}
-        const std::string &getHttpVersion() const { return http_version_; }
-        const std::string &getRequestUri() const { return request_uri_; }
+        const std::string& getMessageBody() const { return message_body_; }
+        const std::string& getMethod() const { return method_;}
+        const std::string& getHttpVersion() const { return http_version_; }
+        const std::string& getPath() const { return path_; }
+        const std::string& getHost() const { return host_; }
+        const std::string& getQuery() const { return query_; }
         bool testRequest(int socket_fd, int& error_code);
         
         
@@ -57,9 +59,14 @@ class Request
         private:
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
+
+        // Request Line data
         std::string method_;
+        std::string path_;
+        std::string host_;
+        std::string query_;
         std::string http_version_;
-        std::string request_uri_;
+
         bool parseRequestLine_();
         bool parseHeaderFields_();
         int parseBody_();

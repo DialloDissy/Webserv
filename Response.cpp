@@ -270,41 +270,41 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     return false;
 }
 
-void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
-    size_t start_hier = request_target.find("://") + 3;
-    size_t end_hier;
-    {
-        size_t htag_pos = request_target.find('#', start_hier);
-        size_t question_mark_pos = request_target.find('?', start_hier);
-        end_hier = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
-    }
-    std::string hier_part = request_target.substr(start_hier, end_hier - start_hier);
-    std::string authority;
-    {
-        size_t end_auth = hier_part.find('/');
-        authority = hier_part.substr(0, end_auth);
-        path_abs_empty_ = (end_auth < hier_part.size() ? hier_part.substr(end_auth) : "");
-        size_t end_host = authority.find(':');
-        host_ = authority.substr(0, end_host);
-    }
-    if (end_hier < request_target.size()) {
-        size_t start_query = end_hier;
-        size_t end_query = request_target.find('#');
-        query_ = request_target.substr(start_query, end_query - start_query);
-    }
-}
+// void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
+//     size_t start_hier = request_target.find("://") + 3;
+//     size_t end_hier;
+//     {
+//         size_t htag_pos = request_target.find('#', start_hier);
+//         size_t question_mark_pos = request_target.find('?', start_hier);
+//         end_hier = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+//     }
+//     std::string hier_part = request_target.substr(start_hier, end_hier - start_hier);
+//     std::string authority;
+//     {
+//         size_t end_auth = hier_part.find('/');
+//         authority = hier_part.substr(0, end_auth);
+//         path_abs_empty_ = (end_auth < hier_part.size() ? hier_part.substr(end_auth) : "");
+//         size_t end_host = authority.find(':');
+//         host_ = authority.substr(0, end_host);
+//     }
+//     if (end_hier < request_target.size()) {
+//         size_t start_query = end_hier;
+//         size_t end_query = request_target.find('#');
+//         query_ = request_target.substr(start_query, end_query - start_query);
+//     }
+// }
 
-void    Response::parseOriginFormURI_(const std::string& request_target) {
-    size_t htag_pos = request_target.find('#');
-    size_t question_mark_pos = request_target.find('?');
-    size_t end_path = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
-    path_abs_empty_ = request_target.substr(0, end_path);
-    if (end_path < request_target.size()) {
-        size_t start_query = end_path;
-        size_t end_query = request_target.find('#');
-        query_ = request_target.substr(start_query, end_query - start_query);
-    }
-}
+// void    Response::parseOriginFormURI_(const std::string& request_target) {
+//     size_t htag_pos = request_target.find('#');
+//     size_t question_mark_pos = request_target.find('?');
+//     size_t end_path = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
+//     path_abs_empty_ = request_target.substr(0, end_path);
+//     if (end_path < request_target.size()) {
+//         size_t start_query = end_path;
+//         size_t end_query = request_target.find('#');
+//         query_ = request_target.substr(start_query, end_query - start_query);
+//     }
+// }
 
 void    Response::routing_(int socket_fd)
 {
