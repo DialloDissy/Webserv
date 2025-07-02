@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/30 03:19:00 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/07/03 01:11:11 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -52,15 +52,34 @@ const std::string Request::array_header_fields_[] =
 };
 
 
-Request::Request(HttpStatusCode& status_code): status_code_(status_code), parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0),byte_needed_(0)
+Request::Request(HttpStatusCode& status_code): 
+    status_code_(status_code),
+    parse_status_(REQUEST_LINE_),
+    decode_state_(READ_ENCODING_),
+    chunk_size_(0),
+    byte_needed_(0)
 {   
 }
 
 Request::~Request(){};
-// Request::Request(const Request &other)
-// {
-//     *this = other;
-// }
+
+Request::Request(const Request &other):
+    status_code_(other.status_code_),
+    header_fields_(other.header_fields_),
+    message_body_(other.message_body_),
+    method_(other.method_),
+    path_(other.path_),
+    host_(other.host_),
+    query_(other.query_),
+    http_version_(other.http_version_),
+    parse_status_(other.parse_status_),
+    decode_state_(other.decode_state_),
+    chunk_size_(other.chunk_size_),
+    byte_needed_(other.byte_needed_),
+    line_(other.line_),
+    buffer_(other.buffer_)
+{
+}
 
 // Request &Request::operator=(const Request &rhs)
 // {
@@ -221,7 +240,9 @@ bool Request::parseHeaderFields_()
         else
         {
             if (header_fields_.count("Host") && host_.empty()) {
-                host_ = trim(header_fields_["Host"], OWS_);
+                std::string value = trim(header_fields_["Host"], OWS_);
+                size_t  end_host = value.find(':');
+                host_ = value.substr(0, end_host);
             }
             if (!header_fields_.count("Host") || !isValidHTTPHost(host_)) {
                 return false;

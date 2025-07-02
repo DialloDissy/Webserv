@@ -23,6 +23,7 @@ class Response
 {
     public:
         Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs);
+        Response(const Response &other);
         ~Response();
 
         bool respond(int socket_fd,bool &connection_alive);
@@ -33,7 +34,6 @@ class Response
     };
 
     private:
-        Response(const Response &other);
         Response& operator=(const Response & rhs);
         
         typedef std::map<std::string, std::string>  HeaderValueMap;

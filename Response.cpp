@@ -71,9 +71,6 @@ Response::Response(Request& request, HttpStatusCode& status_code, const ServerCo
     status_code_(status_code),
     request_(request),
     method_(request_.getMethod()),
-    host_(request.getHost()),
-    path_(request.getPath()),
-    query_(request.getQuery()),
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -82,10 +79,25 @@ Response::Response(Request& request, HttpStatusCode& status_code, const ServerCo
 }
 
 Response::~Response(){};
-// Response::Response(const Response &other)
-// {
-//     *this = other;
-// }
+
+Response::Response(const Response &other)
+    : status_code_(other.status_code_),
+      request_(other.request_),
+      method_(other.method_),
+      host_(other.host_),
+      path_(other.path_),
+      query_(other.query_),
+      server_index_(other.server_index_),
+      confs_(other.confs_),
+      location_(other.location_),
+      location_route_(other.location_route_),
+      target_path_(other.target_path_),
+      header_fields_(other.header_fields_),
+      message_body_(other.message_body_),
+      request_resource_type_intent_(other.request_resource_type_intent_),
+      location_header_(other.location_header_)
+{
+}
 
 // Response &Response::operator=(const Response &rhs)
 // {
@@ -95,6 +107,12 @@ Response::~Response(){};
 //     }
 //     return(*this);
 // }
+
+
+static bool    isErrorStatus(unsigned int code)
+{
+    return (code >= 400 && code <= 599);
+}
 
 
 std::string read_file(const std::string& nom) {
@@ -133,6 +151,9 @@ std::string Response::getMimeType_(std::string &path)
 
 
     size_t dot_pos = path.rfind(".");
+    if (dot_pos == std::string::npos) {
+        return "application/octet-stream";
+    }
     std::string ext = path.substr(dot_pos); 
     std::map<std::string, std::string>::const_iterator it = mimeTypes.find(ext);
     if (it != mimeTypes.end())
@@ -235,11 +256,15 @@ static bool changeConnectionType(unsigned int status_code)
 
 void Response::fillHeaderField_()
 {
+    if (isErrorStatus(status_code_)) {
+        return ;
+    }
     std::string 
     message_body_ = read_file(path_);
     std::ostringstream oss;
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
+    // TODO - /!\ content-type might not exist (POST & DELETE)
     header_fields_["Content-Type"] = getMimeType_(path_);
     if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
@@ -273,7 +298,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
 
 void    Response::routing_(int socket_fd)
 {
-    if (status_code_) {
+    if (isErrorStatus(status_code_)) {
         return ;
     }
     // TODO - Implemenent extraction of ip adress and port on socket
@@ -294,11 +319,15 @@ void    Response::routing_(int socket_fd)
     char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
     (void)socket_fd;
 
+    host_ = request_.getHost();
     if (containsNonASCIIChar(host_)) {
         status_code_ = 500;
         Logger::log(LOG_WARN) << "Error " << status_code_ << ": Host contains non-ASCII characters";
         return ;
     }
+    path_ = request_.getPath();
+    query_ = request_.getQuery();
+    Logger::log(LOG_TRACE) << "host from request_: " << request_.getHost();
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
     Logger::log(LOG_DEBUG) << "path: " << path_;
     Logger::log(LOG_DEBUG) << "query: " << query_;
@@ -393,7 +422,7 @@ void    Response::applyMethod_()
 {
     // std::string index_loc = normalizeURL("////a///b////c/..");
     Logger::log(LOG_TRACE) << "applyMethod(): status code : " << status_code_;
-    if (status_code_) {
+    if (isErrorStatus(status_code_)) {
         return ;
     }
     //  - Check for `allowed_methods` field

@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.hpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 19:04:20 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/03 00:56:12 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -39,6 +39,7 @@ class Request
 {
     public:
         Request(HttpStatusCode& status_code);
+        Request(const Request &other);
         ~Request();
         
         
@@ -57,7 +58,6 @@ class Request
         
     private:
         Request();
-        Request(const Request &other);
         Request& operator=(const Request & rhs);
         HttpStatusCode&  status_code_;
 
