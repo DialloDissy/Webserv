@@ -282,10 +282,15 @@ static bool removeDotSegments(std::string& path) {
     // url.swap(result);
 // }
 
+// Checks if the character is a printable ASCII character (except DEL), which is considered "safe" for use in decoded URL paths.
+bool isPrintableChar(unsigned char c) {
+    return (c >= 0x20 && c < 0x7f);
+}
+
 static bool isDecodedPathSafe(const std::string& path) {
     for (size_t i = 0; i < path.size(); ++i) {
         unsigned char c = static_cast<unsigned char>(path[i]);
-        if (c < 0x20 || c >= 0x7f) {
+        if (!isPrintableChar(c)) {
             return false;
         }
     }
@@ -402,4 +407,13 @@ bool isForbiddenHeaderFieldChar(const std::string &line)
         }
     }
     return(false);
+}
+
+bool containsNonASCIIChar(const std::string& s) {
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (static_cast<unsigned char>(s[i]) > 127) {
+            return true;
+        }
+    }
+    return false;
 }

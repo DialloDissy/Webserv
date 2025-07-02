@@ -20,6 +20,8 @@ bool    normalizeURL(std::string& url);
 bool    evaluateQuotedString(std::string& str);
 std::string generateTimestampFilename();
 bool isForbiddenHeaderFieldChar(const std::string &line);
+bool containsNonASCIIChar(const std::string& s);
+bool isPrintableChar(unsigned char c);
 
 template<typename T>
 bool extractHex(const std::string& hexString, T& result) {

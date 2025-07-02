@@ -143,11 +143,14 @@ static bool isValidRoute(const std::string& path) {
         {
             std::cout << "start: " << start << std::endl;
             std::string pct_encoded = segment.substr(start + 1, 2);
-            if (pct_encoded.length() != 2 ||
-                hex_digit.find(pct_encoded[0]) == std::string::npos ||
-                hex_digit.find(pct_encoded[1]) == std::string::npos) {
-                    Logger::log(LOG_ERROR) << "a location contains malformated percentage encoded";
-                    return false;
+            unsigned char   c;
+            if (!extractHex(pct_encoded, c)) {
+                Logger::log(LOG_ERROR) << "a location contains malformated percentage encoded";
+                return false;
+            }
+            if (c == '.' || !isPrintableChar(c)) {
+                Logger::log(LOG_ERROR) << "a location contains non-printable char or a '.' as percentage encoded";
+                return false;
             }
             start = segment.find('%', start + 3);
         }
