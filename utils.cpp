@@ -292,8 +292,8 @@ static bool isDecodedPathSafe(const std::string& path) {
     return true;
 }
 
-bool    getNormalizedURL(const std::string& url, std::string& normalized_url) {
-    normalized_url = url;
+bool    normalizeURL(std::string& url) {
+    std::string normalized_url = url;
 
     if (!decodePercentage(normalized_url)) {
         return false;
@@ -308,6 +308,7 @@ bool    getNormalizedURL(const std::string& url, std::string& normalized_url) {
         return false;
     }
     Logger::log(LOG_TRACE) << "result remove dot segment: " << normalized_url;
+    url = normalized_url;
     return true;
 }
 

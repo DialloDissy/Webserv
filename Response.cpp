@@ -390,7 +390,7 @@ void    Response::routing_(int socket_fd)
 // - Search for the `location` pointed by the `request-target`
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
 
-    std::string normalized_path_abs_empty = getNormalizedURL(path_abs_empty_);
+    std::string normalized_path_abs_empty = normalizeURL(path_abs_empty_);
 
     ServerConf::LocationMap::const_iterator it_start = confs_[server_index_].getLocations().begin();
     location_ = &it_start->second;
@@ -398,7 +398,7 @@ void    Response::routing_(int socket_fd)
     size_t prev_size = 0;
     for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
-        std::string normalized_route = getNormalizedURL(it->first);
+        std::string normalized_route = normalizeURL(it->first);
         if (normalized_path_abs_empty.compare(0, normalized_route.size(), normalized_route) == 0) {
             if (prev_size < normalized_route.size()){
                 prev_size = normalized_route.size();
@@ -438,7 +438,7 @@ void    Response::routing_(int socket_fd)
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
-    // std::string index_loc = getNormalizedURL("////a///b////c/..");
+    // std::string index_loc = normalizeURL("////a///b////c/..");
     Logger::log(LOG_TRACE) << "applyMethod(): error code : " << error_code_;
     if (error_code_) {
         return ;
@@ -472,7 +472,7 @@ void    Response::applyMethod_()
     
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
-    target_path_ = getNormalizedURL(concatenateURL(root, path_abs_empty_));
+    target_path_ = normalizeURL(concatenateURL(root, path_abs_empty_));
     if (target_path_.compare(0, root.size(), root) != 0) {
         response_status_ = 403;
         Logger::log(LOG_WARN) << "Error " << response_status_ << ": Root traversal attempt";

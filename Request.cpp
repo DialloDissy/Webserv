@@ -484,6 +484,10 @@ bool Request::parseRequestLine_()
         Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid origine-form URI";
         return false;
     }
+    if (!normalizeURL(path_)) {
+        Logger::log(LOG_WARN) << "\"" << path_ << "\": failed to normalize URL";
+        return false;
+    }
     getline(iss, http_version_);
     if (token != "HTTP/1.1") {
         Logger::log(LOG_WARN) << "\"" << line_ << "\": bad HTTP version";
