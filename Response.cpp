@@ -259,8 +259,8 @@ void Response::fillHeaderField_()
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    std::string 
-    message_body_ = read_file(path_);
+    // std::string 
+    // message_body_ = read_file(path_);
     std::ostringstream oss;
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
@@ -518,14 +518,14 @@ Response::ResourceType Response::getResourceType_(const std::string &path) const
 void    Response::resourceRetrieval_() {
     Logger::log(LOG_TRACE) << "Ressource retrieval...";
     if (::access(target_path_.c_str(), F_OK) != 0) {
-        Logger::log(LOG_WARN) << "Error " << status_code_ << ": '" << target_path_ << "' not found";
         status_code_ = 404;
+        Logger::log(LOG_WARN) << "Error " << status_code_ << ": '" << target_path_ << "' not found";
         return ;
     }
     ResourceType type = getResourceType_(target_path_);
     if (type == OTHER_TYPE_) {
-        Logger::log(LOG_WARN) << "Access to a forbidden type fo file denied";
         status_code_ = 403;
+        Logger::log(LOG_WARN) << "Access to a forbidden type fo file denied";
         return ;
     }
     if (type == DIR_TYPE_) {

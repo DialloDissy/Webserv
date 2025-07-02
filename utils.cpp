@@ -122,7 +122,6 @@ static bool decodePercentage(std::string& url) {
             Logger::log(LOG_TRACE) << "pct decode: " << pct_decoded;
             url.erase(i, 3);
             url.insert(i, 1, pct_decoded);
-            ++i;
         }
     }
     return true;
