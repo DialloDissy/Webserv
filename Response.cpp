@@ -332,14 +332,17 @@ void    Response::routing_(int socket_fd)
     }
     else {
         // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
-        bool    host_field = request_.getHeaderField("Host", host_);
-        host_ = trim(host_, " ");
-        if (!host_field || host_.empty()) {
+        std::string token;
+        bool    host_field = request_.getHeaderField("Host", token);
+        token = trim(token, " ");
+        if (!host_field || token.empty()) {
             error_code_ = 400;
             response_status_ = 400;
             Logger::log(LOG_WARN) << "Error " << error_code_ << ": empty Host";
             return ;
         }
+        size_t  end = token.find(':');
+        host_ = token.substr(0, end);
         parseOriginFormURI_(request_.getRequestUri());
     }
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
