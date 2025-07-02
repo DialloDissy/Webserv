@@ -67,15 +67,14 @@ const Response::MimeType Response::MIMES_TYPES_[] = {
 };
 
 
-Response::Response(Request& request, int& error_code, const ServerConf::List& confs):
-    error_code_(error_code),
+Response::Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs):
+    status_code_(status_code),
     request_(request),
     method_(request_.getMethod()),
     path_("/home/sbandao/Desktop/Webserv/body.txt"), //test
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(200), //test
     request_resource_type_intent_(REGULAR_FILE_TYPE_)
 { 
 }
@@ -210,7 +209,7 @@ bool Response::isAllowedPostExtension_(const std::string& ext) {
 }
 
 
-static bool changeConnectionType(unsigned int response_status_)
+static bool changeConnectionType(unsigned int status_code)
 {
     std::map<int, bool> connectionCloseStatusCodes;
 
@@ -226,7 +225,7 @@ static bool changeConnectionType(unsigned int response_status_)
     connectionCloseStatusCodes[504] = true; // Gateway Timeout
     connectionCloseStatusCodes[505] = true; // HTTP Version Not Supported
 
-    if (connectionCloseStatusCodes.count(response_status_) > 0)
+    if (connectionCloseStatusCodes.count(status_code) > 0)
         return(true);
     return(false);
 }
@@ -240,9 +239,9 @@ void Response::fillHeaderField_()
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
     header_fields_["Content-Type"] = getMimeType_(path_);
-    if(response_status_ == 405)
+    if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
-    if(changeConnectionType(response_status_))
+    if(changeConnectionType(status_code_))
          header_fields_["Connection"] = "close";
     else 
          header_fields_["Connection"] = "keep-alive";
@@ -263,7 +262,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
 
     routing_(socket_fd);
     applyMethod_();
-    Logger::log(LOG_DEBUG) << "Status: " << response_status_; 
+    Logger::log(LOG_DEBUG) << "Status: " << status_code_; 
     fillHeaderField_();
 
 
@@ -308,6 +307,9 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
 
 void    Response::routing_(int socket_fd)
 {
+    if (status_code_) {
+        return ;
+    }
     // TODO - Implemenent extraction of ip adress and port on socket
     //     - Extract IP address & port from socket
     // struct sockaddr_in addr;
@@ -410,7 +412,7 @@ void    Response::routing_(int socket_fd)
 
     if (!location_) {
         std::cerr << "Error: internal error" << std::endl;
-        error_code_ = 500;
+        status_code_ = 500;
         return ;
     }
 
@@ -439,8 +441,8 @@ void    Response::routing_(int socket_fd)
 void    Response::applyMethod_()
 {
     // std::string index_loc = normalizeURL("////a///b////c/..");
-    Logger::log(LOG_TRACE) << "applyMethod(): error code : " << error_code_;
-    if (error_code_) {
+    Logger::log(LOG_TRACE) << "applyMethod(): status code : " << status_code_;
+    if (status_code_) {
         return ;
     }
     //  - Check for `allowed_methods` field
@@ -450,14 +452,14 @@ void    Response::applyMethod_()
         std::string allowed_methods = location_->allowed_methods;
         Logger::log(LOG_TRACE) << "allowed methods: " << allowed_methods;
         if (allowed_methods.find(method_) == std::string::npos) {
-            response_status_ = 405;
-            Logger::log(LOG_WARN) << "Error " << response_status_ << ": method '" << method_ << "' not allowed";
+            status_code_ = 405;
+            Logger::log(LOG_WARN) << "Error " << status_code_ << ": method '" << method_ << "' not allowed";
             return ;
         }
     }
     else if (method_ != GET_) {
-        response_status_ = 405;
-        Logger::log(LOG_WARN) << "Error " << response_status_ << ": method '" << method_ << "' not allowed";
+        status_code_ = 405;
+        Logger::log(LOG_WARN) << "Error " << status_code_ << ": method '" << method_ << "' not allowed";
         return ;
     }
 
@@ -490,8 +492,8 @@ void    Response::applyMethod_()
     if (method_ == GET_) {
         Logger::log(LOG_TRACE) << "GET method applied";
         handleGet();
-        if (response_status_ >= 400 && response_status_ <= 599) {
-            Logger::log(LOG_WARN) << "Error " << response_status_;
+        if (status_code_ >= 400 && status_code_ <= 599) {
+            Logger::log(LOG_WARN) << "Error " << status_code_;
         }
         Logger::log(LOG_TRACE) << message_body_;
     } else if (method_ == POST_) {
@@ -541,31 +543,31 @@ Response::ResourceType Response::getResourceType_(const std::string &path) const
 void    Response::resourceRetrieval_() {
     Logger::log(LOG_TRACE) << "Ressource retrieval...";
     if (::access(target_path_.c_str(), F_OK) != 0) {
-        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
-        response_status_ = 404;
+        Logger::log(LOG_WARN) << "Error " << status_code_ << ": '" << target_path_ << "' not found";
+        status_code_ = 404;
         return ;
     }
     ResourceType type = getResourceType_(target_path_);
     if (type == OTHER_TYPE_) {
         Logger::log(LOG_WARN) << "Access to a forbidden type fo file denied";
-        response_status_ = 403;
+        status_code_ = 403;
         return ;
     }
     if (type == DIR_TYPE_) {
-        response_status_ = 301;
+        status_code_ = 301;
         location_header_ = target_path_ + "/";
-        Logger::log(LOG_WARN) << "Status " << response_status_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
+        Logger::log(LOG_WARN) << "Status " << status_code_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
         return ;
     }
     if (::access(target_path_.c_str(), R_OK) != 0) {
-        response_status_ = 403;
+        status_code_ = 403;
         Logger::log(LOG_WARN) << "Error 403: forbidden access to " << target_path_;
         return ;
     }
 
     std::ifstream resource(target_path_.c_str(), std::ios::binary);
     if (resource.fail()) {
-        response_status_ = 500;
+        status_code_ = 500;
         Logger::log(LOG_ERROR) << "GET: failed to open resource '" << target_path_ << "'"; 
         return ;
     }
@@ -573,20 +575,20 @@ void    Response::resourceRetrieval_() {
     Logger::log(LOG_TRACE) << "GET: file size: " << file_size;
     if (file_size < 0) {
         Logger::log(LOG_ERROR) << "GET: failed to retrieve file size of '" << target_path_ << "'"; 
-        response_status_ = 500;
+        status_code_ = 500;
         resource.close();
         return ;
     }
     std::vector<char> buffer(file_size);
     if (!resource.read(&buffer[0], file_size)) {
         Logger::log(LOG_ERROR) << "GET: error during read of '" << target_path_ << "'"; 
-        response_status_ = 500;
+        status_code_ = 500;
         resource.close();
         return ;
     }
     resource.close();
     message_body_.assign(buffer.begin(), buffer.end());
-    response_status_ = 200;
+    status_code_ = 200;
 }
 
 void    Response::getDirectoryListing_() {
@@ -595,18 +597,18 @@ void    Response::getDirectoryListing_() {
     static const size_t SIZE_COLUMN_SIZE = 20;
 
     if (::access(target_path_.c_str(), F_OK) != 0) {
-        response_status_ = 404;
-        Logger::log(LOG_WARN) << "Error " << response_status_ << ": '" << target_path_ << "' not found";
+        status_code_ = 404;
+        Logger::log(LOG_WARN) << "Error " << status_code_ << ": '" << target_path_ << "' not found";
         return ;
     }
     if (getResourceType_(target_path_) == OTHER_TYPE_) {
         Logger::log(LOG_WARN) << "Access to a forbidden type fo file denied";
-        response_status_ = 403;
+        status_code_ = 403;
         return ;
     }
     if (::access(target_path_.c_str(), R_OK | X_OK) != 0) {
         Logger::log(LOG_WARN) << "Access to a forbidden location denied";
-        response_status_ = 403;
+        status_code_ = 403;
         return ;
     }
     std::ostringstream  oss;
@@ -650,12 +652,12 @@ void    Response::getDirectoryListing_() {
         closedir (dir);
     } else {
         /* could not open directory */
-        response_status_ = 500;
+        status_code_ = 500;
         return ;
     }
     oss << "</pre><hr></body>\n"
         << "</html>";
-    response_status_ = 200;
+    status_code_ = 200;
     message_body_ = oss.str();
 }
 
@@ -682,7 +684,7 @@ void    Response::handleGet() {
         resourceRetrieval_();
         return ;
     }
-    response_status_ = 403;
+    status_code_ = 403;
     Logger::log(LOG_WARN) << "Access to a forbidden location denied";
 }
 
@@ -786,7 +788,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     const std::string mime_type = content_type["type"] + "/" + content_type["subtype"];
 
     if (!isKnownMimeType_(mime_type)) {
-        response_status_ = 415;
+        status_code_ = 415;
         Logger::log(LOG_WARN) << "Unknown MIME type for upload: " << mime_type;
         return;
     }
@@ -812,18 +814,18 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     }
     Logger::log(LOG_TRACE) << "extension: " << extension;
     if (!isAllowedPostExtension_(extension)) {
-        response_status_ = 415;
+        status_code_ = 415;
         Logger::log(LOG_WARN) << "file extension is not allowed for upload";
         return ;
     }
     if (getMimeType2_(extension) != mime_type) {
-        response_status_ = 400;
+        status_code_ = 400;
         Logger::log(LOG_WARN) << "file extension doesn't match content-type";
         return ;
     }
 
     if (saveFile_(filename, request_.getMessageBody())) {
-        response_status_ = 204;
+        status_code_ = 204;
     }
 }
 
@@ -834,13 +836,13 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
 
     // Ensure file does not already exist
     if (::access(filepath.c_str(), F_OK) == 0) {
-        response_status_ = 403;
+        status_code_ = 403;
         Logger::log(LOG_WARN) << "POST: file '" << filepath << "' already exists, refusing to overwrite";
         return false;
     }
     std::ofstream file_to_post(filepath.c_str(), std::ios::binary | std::ios::out | std::ios::trunc);
     if (file_to_post.fail()) {
-        response_status_ = 500;
+        status_code_ = 500;
         Logger::log(LOG_ERROR) << "POST: failed to create resource '" << filepath << "'";
         file_to_post.close();
         return false;
@@ -851,7 +853,7 @@ bool    Response::saveFile_(const std::string& filename, const std::string& cont
 
     if (!file_to_post.write(file_content.data(), file_size)) {
         Logger::log(LOG_ERROR) << "POST: error during write of '" << filepath << "'";
-        response_status_ = 500;
+        status_code_ = 500;
         file_to_post.close();
         return false;
     }
@@ -917,7 +919,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
 //     - `4XX`  if the request is malformed (e.g., missing boundary, bad headers).
 //     - `5XX Internal Server Error` if writing fails on server side.
     if (!content_type.count("boundary")) {
-        response_status_ = 400;
+        status_code_ = 400;
         Logger::log(LOG_WARN) << "No boundary for multipart/form-data type";
         return ;
     }
@@ -929,7 +931,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         size_t end = message_body.find(CRLF_, start);
         std::string line = message_body.substr(start, end - start);
         if (end == std::string::npos) {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "Bad part-body for multipart/form-data type";
             return ;
         }
@@ -939,7 +941,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
             break;
         }
         if (line != boundary) {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "Bad first boundary for multipart/form-data type";
             return ;
         }
@@ -956,40 +958,40 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
                 break;
             }
             if (!parseHeaderFieldsMultipartFormData(line, content_disposition, content_type)) {
-                response_status_ = 400;
+                status_code_ = 400;
                 Logger::log(LOG_WARN) << "Bad header field for multipart/form-data type";
                 return ;
             }
         }
         if (content_disposition.empty()) {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "No Content-Disposition field for multipart/form-data type";
             return ;
         }
         if (content_disposition["disposition-type"] != "form-data") {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "Bad disposition type for multipart/form-data type";
             return ;
         }
         if (!content_disposition.count("name")) {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "No name field in Content-Disposition field for multipart/form-data type";
             return ;
         }
         if (!content_disposition.count("filename")) {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "No filename field in Content-Disposition field for multipart/form-data type";
             return ;
         }
         std::string filename = content_disposition["filename"]; 
         if (filename == "." || filename == "..") {
-            response_status_ = 403;
+            status_code_ = 403;
             Logger::log(LOG_WARN) << "attempt to write protected file '" << filename << "'";
             return ;
         }
         std::replace(filename.begin(), filename.end(), '/', '_');
         if (filename == "." || filename == "..") {
-            response_status_ = 403;
+            status_code_ = 403;
             Logger::log(LOG_WARN) << "attempt to write protected file '" << filename << "'";
             return ;
         }
@@ -1002,20 +1004,20 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         }
         Logger::log(LOG_TRACE) << "extension: " << extension;
         if (!isAllowedPostExtension_(extension)) {
-            response_status_ = 415;
+            status_code_ = 415;
             Logger::log(LOG_WARN) << "file extension is not allowed for upload";
             return ;
         }
         if (!content_type.empty()) {
             if (content_type.count("boundary")) {
-                response_status_ = 415;
+                status_code_ = 415;
                 Logger::log(LOG_WARN) << "No support for nested boundary part for multipart/form-data type";
                 return ;
             }
             std::string mime_type;
             mime_type = content_type["type"] + "/" + content_type["subtype"];
             if (getMimeType2_(extension) != mime_type) {
-                response_status_ = 400;
+                status_code_ = 400;
                 Logger::log(LOG_WARN) << "file extension doesn't match content-type";
                 return ;
             }
@@ -1025,7 +1027,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         end = message_body.find(boundary, start);
         Logger::log(LOG_TRACE) << "end: " << end;
         if (end == std::string::npos) {
-            response_status_ = 400;
+            status_code_ = 400;
             Logger::log(LOG_WARN) << "Bad boundary for multipart/form-data type";
             return ;
         }
@@ -1035,7 +1037,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         start = end;
     }
     if (files_to_post.empty()) {
-        response_status_ = 400;
+        status_code_ = 400;
         Logger::log(LOG_WARN) << "empty message body for multipart/fomr-data type";
         return ;
     }
@@ -1050,7 +1052,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         }
         saved_files.push_back(filepath);
     }
-    response_status_ = 204;
+    status_code_ = 204;
 }
 
 void    Response::handlePost() {
@@ -1072,19 +1074,19 @@ void    Response::handlePost() {
         return ;
     }
     if (!location_->hasDirective(ServerConf::KEY_UPLOAD)) {
-        response_status_ = 403;
+        status_code_ = 403;
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
     }
     std::string content_type_raw_value;
     if (!request_.getHeaderField("Content-Type", content_type_raw_value)) {
-        response_status_ = 400;
+        status_code_ = 400;
         Logger::log(LOG_WARN) << "No Content-type header field.";
         return ;
     }
     HeaderValueMap content_type;
     if (!parseContentType_(content_type, content_type_raw_value)) {
-        response_status_ = 400;
+        status_code_ = 400;
         Logger::log(LOG_WARN) << "Malformed content type.";
         return ;
     }
@@ -1097,7 +1099,7 @@ void    Response::handlePost() {
             return ;
         }
         else if (content_type["type"] == "application" && content_type["subtype"] == "x-www-form-urlencoded") {
-            response_status_ = 415;
+            status_code_ = 415;
             Logger::log(LOG_WARN) << "application/x-www-form-urlencoded type not handled";
             return ;
         }
@@ -1129,31 +1131,31 @@ void    Response::handleDelete() {
 // - rm the file
 // - setup response `204`  if everything was fine, else setup response `5XX`
     if (request_resource_type_intent_ == DIR_TYPE_) {
-        response_status_ = 403;
+        status_code_ = 403;
         Logger::log(LOG_WARN) << "DELETE: Attempt to delete a directory is forbidden";
         return ;
     }
     
     if (!confs_[0].isWithinUploadLocations(target_path_)) {
-        response_status_ = 403;
+        status_code_ = 403;
         Logger::log(LOG_WARN) << "DELETE: Target path is not within an upload location: " << target_path_;
         return ;
     }
     if (::access(target_path_.c_str(), F_OK) != 0) {
-        response_status_ = 404;
+        status_code_ = 404;
         Logger::log(LOG_WARN) << "DELETE: File not found: " << target_path_;
         return ;
     }
     if (::access(target_path_.c_str(), W_OK) != 0) {
-        response_status_ = 403;
+        status_code_ = 403;
         Logger::log(LOG_WARN) << "DELETE: No write permission for file: " << target_path_;
         return ;
     }
     if (!deleteFile_(target_path_)) {
-        response_status_ = 500;
+        status_code_ = 500;
         Logger::log(LOG_ERROR) << "Failed to remove file: " << target_path_;
         return ;
     }
-    response_status_ = 204;
+    status_code_ = 204;
 }
 

@@ -17,11 +17,12 @@
 # include <ctime>
 # include "Request.hpp"
 # include "ServerConf.hpp"
+# include "defs.hpp"
 
 class Response
 {
     public:
-        Response(Request& request, int& error_code, const ServerConf::List& confs);
+        Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs);
         ~Response();
 
         bool respond(int socket_fd,bool &connection_alive);
@@ -79,7 +80,7 @@ class Response
         ResourceType    getResourceType_(const std::string& path) const;
 
 
-        int&                        error_code_;
+        HttpStatusCode&             status_code_;
         
         // Request Data
         void    fillHeaderField_();
@@ -99,7 +100,6 @@ class Response
         std::string                         target_path_;
 
         // Response Data
-        unsigned int                        response_status_;
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
         ResourceType                        request_resource_type_intent_;
