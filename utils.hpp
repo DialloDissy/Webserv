@@ -16,7 +16,7 @@ std::string getUpperStr(const std::string& s);
 bool    wholeWordMatch(const std::string& list, const std::string& word);
 bool    checkIntPort(const long value);
 std::string concatenateURL(const std::string& url1, const std::string& url2);
-std::string getNormalizedURL(const std::string& url);
+bool    getNormalizedURL(const std::string& url, std::string& normalized_url);
 bool    evaluateQuotedString(std::string& str);
 std::string generateTimestampFilename();
 bool isForbiddenHeaderFieldChar(const std::string &line);

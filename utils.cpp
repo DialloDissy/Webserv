@@ -110,24 +110,22 @@ std::string concatenateURL(const std::string& url1, const std::string& url2) {
     return url1 + url2;
 }
 
-void decodePercentage(std::string& url) {
+static bool decodePercentage(std::string& url) {
     for (size_t i = 0; i < url.size(); ++i) {
         if (url[i] == '%') {
             std::string pct_encoded = url.substr(i + 1, 2);
             Logger::log(LOG_TRACE) << "pct_encoded: " << pct_encoded; 
             unsigned char pct_decoded = 0;
-            extractHex(pct_encoded, pct_decoded);
-            Logger::log(LOG_TRACE) << "pct decode: " << pct_decoded;
-            if (pct_decoded < 0x20 || pct_decoded == '/' || pct_decoded >= 0x7f) {
-                i += 2;
-                continue;
+            if (!extractHex(pct_encoded, pct_decoded)) {
+                return false;
             }
+            Logger::log(LOG_TRACE) << "pct decode: " << pct_decoded;
             url.erase(i, 3);
             url.insert(i, 1, pct_decoded);
             ++i;
         }
     }
-    
+    return true;
 }
 
 static void collapseSlashes(std::string& url) {
@@ -142,14 +140,18 @@ static void collapseSlashes(std::string& url) {
     }
 }
 
-static void removeDotSegments(std::string& path) {
+inline static bool isRoot(const std::string& url) {
+    return url.empty() || url == "/";
+}
+
+static bool removeDotSegments(std::string& path) {
     std::string input = path;
     std::string output = "";
 
     while (!input.empty()) {
-        // A. Remove leading "../" or "./"
+        // A. Reject and Remove respectively leading "../" or "./"
         if (input.size() >= 3 && input.compare(0, 3, "../") == 0) {
-            input.erase(0, 3);
+            return false; // we reject the traversal attack
         } else if (input.size() >= 2 && input.compare(0, 2, "./") == 0) {
             input.erase(0, 2);
         }
@@ -161,31 +163,36 @@ static void removeDotSegments(std::string& path) {
         }
         // C. Handle "/../" or "/.." by removing last output segment
         else if (input.size() >= 4 && input.compare(0, 4, "/../") == 0) {
+            if (isRoot(output)) {
+                return false; // we reject the traversal attack
+            }
             input.replace(0, 4, "/");
             // Remove last segment from output
-            if (!output.empty()) {
-                std::size_t last_slash = output.rfind('/');
-                if (last_slash != std::string::npos) {
-                    output.erase(last_slash);
-                } else {
-                    output.clear();
-                }
+            std::size_t last_slash = output.rfind('/');
+            if (last_slash != std::string::npos) {
+                output.erase(last_slash);
+            } else {
+                output.clear();
             }
         } else if (input == "/..") {
+            if (isRoot(output)) {
+                return false; // we reject the traversal attack
+            }
             input = "/";
             // Remove last segment from output
-            if (!output.empty()) {
-                std::size_t last_slash = output.rfind('/');
-                if (last_slash != std::string::npos) {
-                    output.erase(last_slash);
-                } else {
-                    output.clear();
-                }
+            std::size_t last_slash = output.rfind('/');
+            if (last_slash != std::string::npos) {
+                output.erase(last_slash);
+            } else {
+                output.clear();
             }
         }
-        // D. Remove standalone "." or ".."
-        else if (input == "." || input == "..") {
+        // D. Remove & Reject respectively standalone "." or ".."
+        else if (input == ".") {
             input.clear();
+        }
+        else if (input == "..") {
+            return false; // we reject the traversal attack
         }
         // E. Move first path segment to output
         else {
@@ -207,6 +214,7 @@ static void removeDotSegments(std::string& path) {
     }
 
     path = output;
+    return true;
 }
 
 // static void removeDotSegments(std::string& url) {
@@ -274,16 +282,33 @@ static void removeDotSegments(std::string& path) {
     // url.swap(result);
 // }
 
-std::string getNormalizedURL(const std::string& url) {
-    std::string result = url;
+static bool isDecodedPathSafe(const std::string& path) {
+    for (size_t i = 0; i < path.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(path[i]);
+        if (c < 0x20 || c >= 0x7f) {
+            return false;
+        }
+    }
+    return true;
+}
 
-    decodePercentage(result);
-    Logger::log(LOG_TRACE) << "result decoding: " << result;
-    collapseSlashes(result);
-    Logger::log(LOG_TRACE) << "result slashes collapse: " << result;
-    removeDotSegments(result);
-    Logger::log(LOG_TRACE) << "result remove dot segment: " << result;
-    return result;
+bool    getNormalizedURL(const std::string& url, std::string& normalized_url) {
+    normalized_url = url;
+
+    if (!decodePercentage(normalized_url)) {
+        return false;
+    }
+    Logger::log(LOG_TRACE) << "result decoding: " << normalized_url;
+    if (!isDecodedPathSafe(normalized_url)) {
+        return false;
+    }
+    collapseSlashes(normalized_url);
+    Logger::log(LOG_TRACE) << "result slashes collapse: " << normalized_url;
+    if (!removeDotSegments(normalized_url)) {
+        return false;
+    }
+    Logger::log(LOG_TRACE) << "result remove dot segment: " << normalized_url;
+    return true;
 }
 
 static bool isTChar(unsigned char c) {
