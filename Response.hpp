@@ -89,7 +89,6 @@ class Response
         const std::string&          method_;
         std::string                 host_;
         std::string                 path_;
-        std::string                 path_abs_empty_;
         std::string                 query_;
 
         // Server Conf Data

@@ -71,7 +71,9 @@ Response::Response(Request& request, HttpStatusCode& status_code, const ServerCo
     status_code_(status_code),
     request_(request),
     method_(request_.getMethod()),
-    path_("/home/sbandao/Desktop/Webserv/body.txt"), //test
+    host_(request.getHost()),
+    path_(request.getPath()),
+    query_(request.getQuery()),
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -269,42 +271,6 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     return false;
 }
 
-// void    Response::parseAbsoluteFormURI_(const std::string& request_target) {
-//     size_t start_hier = request_target.find("://") + 3;
-//     size_t end_hier;
-//     {
-//         size_t htag_pos = request_target.find('#', start_hier);
-//         size_t question_mark_pos = request_target.find('?', start_hier);
-//         end_hier = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
-//     }
-//     std::string hier_part = request_target.substr(start_hier, end_hier - start_hier);
-//     std::string authority;
-//     {
-//         size_t end_auth = hier_part.find('/');
-//         authority = hier_part.substr(0, end_auth);
-//         path_abs_empty_ = (end_auth < hier_part.size() ? hier_part.substr(end_auth) : "");
-//         size_t end_host = authority.find(':');
-//         host_ = authority.substr(0, end_host);
-//     }
-//     if (end_hier < request_target.size()) {
-//         size_t start_query = end_hier;
-//         size_t end_query = request_target.find('#');
-//         query_ = request_target.substr(start_query, end_query - start_query);
-//     }
-// }
-
-// void    Response::parseOriginFormURI_(const std::string& request_target) {
-//     size_t htag_pos = request_target.find('#');
-//     size_t question_mark_pos = request_target.find('?');
-//     size_t end_path = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
-//     path_abs_empty_ = request_target.substr(0, end_path);
-//     if (end_path < request_target.size()) {
-//         size_t start_query = end_path;
-//         size_t end_query = request_target.find('#');
-//         query_ = request_target.substr(start_query, end_query - start_query);
-//     }
-// }
-
 void    Response::routing_(int socket_fd)
 {
     if (status_code_) {
@@ -328,27 +294,13 @@ void    Response::routing_(int socket_fd)
     char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
     (void)socket_fd;
 
-    // - If the `request-target` is in **absolute-form**, parse it & IGNORE the `Host` field *(the host field is necessarily non-empty after request parsing)*
-    if (request_.getRequestUri().find("://") != std::string::npos) {
-        parseAbsoluteFormURI_(request_.getRequestUri());
-    }
-    else {
-        // - Parse `Host` field value up to an eventual `":"`, ignoring whatever is after *(the host field is necessarily non-empty after request parsing)*
-        std::string token;
-        bool    host_field = request_.getHeaderField("Host", token);
-        token = trim(token, " ");
-        if (!host_field || token.empty()) {
-            error_code_ = 400;
-            response_status_ = 400;
-            Logger::log(LOG_WARN) << "Error " << error_code_ << ": empty Host";
-            return ;
-        }
-        size_t  end = token.find(':');
-        host_ = token.substr(0, end);
-        parseOriginFormURI_(request_.getRequestUri());
+    if (containsNonASCIIChar(host_)) {
+        status_code_ = 500;
+        Logger::log(LOG_WARN) << "Error " << status_code_ << ": Host contains non-ASCII characters";
+        return ;
     }
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
-    Logger::log(LOG_DEBUG) << "path-abs_empty: " << path_abs_empty_;
+    Logger::log(LOG_DEBUG) << "path: " << path_;
     Logger::log(LOG_DEBUG) << "query: " << query_;
 
     lowerStr(host_);
@@ -392,16 +344,15 @@ void    Response::routing_(int socket_fd)
 // - Search for the `location` pointed by the `request-target`
 //     - If there is a match, proceed with the according processing (GET/ POST/DELETE, with CGI maybe) and location configuration
 
-    std::string normalized_path_abs_empty = normalizeURL(path_abs_empty_);
-
     ServerConf::LocationMap::const_iterator it_start = confs_[server_index_].getLocations().begin();
     location_ = &it_start->second;
     location_route_ = it_start->first;
     size_t prev_size = 0;
     for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
-        std::string normalized_route = normalizeURL(it->first);
-        if (normalized_path_abs_empty.compare(0, normalized_route.size(), normalized_route) == 0) {
+        std::string normalized_route = it->first;
+        normalizeURL(normalized_route);
+        if (path_.compare(0, normalized_route.size(), normalized_route) == 0) {
             if (prev_size < normalized_route.size()){
                 prev_size = normalized_route.size();
                 location_ = &it->second;
@@ -474,12 +425,7 @@ void    Response::applyMethod_()
     
     // - Build the *target_path* rom `request-target` & `root`
     // path_abs_empty_ = "/main.cpp";
-    target_path_ = normalizeURL(concatenateURL(root, path_abs_empty_));
-    if (target_path_.compare(0, root.size(), root) != 0) {
-        response_status_ = 403;
-        Logger::log(LOG_WARN) << "Error " << response_status_ << ": Root traversal attempt";
-        return ;
-    }
+    target_path_ = concatenateURL(root, path_);
     if (target_path_[target_path_.size() - 1] == '/') {
         request_resource_type_intent_ = DIR_TYPE_;
     }
