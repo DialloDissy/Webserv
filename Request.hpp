@@ -31,16 +31,15 @@
 # include <fcntl.h>
 # include <unistd.h>
 # include "utils.hpp"
+# include "defs.hpp"
 # include <cstring>
 # include <algorithm>
 
 class Request
 {
     public:
-        Request();
+        Request(HttpStatusCode& status_code);
         ~Request();
-        Request(const Request &other);
-        Request& operator=(const Request & rhs);
         
         
         bool    getHeaderField(const std::string& field_name, std::string& field_value) {return (header_fields_.count(field_name) ? field_value = header_fields_[field_name], true : false); }
@@ -50,15 +49,21 @@ class Request
         const std::string& getPath() const { return path_; }
         const std::string& getHost() const { return host_; }
         const std::string& getQuery() const { return query_; }
-        bool testRequest(int socket_fd, int& error_code);
+        bool testRequest(int socket_fd);
         
         
         
         
         
-        private:
+    private:
+        Request();
+        Request(const Request &other);
+        Request& operator=(const Request & rhs);
+        HttpStatusCode&  status_code_;
+
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
+
 
         // Request Line data
         std::string method_;

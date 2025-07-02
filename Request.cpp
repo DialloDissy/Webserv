@@ -52,32 +52,57 @@ const std::string Request::array_header_fields_[] =
 };
 
 
-Request::Request(): parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0),byte_needed_(0)
+Request::Request(HttpStatusCode& status_code): status_code_(status_code), parse_status_(REQUEST_LINE_), decode_state_(READ_ENCODING_), chunk_size_(0),byte_needed_(0)
 {   
 }
 
 Request::~Request(){};
-Request::Request(const Request &other)
-{
-    *this = other;
-}
+// Request::Request(const Request &other)
+// {
+//     *this = other;
+// }
 
-Request &Request::operator=(const Request &rhs)
-{
-    if(this != &rhs)
-    {
-        header_fields_ = rhs.header_fields_;
-        message_body_ = rhs.message_body_;
-        method_ = rhs.method_;
-        path_ = rhs.path_;
-        host_ = rhs.host_;
-        query_ = rhs.query_;
-        http_version_ = rhs.http_version_;
+// Request &Request::operator=(const Request &rhs)
+// {
+//     if(this != &rhs)
+//     {
+//         header_fields_ = rhs.header_fields_;
+//         message_body_ = rhs.message_body_;
+//         method_ = rhs.method_;
+//         path_ = rhs.path_;
+//         host_ = rhs.host_;
+//         query_ = rhs.query_;
+//         http_version_ = rhs.http_version_;
+//     }
+//     return(*this);
+// }
+
+// WARN - percentage encoded not accepted because no UTF8 handling
+static bool isValidHTTPHost(const std::string& s) {
+    static const std::string unreserved_non_alnum  = "-._~";
+    static const std::string hex_digit = "0123456789ABCDEFabcdef";
+    static const std::string sub_delims = "!$&'()*+,;=";
+
+    if (s.empty()) {
+        return false;
     }
-    return(*this);
+
+    Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
+    Logger::log(LOG_TRACE) << "s: " << s;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (
+            !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
+            sub_delims.find(c) == std::string::npos
+        ) {
+            Logger::log(LOG_TRACE) << "returned false on index " << i;
+            Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+            return false;
+        }
+    }
+    Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+    return true;
 }
-
-
 
 static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
@@ -192,13 +217,13 @@ bool Request::parseHeaderFields_()
     if(line_.empty())
     {
         if(header_fields_.empty())
-        return(false);
+            return(false);
         else
         {
             if (header_fields_.count("Host") && host_.empty()) {
-                host_ = header_fields_["Host"];
+                host_ = trim(header_fields_["Host"], OWS_);
             }
-            if (!header_fields_.count("Host") || host_.empty()) {
+            if (!header_fields_.count("Host") || !isValidHTTPHost(host_)) {
                 return false;
             }
             parse_status_ = BODY_;
@@ -264,28 +289,7 @@ static bool is_all_uppercase(const std::string& str) {
 //     return true;
 // }
 
-static bool isValidHTTPHost(const std::string& s) {
-    static const std::string unreserved_non_alnum  = "-._~";
-    static const std::string hex_digit = "0123456789ABCDEFabcdef";
-    static const std::string sub_delims = "!$&'()*+,;=";
 
-    Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
-    Logger::log(LOG_TRACE) << "s: " << s;
-    for (size_t i = 0; i < s.size(); ++i) {
-        char c = s[i];
-        if (
-            !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
-            sub_delims.find(c) == std::string::npos &&
-            !(c == '%' && s[++i] && hex_digit.find(s[i]) != std::string::npos && s[++i] && hex_digit.find(s[i]) != std::string::npos)
-        ) {
-            Logger::log(LOG_TRACE) << "returned false on index " << i;
-            Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
-            return false;
-        }
-    }
-    Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
-    return true;
-}
 
 static bool isValidURIScheme(const std::string& s) {
     //   scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
@@ -414,7 +418,7 @@ static bool    parseAbsoluteFormURI(const std::string& request_target, std::stri
         }
         size_t end_host = authority.find(':');
         host = authority.substr(0, end_host);
-        if (host.empty() || !isValidHTTPHost(host)) {
+        if (!isValidHTTPHost(host)) {
             return false;
         }
         std::string port;
@@ -472,30 +476,41 @@ bool Request::parseRequestLine_()
     getline(iss, method_, SP_);
     if (method_.empty() || !is_all_uppercase(method_) || !isTCharString(method_)) {
         Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid method";
+        status_code_ = 400;
         return false;
     }
     std::string request_target;
     getline(iss, request_target, SP_);
     if (request_target[0] != '/' && !parseAbsoluteFormURI(request_target, path_, host_, query_)) {
         Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid absolute-form URI";
+        status_code_ = 400;
         return false;
     }
     else if(request_target[0] == '/' && !parseOriginFormURI(request_target, path_, query_)) {
         Logger::log(LOG_WARN) << "\"" << line_ << "\": invalid origine-form URI";
+        status_code_ = 400;
         return false;
     }
     if (!normalizeURL(path_)) {
         Logger::log(LOG_WARN) << "\"" << path_ << "\": failed to normalize URL";
+        status_code_ = 400;
+        return false;
+    }
+    getline(iss, token, '/');
+    if (token != "HTTP") {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": bad format HTTP version";
+        status_code_ = 400;
         return false;
     }
     getline(iss, http_version_);
-    if (token != "HTTP/1.1") {
-        Logger::log(LOG_WARN) << "\"" << line_ << "\": bad HTTP version";
+    if (http_version_ != "1.1") {
+        Logger::log(LOG_WARN) << "\"" << line_ << "\": non-handled HTTP version";
+        status_code_ = 505;
         return false;
     }
-    std::cout << "Yo!" << std::endl;
     if (!iss.eof()) {
         Logger::log(LOG_WARN) << "\"" << line_ << "\": unexpected token(s) after HTTP version";
+        status_code_ = 400;
         return false;
     }
     Logger::log(LOG_DEBUG) << "Request line parsing result:";
@@ -783,7 +798,7 @@ int Request::getBodyByContentLength_()
     return  parse_status_ = DONE_;
 }
 
-bool Request::testRequest(int socket_fd, int& error_code)
+bool Request::testRequest(int socket_fd)
 {
     char buff[BUFFER_SIZE];
     ssize_t read_fd = -1;
@@ -791,7 +806,7 @@ bool Request::testRequest(int socket_fd, int& error_code)
 
         read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
         if(read_fd < 0)
-          return(error_code = 500, false);
+          return(status_code_ = 500, false);
         buffer_ += std::string(buff, read_fd);
     
         
@@ -799,19 +814,19 @@ bool Request::testRequest(int socket_fd, int& error_code)
         while (parse_status_ < BODY_ && getLineCRLF_()) 
         {
             if(isForbiddenHeaderFieldChar(line_))
-                return(error_code = 400,false);
+                return(status_code_ = 400,false);
             switch (parse_status_)
             {
                 // std::cout<< "-----je suis la------"<<std::endl;
                 case REQUEST_LINE_:
                     if(!parseRequestLine_())
-                        return(error_code = 400,false);
+                        return(false);
                     break;
                 case HEADER_FIELDS_:
                 {
                     // std::cout<<"----------------"<< line_<<std::endl;
                     if(!parseHeaderFields_())
-                        return(error_code = 400,false);
+                        return(status_code_ = 400,false);
                 }
                 default:
                     break;
@@ -834,7 +849,7 @@ bool Request::testRequest(int socket_fd, int& error_code)
             if(parseBody_() == ERROR_)
             {
                 std::cerr << "Error parsing body" << std::endl;
-                return(error_code = 400,false);
+                return(status_code_ = 400,false);
             }
         }
         
