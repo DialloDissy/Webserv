@@ -21,7 +21,7 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(405) //test
+    response_status_(404) //test
 { 
 }
 
@@ -123,6 +123,7 @@ static bool changeConnectionType(unsigned int response_status_)
     connectionCloseStatusCodes[411] = true; // Length Required
     connectionCloseStatusCodes[413] = true; // Payload Too Large
     connectionCloseStatusCodes[414] = true; // URI Too Long
+    connectionCloseStatusCodes[415] = true; // Unsupported Media type
     connectionCloseStatusCodes[500] = true; // Internal Server Error
     connectionCloseStatusCodes[501] = true; // Not Implemented
     connectionCloseStatusCodes[502] = true; // Bad Gateway
