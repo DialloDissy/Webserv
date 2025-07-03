@@ -299,6 +299,7 @@ static bool isDecodedPathSafe(const std::string& path) {
 bool    normalizeURL(std::string& url) {
     std::string normalized_url = url;
 
+    Logger::log(LOG_TRACE) << "initial state: " << url;
     if (!decodePercentage(normalized_url)) {
         return false;
     }

@@ -379,11 +379,10 @@ void    Response::routing_(int socket_fd)
     size_t prev_size = 0;
     for(ServerConf::LocationMap::const_iterator it = it_start; it != confs_[server_index_].getLocations().end(); ++it)
     {
-        std::string normalized_route = it->first;
-        normalizeURL(normalized_route);
-        if (path_.compare(0, normalized_route.size(), normalized_route) == 0) {
-            if (prev_size < normalized_route.size()){
-                prev_size = normalized_route.size();
+        std::string route = it->first;
+        if (path_.compare(0, route.size(), route) == 0) {
+            if (prev_size < route.size()){
+                prev_size = route.size();
                 location_ = &it->second;
                 location_route_ = it->first;
             }

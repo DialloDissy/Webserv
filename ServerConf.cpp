@@ -735,6 +735,7 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
     {
         size_t last = word.size() - 1;
         route = word + (word[last] != '/' ? "/" : "");
+        normalizeURL(route);
     }
     if (location_.count(route)) {
         parse_state_ = PARSE_ERROR_;
