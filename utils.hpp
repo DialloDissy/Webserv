@@ -6,6 +6,7 @@
 #include <limits>
 
 bool isValidURI(const std::string& uri);
+bool isTCharString(const std::string& s);
 std::string trim(const std::string& s, const char* charset);
 std::string trim(const std::string& s, const std::string& charset);
 void        lowerStr(std::string& s);
@@ -15,7 +16,12 @@ std::string getUpperStr(const std::string& s);
 bool    wholeWordMatch(const std::string& list, const std::string& word);
 bool    checkIntPort(const long value);
 std::string concatenateURL(const std::string& url1, const std::string& url2);
-std::string getNormalizedURL(const std::string& url);
+bool    normalizeURL(std::string& url);
+bool    evaluateQuotedString(std::string& str);
+std::string generateTimestampFilename();
+bool isForbiddenHeaderFieldChar(const std::string &line);
+bool containsNonASCIIChar(const std::string& s);
+bool isPrintableChar(unsigned char c);
 
 template<typename T>
 bool extractHex(const std::string& hexString, T& result) {

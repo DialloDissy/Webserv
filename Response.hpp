@@ -17,29 +17,70 @@
 # include <ctime>
 # include "Request.hpp"
 # include "ServerConf.hpp"
+# include "defs.hpp"
 
 class Response
 {
     public:
-        Response(Request& request, int& error_code, const ServerConf::List& confs);
+        Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs);
+        Response(const Response &other);
         ~Response();
 
         bool respond(int socket_fd,bool &connection_alive);
         
+    struct MimeType {
+        const char* extension;
+        const char* mime;
+    };
+
     private:
-        Response(const Response &other);
         Response& operator=(const Response & rhs);
         
+        typedef std::map<std::string, std::string>  HeaderValueMap;
+        typedef enum {
+            OTHER_TYPE_,
+            REGULAR_FILE_TYPE_,
+            DIR_TYPE_,
+            NB_RESSOURCE_TYPE_
+        }   ResourceType;
+        typedef enum {
+            PARSE_STRICT_ = 1,
+            PARSE_LENIENT_ = 0,
+            PARSE_DEFAULT_ = PARSE_STRICT_
+        } ParseStrictness;
+
         void    routing_(int socket_fd);
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
         void    applyMethod_();
+
         void    handleGet();
+        void    resourceRetrieval_();
+        void    getDirectoryListing_();
+
         void    handlePost();
+        bool    parseContentType_(HeaderValueMap& content_type, const std::string& raw_value);
+        bool    parseContentDisposition_(HeaderValueMap& content_disposition, const std::string& raw_value);
+        bool    parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_);
+        void    singleFilePostRoutine_(HeaderValueMap& content_type);
+        bool    saveFile_(const std::string& filepath, const std::string& content);
+        bool    parseHeaderFieldsMultipartFormData(const std::string& line, HeaderValueMap& content_disposition, HeaderValueMap& content_type);
+        void    cancelFilesPost_(const std::vector<std::string>& saved_files);
+        void    multipartFormDataRoutine_(HeaderValueMap& content_type);
+
         void    handleDelete();
+        bool    deleteFile_(const std::string& filepath);
+        
+        bool    isKnownExtension_(const std::string& ext);
+        bool    isKnownMimeType_(const std::string& mime_type);
+        bool    isAllowedPostExtension_(const std::string& ext);
+        const char* getMimeType2_(const std::string& ext);
+        const char* getMimeExtension_(const std::string& mime_type);
+
+        ResourceType    getResourceType_(const std::string& path) const;
 
 
-        int&                        error_code_;
+        HttpStatusCode&             status_code_;
         
         // Request Data
         void    fillHeaderField_();
@@ -48,18 +89,21 @@ class Response
         const std::string&          method_;
         std::string                 host_;
         std::string                 path_;
-        std::string                 path_abs_empty_;
         std::string                 query_;
         
         // Server Conf Data
         int                                 server_index_;
         const ServerConf::List&             confs_;
         const ServerConf::Location*         location_;
-        
+        std::string                         location_route_;
+        std::string                         target_path_;
+
         // Response Data
-        unsigned int                        response_status_;
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
+        ResourceType                        request_resource_type_intent_;
+        std::string                         location_header_;
+
         std::string                         response_;
         
         void    responseGeneration_();
@@ -74,6 +118,9 @@ class Response
         static const char*                  GET_;
         static const char*                  POST_;
         static const char*                  DELETE_;
+        static const char*                  OWS_;
+        static const char*                  CRLF_;
+        static const MimeType               MIMES_TYPES_[];
         
     };
 

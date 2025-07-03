@@ -1,21 +1,14 @@
-GET /index.html HTTP/1.1^
-Content-Type: application/x-www-form-urlencodedMORE-STUFF^
-Host: localhost^
-Transfer-Encoding: chunked^
-Connection    : easy , money^
+POST /uploads/ HTTP/1.1^
+Host: localhost:lol^
+Content-Type: text/plain^
+Content-Length:  119^
 ^
-6^
-Hello^
-6^
- world^
-1e^
-This is a chunk of exactly 30!^
-6^
- wor^
-^
-0^
-Accept: lol^
-Host: Salut^
-Accept: mdr^
-Bonjour: 5bonjour^
-^
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My HTML File</title>
+</head>
+<body>
+    <h1>Hello, World!</h1>
+</body>
+</html>

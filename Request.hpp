@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.hpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 19:04:20 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/03 00:56:12 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,35 +31,47 @@
 # include <fcntl.h>
 # include <unistd.h>
 # include "utils.hpp"
+# include "defs.hpp"
 # include <cstring>
 # include <algorithm>
 
 class Request
 {
     public:
-        Request();
-        ~Request();
+        Request(HttpStatusCode& status_code);
         Request(const Request &other);
+        ~Request();
+        
+        
+        bool    getHeaderField(const std::string& field_name, std::string& field_value) {return (header_fields_.count(field_name) ? field_value = header_fields_[field_name], true : false); }
+        const std::string& getMessageBody() const { return message_body_; }
+        const std::string& getMethod() const { return method_;}
+        const std::string& getHttpVersion() const { return http_version_; }
+        const std::string& getPath() const { return path_; }
+        const std::string& getHost() const { return host_; }
+        const std::string& getQuery() const { return query_; }
+        bool testRequest(int socket_fd);
+        
+        
+        
+        
+        
+    private:
+        Request();
         Request& operator=(const Request & rhs);
-        
-        
-        std::string getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); }
-        const std::string &getMessageBody() const { return message_body_; }
-        const std::string &getMethod() const { return method_;}
-        const std::string &getHttpVersion() const { return http_version_; }
-        const std::string &getRequestUri() const { return request_uri_; }
-        bool testRequest(int socket_fd, int& error_code);
-        
-        
-        
-        
-        
-        private:
+        HttpStatusCode&  status_code_;
+
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
+
+
+        // Request Line data
         std::string method_;
+        std::string path_;
+        std::string host_;
+        std::string query_;
         std::string http_version_;
-        std::string request_uri_;
+
         bool parseRequestLine_();
         bool parseHeaderFields_();
         int parseBody_();
