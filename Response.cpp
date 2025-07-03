@@ -17,11 +17,11 @@ Response::Response(Request& request, int& error_code, const ServerConf::List& co
     error_code_(error_code),
     request_(request),
     method_(request_.getMethod()),
-    path_("/home/sbandao/Desktop/Webserv/body.txt"), //test
+    path_("/home/sidiallo/Desktop/Webserv/body.txt"), //test
     server_index_(0),
     confs_(confs),
     location_(0),
-    response_status_(200) //test
+    response_status_(404) //test
 { 
 }
 
@@ -39,6 +39,10 @@ Response::~Response(){};
 //     }
 //     return(*this);
 // }
+
+
+
+
 
 
 std::string read_file(const std::string& nom) {
@@ -97,25 +101,29 @@ std::string Response::getAllowedMethod_()
 
 }
 
-// static std::string getCurrentHttpDate()
-// {
-//     char buf[100];
-//     std::time_t t = std::time(0);
-//     std::tm *gmt = std::gmtime(&t);
-//     std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
-//     return std::string(buf);
-// }
+static std::string getCurrentHttpDate()
+{
+    char buf[100];
+    std::time_t t = std::time(0);
+    std::tm *gmt = std::gmtime(&t);
+    std::strftime(buf, sizeof(buf), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+    return std::string(buf);
+}
+
+
+
 
 
 static bool changeConnectionType(unsigned int response_status_)
 {
     std::map<int, bool> connectionCloseStatusCodes;
-
+    
     connectionCloseStatusCodes[400] = true; // Bad Request
     connectionCloseStatusCodes[408] = true; // Request Timeout
     connectionCloseStatusCodes[411] = true; // Length Required
     connectionCloseStatusCodes[413] = true; // Payload Too Large
     connectionCloseStatusCodes[414] = true; // URI Too Long
+    connectionCloseStatusCodes[415] = true; // Unsupported Media type
     connectionCloseStatusCodes[500] = true; // Internal Server Error
     connectionCloseStatusCodes[501] = true; // Not Implemented
     connectionCloseStatusCodes[502] = true; // Bad Gateway
@@ -131,7 +139,6 @@ static bool changeConnectionType(unsigned int response_status_)
 
 void Response::fillHeaderField_()
 {
-    std::string 
     message_body_ = read_file(path_);
     std::ostringstream oss;
     oss << message_body_.size();
@@ -145,13 +152,74 @@ void Response::fillHeaderField_()
          header_fields_["Connection"] = "keep-alive";
 
 
+    // std::cout<<message_body_<<std::endl;
 
-    std::map<std::string, std::string>::iterator it;    
-    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
-        Logger::log(LOG_DEBUG) << it->first << ": " << it->second;
-}
+    // std::map<std::string, std::string>::iterator it;    
+    // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
+    //     Logger::log(LOG_DEBUG) << it->first << ": " << it->second;
+// }
     
 }
+
+// std::string  Response::getReasonPhrase(int response_status_)
+// {
+    
+    
+//     const size_t HTTP_STATUS_COUNT = sizeof(Client::HTTP_STATUS_CODES_) / sizeof(Client::HTTP_STATUS_CODES_[0]);
+//     for (size_t i = 0; i < HTTP_STATUS_COUNT; ++i)
+//     {
+//         if (Client::HTTP_STATUS_CODES_[i].code == response_status_)
+//             return std::string(Client::HTTP_STATUS_CODES_[i].reason);
+//     }
+//     return "Unknown Status";
+// }
+
+std::string Response::generateStatusLine(int code)
+{
+    std::ostringstream oss;
+    oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << "\r\n";
+    return oss.str();
+}
+
+std::string Response::generateErrorPage_()
+{
+    std::ostringstream oss;
+    oss << "<html>\n"
+        << "<head><title>" << response_status_ << " " << ServerConf::getStatusReason(response_status_) << "</title></head>\n"
+        << "<body>\n"
+        << "<h1>" << response_status_ << " " << ServerConf::getStatusReason(response_status_) << "</h1>\n"
+        << "<p>The server encountered an error.</p>\n"
+        << "</body>\n"
+        << "</html>";
+    return oss.str();
+}
+
+
+
+void Response::responseGeneration_()
+{
+    
+
+    response_ += generateStatusLine(response_status_);
+    header_fields_["Date"] = getCurrentHttpDate();
+    header_fields_["Server"] = "Webserv";
+    std::map<std::string, std::string>::iterator it;    
+    for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
+            response_+= it->first;
+            response_+= ": ";
+            response_ += it->second;
+            response_ += "\r\n";
+        }
+    response_ += "\r\n";
+    if(response_status_ >= 400 && response_status_ <=599)
+        message_body_ = generateErrorPage_();
+    response_ += message_body_;
+    std::cout<<response_<<std::endl;
+
+
+}
+
+
 
 bool  Response::respond(int socket_fd,bool &connection_alive)
 {
@@ -159,8 +227,9 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     connection_alive = false;
 
     routing_(socket_fd);
-    applyMethod_();
+    // applyMethod_();
     fillHeaderField_();
+    responseGeneration_();
 
 
     return false;

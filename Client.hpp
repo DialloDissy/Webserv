@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/06/03 14:16:42 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 18:42:18 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/06/23 21:34:27 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -24,10 +24,11 @@ class Client
         Client(const ServerConf::List& confs);
         Client(int socket_fd, const ServerConf::List& confs);
         ~Client();
-
+        
         bool connectionAlive() const;
-       void parseRequest(); 
-       void respondRequest();
+        void parseRequest(); 
+        void respondRequest();
+        // static std::string    getStatusReason_(int status); // do function get
 
   
     private:
@@ -47,7 +48,6 @@ class Client
        } HttpStatus;
        static const  HttpStatus    HTTP_STATUS_CODES_[];
        
-       std::string    getStatusReason_(int status) const;
        
 };
 
