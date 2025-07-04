@@ -394,11 +394,27 @@ void    Response::redirection() {
 
     if (redir_url.compare(0, http_scheme.size(), http_scheme) != 0) {
         std::ostringstream  oss;
-        oss << http_scheme << host_ << ":" << port_;
+        oss << http_scheme << host_;
+        if (port_ != 80) {
+            oss << ":" << port_;
+        }
         redir_url = concatenateURL(oss.str(), redir_url);
     }
 
     location_field_ = redir_url;
+
+    // TODO - replace the corresponding part in resourceRetrieval_()
+    if (type == DIR_TYPE_) {
+        status_code_ = 301;
+        std::ostringstream  oss;
+        oss << "http://" << host_;
+        if (port_ != 80) {
+            oss << ":" << port_;
+        }
+        location_header_ = concatenateURL(oss.str(), target_path_)  + "/";
+        Logger::log(LOG_WARN) << "Status " << status_code_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
+        return ;
+    }
 }
 
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
