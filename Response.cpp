@@ -383,6 +383,24 @@ void    Response::routing_(int socket_fd)
     
 }
 
+void    Response::redirection() {
+    static const std::string    http_scheme = "http://";
+    std::istringstream          iss(location_->at(ServerConf::KEY_RETURN));
+    unsigned int                status_code;
+    std::string                 redir_url; 
+
+    iss >> status_code >> redir_url;
+    response_status_ = status_code;
+
+    if (redir_url.compare(0, http_scheme.size(), http_scheme) != 0) {
+        std::ostringstream  oss;
+        oss << http_scheme << host_ << ":" << port_;
+        redir_url = concatenateURL(oss.str(), redir_url);
+    }
+
+    location_field_ = redir_url;
+}
+
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
@@ -411,8 +429,10 @@ void    Response::applyMethod_()
     // TODO - make a call to a redirection algo (maybe method dependant)
     // - Check for `return` field
     //     - if it exist → perform the redirection
-
-
+    if (location_->count(ServerConf::KEY_RETURN)) {
+        redirection();
+        return ;
+    }
     // - Check for `root` field
     //     - if no root field → we get the default `root` (defined at the root of the server block)
     //     - else we can use root dir

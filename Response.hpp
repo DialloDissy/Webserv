@@ -38,6 +38,7 @@ class Response
         void    handlePost();
         void    handleDelete();
 
+        void    redirection();
 
         int&                        error_code_;
         
@@ -50,6 +51,7 @@ class Response
         std::string                 path_;
         std::string                 path_abs_empty_;
         std::string                 query_;
+        unsigned int                port_;
         
         // Server Conf Data
         int                                 server_index_;
@@ -61,6 +63,7 @@ class Response
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
         std::string                         response_;
+        std::string                         location_field_;
         
         void    responseGeneration_();
         std::string getMimeType_(std::string &path);
