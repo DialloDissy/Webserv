@@ -481,7 +481,36 @@ void    Response::routing_(int socket_fd)
     }
     
 }
+bool Response::hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root)
+{
+    std::string ext;
+    size_t  pos;
+    size_t end;
+    
+    // path_ = /uploads/php/index.py/app/index.php
+    
+    // path = root + /uploads + /php + /index.php
+    pos = path_.rfind('.');
+    while(pos++ != std::string::npos)
+    {
+        end = path_.find('/', pos);
+        ext = path_.substr(pos,end - pos);
+        if (location_->cgi.count(ext)) 
+        {
+            script_path =  path_.substr(0,end);
+            std::string path = concatenateURL(root, script_path);
+            if (::access(path.c_str(), F_OK) == 0 && getResourceType_(path) == REGULAR_FILE_TYPE_) {
+                extra_path = end < path.size() ? path_.substr(end) : "";
+                return(true);
+            }
+        }
+        end = path_.rfind('/',pos);
+        pos = path_.rfind('.',end);
+        
+    }
 
+    return(false);
+}
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
@@ -524,6 +553,19 @@ void    Response::applyMethod_()
         request_resource_type_intent_ = DIR_TYPE_;
     }
     Logger::log(LOG_DEBUG) << "target path: " << target_path_;
+
+    std::string extra_path;
+    std::string script_path;
+
+    if (hasCgiExtension_(extra_path,script_path,root)) {
+        Logger::log(LOG_TRACE) << "script path: " << script_path;
+        Logger::log(LOG_TRACE) << "extra path: " << extra_path;
+
+
+        Logger::log(LOG_TRACE) << "CGI ready to execute";
+    // init_data_cgi(HandleCgi cgi);
+        return ;
+}
 
     // - run the appropriate method
     //     - if `method`  == GET → apply **get handler**

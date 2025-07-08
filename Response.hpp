@@ -33,6 +33,7 @@ class Response
         const char* mime;
     };
 
+
     private:
         Response& operator=(const Response & rhs);
         
@@ -53,6 +54,7 @@ class Response
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
         void    applyMethod_();
+        bool hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root);
 
         void    handleGet();
         void    resourceRetrieval_();
