@@ -10,3 +10,9 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+#include "HandlerCgi.hpp"
+
+HandlerCgi::HandlerCgi(Request &request, CgiData &data)
+            : request_(request), cgi_data_(data)
+{
+}

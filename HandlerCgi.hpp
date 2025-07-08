@@ -34,7 +34,7 @@ class HandlerCgi
             std::string cgi_bin;
         };
         
-        HandlerCgi(Request &request, CgiData &data),;
+        HandlerCgi(Request &request, CgiData &data);
         ~HandlerCgi();
         void executeCgi();
         void initEnvCgi();
