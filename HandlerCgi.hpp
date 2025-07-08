@@ -45,10 +45,11 @@ class HandlerCgi
         HandlerCgi(const HandlerCgi& copy);
         HandlerCgi&  operator=(const HandlerCgi& rhs);
         
-        std::map <std::string,std::string> env_cgi_;
         Request &request_;
-        std::string stdout_cgi_;
         CgiData &cgi_data_;
+        
+        std::map <std::string,std::string> env_cgi_;
+        std::string stdout_cgi_;
 };
 
 
