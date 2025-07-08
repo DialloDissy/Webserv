@@ -18,6 +18,7 @@
 # include "Request.hpp"
 # include "ServerConf.hpp"
 # include "defs.hpp"
+# include "HandlerCgi.hpp"
 
 class Response
 {
@@ -54,7 +55,8 @@ class Response
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
         void    applyMethod_();
-        bool hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root);
+        bool    hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root, std::string& cgi_bin);
+        void    initDataCgi_(HandlerCgi::CgiData &cgi_data, std::string& script_path, std::string& extra_path, std::string &root, std::string& cgi_bin);
 
         void    handleGet();
         void    resourceRetrieval_();
@@ -92,6 +94,8 @@ class Response
         std::string                 host_;
         std::string                 path_;
         std::string                 query_;
+        int                         port_;
+        std::string                 ip_address_;
         
         // Server Conf Data
         int                                 server_index_;
@@ -100,7 +104,7 @@ class Response
         std::string                         location_route_;
         std::string                         target_path_;
 
-        // Response Data
+        // Response Dataext
         std::map<std::string, std::string>  header_fields_;
         std::string                         message_body_;
         ResourceType                        request_resource_type_intent_;

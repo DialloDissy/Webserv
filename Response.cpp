@@ -381,8 +381,9 @@ void    Response::routing_(int socket_fd)
     // int port = ntohs(addr.sin_port);
 
     // std::cout << "IP: " << ip_str << ", Port: " << port << std::endl;
-    int port = 80;
-    char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
+    port_ = 80;
+    // char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
+    ip_address_ = "127.0.0.1";
     (void)socket_fd;
 
     host_ = request_.getHost();
@@ -404,8 +405,8 @@ void    Response::routing_(int socket_fd)
     std::vector<int> server_blocks_indexes;
     for (size_t i = 0; i < confs_.size(); ++i)
     {
-        std::vector<unsigned int> list_ports = confs_[i].getPortByIPAdress(ip_str);
-        if (std::find(list_ports.begin(), list_ports.end(), port) != list_ports.end()) {
+        std::vector<unsigned int> list_ports = confs_[i].getPortByIPAdress(ip_address_);
+        if (std::find(list_ports.begin(), list_ports.end(), port_) != list_ports.end()) {
             server_blocks_indexes.push_back(i);
         }
     }
@@ -481,7 +482,7 @@ void    Response::routing_(int socket_fd)
     }
     
 }
-bool Response::hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root)
+bool Response::hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root, std::string& cgi_bin)
 {
     std::string ext;
     size_t  pos;
@@ -501,6 +502,7 @@ bool Response::hasCgiExtension_(std::string &extra_path,std::string &script_path
             std::string path = concatenateURL(root, script_path);
             if (::access(path.c_str(), F_OK) == 0 && getResourceType_(path) == REGULAR_FILE_TYPE_) {
                 extra_path = end < path.size() ? path_.substr(end) : "";
+                cgi_bin = location_->cgi.at(ext);
                 return(true);
             }
         }
@@ -511,6 +513,21 @@ bool Response::hasCgiExtension_(std::string &extra_path,std::string &script_path
 
     return(false);
 }
+void   Response::initDataCgi_(HandlerCgi::CgiData &cgi_data, std::string& script_path, std::string& extra_path, std::string &root, std::string& cgi_bin)
+{
+    cgi_data.method = method_;
+    cgi_data.host = host_;
+    cgi_data.ip_address = ip_address_;
+    cgi_data.path = path_;
+    cgi_data.root = root;
+    cgi_data.script_path = script_path;
+    cgi_data.extra_path =  extra_path;
+    cgi_data.query =  query_;
+    cgi_data.port = port_;
+    cgi_data.cgi_bin = cgi_bin;
+}
+
+
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
@@ -554,16 +571,19 @@ void    Response::applyMethod_()
     }
     Logger::log(LOG_DEBUG) << "target path: " << target_path_;
 
-    std::string extra_path;
-    std::string script_path;
+    std::string extra_path, script_path, cgi_bin;
 
-    if (hasCgiExtension_(extra_path,script_path,root)) {
+    if (hasCgiExtension_(extra_path,script_path,root, cgi_bin)) {
+        HandlerCgi::CgiData cgi_data;
+        initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
+        HandlerCgi  cgi(request_, cgi_data);
+        cgi.handleCgi();
+        // processCGIResponse_(cgi);
         Logger::log(LOG_TRACE) << "script path: " << script_path;
         Logger::log(LOG_TRACE) << "extra path: " << extra_path;
 
 
         Logger::log(LOG_TRACE) << "CGI ready to execute";
-    // init_data_cgi(HandleCgi cgi);
         return ;
 }
 
