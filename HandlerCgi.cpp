@@ -22,71 +22,70 @@ HandlerCgi::HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_c
 void HandlerCgi::initEnvCgi_()
 {
     static const std::string    excluded_header_field = \
-        "transfer-encoding:content-length:content-type:host";
-// CONTENT_LENGTH: Only for POST
-if (request_.getMethod() == "POST") {
-    {
-        std::string value;
-        request_.getHeaderField("Content-Type", value);
-        env_cgi_["CONTENT_TYPE"] = value;
+        "transfer-encoding:content-length:content-type:host:trailer";
+    // CONTENT_LENGTH: Only for POST
+    if (request_.getMethod() == "POST") {
+        {
+            std::string value;
+            request_.getHeaderField("Content-Type", value);
+            env_cgi_["CONTENT_TYPE"] = value;
+        }
+        {
+            std::ostringstream  value;
+            value << request_.getMessageBody().size();
+            env_cgi_["CONTENT_LENGTH"] = value.str();        
+        }
     }
-    {
-        std::ostringstream  value;
-        value << request_.getMessageBody().size();
-        env_cgi_["CONTENT_LENGTH"] = value.str();        
+
+    // GATEWAY_INTERFACE: Always
+    env_cgi_["GATEWAY_INTERFACE"] = "CGI/1.1";
+
+    // PATH_INFO: Always
+    env_cgi_["PATH_INFO"] = cgi_data_.extra_path;
+
+    // PATH_TRANSLATED: if PATH_INFO
+    if (!cgi_data_.extra_path.empty()) {
+        env_cgi_["PATH_TRANSLATED"] = concatenateURL(cgi_data_.root, cgi_data_.extra_path);
     }
-}
 
-// GATEWAY_INTERFACE: Always
-env_cgi_["GATEWAY_INTERFACE"] = "CGI/1.1";
+    // QUERY_STRING: Always
+    env_cgi_["QUERY_STRING"] = cgi_data_.query;
 
-// PATH_INFO: Always
-env_cgi_["PATH_INFO"] = cgi_data_.extra_path;
+    // REMOTE_ADDR: Always
+    env_cgi_["REMOTE_ADDR"] = cgi_data_.ip_address;
 
-// PATH_TRANSLATED: if PATH_INFO
-if (!cgi_data_.extra_path.empty()) {
-    env_cgi_["PATH_TRANSLATED"] = concatenateURL(cgi_data_.root, cgi_data_.extra_path);
-}
+    // REMOTE_HOST: Always (same as REMOTE_ADDR)
+    env_cgi_["REMOTE_HOST"] = cgi_data_.ip_address;
 
-// QUERY_STRING: Always
-env_cgi_["QUERY_STRING"] = cgi_data_.query;
+    // REQUEST_METHOD: Always
+    env_cgi_["REQUEST_METHOD"] = cgi_data_.method;
 
-// REMOTE_ADDR: Always
-env_cgi_["REMOTE_ADDR"] = cgi_data_.ip_address;
+    // SCRIPT_NAME: Always
+    env_cgi_["SCRIPT_NAME"] = cgi_data_.script_path;
 
-// REMOTE_HOST: Always (same as REMOTE_ADDR)
-env_cgi_["REMOTE_HOST"] = cgi_data_.ip_address;
+    // SERVER_NAME: Always
+    env_cgi_["SERVER_NAME"] = cgi_data_.host;
 
-// REQUEST_METHOD: Always
-env_cgi_["REQUEST_METHOD"] = cgi_data_.method;
+    // SERVER_PORT: Always
+    env_cgi_["SERVER_PORT"] = cgi_data_.port;
 
-// SCRIPT_NAME: Always
-env_cgi_["SCRIPT_NAME"] = cgi_data_.script_path;
+    // SERVER_PROTOCOL: Always
+    env_cgi_["SERVER_PROTOCOL"] = "HTTP/1.1";
 
-// SERVER_NAME: Always
-env_cgi_["SERVER_NAME"] = cgi_data_.host;
+    // SERVER_SOFTWARE: Always
+    env_cgi_["SERVER_SOFTWARE"] = "Webserv";
 
-// SERVER_PORT: Always
-env_cgi_["SERVER_PORT"] = cgi_data_.port;
+    const std::map<std::string,std::string>& request_header_fields_ = request_.getHeaderFieldMap();
+    for (std::map<std::string,std::string>::const_iterator it = request_header_fields_.begin(); it != request_header_fields_.end(); ++it) {
+        std::string key = getLowerStr(it->first);
+        std::string value = it->second;
 
-// SERVER_PROTOCOL: Always
-env_cgi_["SERVER_PROTOCOL"] = "HTTP/1.1";
-
-// SERVER_SOFTWARE: Always
-env_cgi_["SERVER_SOFTWARE"] = "Webserv";
-
-const std::map<std::string,std::string>& request_header_fields_ = request_.getHeaderFieldMap();
-for (std::map<std::string,std::string>::const_iterator it = request_header_fields_.begin(); it != request_header_fields_.end(); ++it) {
-    std::string key = getLowerStr(it->first);
-    std::string value = it->second;
-
-    if (excluded_header_field.find(key) == std::string::npos) {
-        key = "HTTP_" + getUpperStr(key);
-        key.replace(key.begin(), key.end(), '-', '_');
-        env_cgi_[key] = value;
+        if (excluded_header_field.find(key) == std::string::npos) {
+            key = "HTTP_" + getUpperStr(key);
+            key.replace(key.begin(), key.end(), '-', '_');
+            env_cgi_[key] = value;
+        }
     }
-}
-
 
 }
 static int	getExitStatus(int status)
@@ -97,6 +96,13 @@ static int	getExitStatus(int status)
 		return (128 + WTERMSIG(status));
     return -1;
 }
+
+// void cgiExecutionCleanup(pid, fd_in, fd_out, cgi_exited, write_done, read_done)
+// if !cgi_exited
+//      -> kill(pid, SIGKILL);
+//      -> waitpid(pid, NULL, 0);
+// if !write_done -> close(fd_in)
+// if !read_done -> close(fd_out)
 
 void HandlerCgi::executeCgi_()
 {
@@ -109,14 +115,15 @@ void HandlerCgi::executeCgi_()
         status_code_ = 500;
         return ;
     }
-    int fd_cgi[2];
+    int fd_cgi_out[2];
     
-    if (pipe(fd_cgi) != 0)
+    if (pipe(fd_cgi_out) != 0)
     {
         status_code_ = 500;
         return ;
     }
-    int pid = fork();
+    setNonBlocking(fd_cgi_out[0]);
+    pid_t pid = fork();
     if (pid < 0) {
         status_code_ = 500;
         return ;
@@ -135,41 +142,60 @@ void HandlerCgi::executeCgi_()
             ++i;
         }
         env[size_map] = NULL;
-        dup2(fd_cgi[1],STDOUT_FILENO);
-        close(fd_cgi[0]);
+        dup2(fd_cgi_out[1],STDOUT_FILENO);
+        close(fd_cgi_out[0]);
         execle(cgi_data_.cgi_bin.c_str(),script_filename_.c_str(),(char *)NULL,env);
         delete [] env;
         status_code_ = 500;
         return ;
-
-        
-        
-    }
+    
+        }
     else { // Parent process
-        close(fd_cgi[0]);
+        close(fd_cgi_out[1]);
         
-        char    read_buffer[1024] = {0};
-        int status;
-        while (true)
+        bool    read_done = false;
+        bool    cgi_exited = false;
+        while (!read_done || !cgi_exited)
         {
-            int pid_ret = waitpid(pid, &status, WNOHANG);
-            if(pid_ret == -1) {
-                status_code_ = 500;
-                // kill child
-                return ;
-            }
-            if (pid_ret == pid) {
-                int exit_status  = getExitStatus(status);
-                if (exit_status != 0) {
+            if (!cgi_exited) {
+                int status;
+                pid_t pid_ret = waitpid(pid, &status, WNOHANG);
+                if (pid_ret == -1) {
                     status_code_ = 500;
+                    // kill child ?
+                    // reap child (waitpid(pid, NULL, 0)) to avoid zombies
+                    // close fds
+                    // cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
                     return ;
                 }
-                break;
+                if (pid_ret == pid) {
+                    int exit_status  = getExitStatus(status);
+                    if (exit_status != 0) {
+                        status_code_ = 500;
+                        // close fds
+                        // cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
+                        return ;
+                    }
+                    cgi_exited = true;
+                }
             }
-            int bytes_written = write
-            int bytes_read = ::read(fd_cgi[0], read_buffer, 1024);
-            if (bytes_read >= 0) {
-                stdout_cgi_+= std::string(read_buffer, bytes_read);
+            // ssize_t bytes_written = write()
+            if (!read_done) {
+                char    read_buffer[4096];
+                ssize_t bytes_read = ::read(fd_cgi_out[0], read_buffer, sizeof(read_buffer));
+                if (bytes_read > 0) {
+                    stdout_cgi_+= std::string(read_buffer, bytes_read);
+                } else if (bytes_read == 0) {
+                    close(fd_cgi_out[0]);
+                    read_done = true;
+                } else {
+                    status_code_ = 500;
+                    // kill child if not exited 
+                    // reap child (waitpid(pid, NULL, 0)) to avoid zombies
+                    // close fds
+                    // cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
+                    return ;
+                }
             }
         }
     }

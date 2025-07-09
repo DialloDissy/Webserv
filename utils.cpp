@@ -4,6 +4,7 @@
 #include <vector>
 #include <sstream>
 #include <ctime>
+#include <fcntl.h>
 
 static bool isValidUriChar(unsigned char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -427,4 +428,9 @@ ResourceType getResourceType_(const std::string &path)
     else if (S_ISDIR(path_stat.st_mode))
         return DIR_TYPE_;
     return OTHER_TYPE_;
+}
+
+void    setNonBlocking(int fd)
+{
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
 }

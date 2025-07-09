@@ -32,6 +32,7 @@ typedef enum {
         NB_RESSOURCE_TYPE_
     }   ResourceType;
 ResourceType    getResourceType_(const std::string& path);
+void    setNonBlocking(int fd);
 
 
 template<typename T>
