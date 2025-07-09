@@ -39,12 +39,12 @@ class Response
         Response& operator=(const Response & rhs);
         
         typedef std::map<std::string, std::string>  HeaderValueMap;
-        typedef enum {
-            OTHER_TYPE_,
-            REGULAR_FILE_TYPE_,
-            DIR_TYPE_,
-            NB_RESSOURCE_TYPE_
-        }   ResourceType;
+        // typedef enum {
+        //     OTHER_TYPE_,
+        //     REGULAR_FILE_TYPE_,
+        //     DIR_TYPE_,
+        //     NB_RESSOURCE_TYPE_
+        // }   ResourceType;
         typedef enum {
             PARSE_STRICT_ = 1,
             PARSE_LENIENT_ = 0,
@@ -81,7 +81,7 @@ class Response
         const char* getMimeType2_(const std::string& ext);
         const char* getMimeExtension_(const std::string& mime_type);
 
-        ResourceType    getResourceType_(const std::string& path) const;
+        // ResourceType    getResourceType_(const std::string& path) const;
 
 
         HttpStatusCode&             status_code_;

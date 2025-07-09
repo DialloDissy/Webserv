@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 14:54:18 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/08 20:37:37 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/09 17:26:23 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,6 +16,9 @@
 # include <iostream>
 # include <map>
 #include "Request.hpp"
+# include "defs.hpp"
+#include <unistd.h>
+#include <sys/wait.h>
 
 class HandlerCgi
 {
@@ -34,23 +37,24 @@ class HandlerCgi
             std::string cgi_bin;
         };
         
-        HandlerCgi(Request &request, CgiData &data);
+        HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_code);
         ~HandlerCgi();
-        void executeCgi();
-        void initEnvCgi();
         void handleCgi();
         
-
-    private:
+        
+        private:
         HandlerCgi(const HandlerCgi& copy);
         HandlerCgi&  operator=(const HandlerCgi& rhs);
         
         Request &request_;
         CgiData &cgi_data_;
+        HttpStatusCode& status_code_;
         
         std::map <std::string,std::string> env_cgi_;
         std::string stdout_cgi_;
+        std::string script_filename_;
+        void initEnvCgi_();
+        void executeCgi_();
 };
-
 
 #endif

@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.hpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/03 00:56:12 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/07/09 15:13:01 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -44,6 +44,7 @@ class Request
         
         
         bool    getHeaderField(const std::string& field_name, std::string& field_value) {return (header_fields_.count(field_name) ? field_value = header_fields_[field_name], true : false); }
+        const std::map<std::string,std::string>&   getHeaderFieldMap() const { return header_fields_; };
         const std::string& getMessageBody() const { return message_body_; }
         const std::string& getMethod() const { return method_;}
         const std::string& getHttpVersion() const { return http_version_; }

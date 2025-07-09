@@ -417,3 +417,14 @@ bool containsNonASCIIChar(const std::string& s) {
     }
     return false;
 }
+
+ResourceType getResourceType_(const std::string &path)
+{
+    struct stat path_stat;
+    stat(path.c_str(), &path_stat);
+    if (S_ISREG(path_stat.st_mode))
+        return REGULAR_FILE_TYPE_;
+    else if (S_ISDIR(path_stat.st_mode))
+        return DIR_TYPE_;
+    return OTHER_TYPE_;
+}

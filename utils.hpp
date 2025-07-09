@@ -4,6 +4,8 @@
 #include <string>
 #include <sstream>
 #include <limits>
+#include <sys/types.h>
+#include <sys/stat.h>
 
 bool isValidURI(const std::string& uri);
 bool isTCharString(const std::string& s);
@@ -22,6 +24,15 @@ std::string generateTimestampFilename();
 bool isForbiddenHeaderFieldChar(const std::string &line);
 bool containsNonASCIIChar(const std::string& s);
 bool isPrintableChar(unsigned char c);
+
+typedef enum {
+        OTHER_TYPE_,
+        REGULAR_FILE_TYPE_,
+        DIR_TYPE_,
+        NB_RESSOURCE_TYPE_
+    }   ResourceType;
+ResourceType    getResourceType_(const std::string& path);
+
 
 template<typename T>
 bool extractHex(const std::string& hexString, T& result) {

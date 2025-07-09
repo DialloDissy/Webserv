@@ -576,7 +576,7 @@ void    Response::applyMethod_()
     if (hasCgiExtension_(extra_path,script_path,root, cgi_bin)) {
         HandlerCgi::CgiData cgi_data;
         initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
-        HandlerCgi  cgi(request_, cgi_data);
+        HandlerCgi  cgi(request_, cgi_data, status_code_);
         cgi.handleCgi();
         // processCGIResponse_(cgi);
         Logger::log(LOG_TRACE) << "script path: " << script_path;
@@ -631,16 +631,16 @@ std::string getCreationDate(const std::string& filename) {
     return std::string(buf);
 }
 
-Response::ResourceType Response::getResourceType_(const std::string &path) const
-{
-    struct stat path_stat;
-    stat(path.c_str(), &path_stat);
-    if (S_ISREG(path_stat.st_mode))
-        return REGULAR_FILE_TYPE_;
-    else if (S_ISDIR(path_stat.st_mode))
-        return DIR_TYPE_;
-    return OTHER_TYPE_;
-}
+// Response::ResourceType Response::getResourceType_(const std::string &path) const
+// {
+//     struct stat path_stat;
+//     stat(path.c_str(), &path_stat);
+//     if (S_ISREG(path_stat.st_mode))
+//         return REGULAR_FILE_TYPE_;
+//     else if (S_ISDIR(path_stat.st_mode))
+//         return DIR_TYPE_;
+//     return OTHER_TYPE_;
+// }
 
 void    Response::resourceRetrieval_() {
     Logger::log(LOG_TRACE) << "Ressource retrieval...";
