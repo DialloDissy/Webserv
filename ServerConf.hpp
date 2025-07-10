@@ -28,6 +28,7 @@
 # include <stdlib.h>
 # include <limits.h>
 # include <set>
+# include "defs.hpp"
 
 
 class ServerConf
@@ -89,7 +90,10 @@ class ServerConf
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
         const std::string&          getAllowedMethode() const { return allowed_methods_; }
+
         
+        typedef std::map<HttpStatusCode, std::string> ErrorPagesMap;
+        const ErrorPagesMap&    getErrorPagesMap() const { return error_pages_; }
         
         const LocationMap&  getLocations() const { return location_; }; 
         const std::string&  getRoot() const { return root_; };

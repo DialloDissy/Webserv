@@ -134,6 +134,27 @@ std::string read_file(const std::string& nom) {
     return (contenu);
 }
 
+// Returns the file size in bytes, or -1 if the file does not exist or is inaccessible.
+ssize_t getFileSizeInBytes(const std::string& filename)
+{
+    struct stat stat_buf;
+    int rc = stat(filename.c_str(), &stat_buf);
+    return rc == 0 ? stat_buf.st_size : -1;
+}
+
+bool    readFile(const std::string& path, std::string& content) {
+    std::ifstream file(path.c_str(), std::ios::binary);
+    if (!file) return false;
+
+    size_t size = getFileSizeInBytes(path);
+    content.resize(size);
+    file.read(&content[0], size);
+
+    file.close();
+
+    return (true);
+}
+
 std::string Response::getMimeType_(std::string &path)
 {
    static std::map<std::string, std::string> mimeTypes;
@@ -309,6 +330,15 @@ std::string Response::generateStatusLine(int code)
 
 std::string Response::generateErrorPage_()
 {
+    Logger::log(LOG_TRACE) << "generating error page...";
+    if (confs_[server_index_].getErrorPagesMap().count(status_code_)) {
+        std::string path = confs_[server_index_].getErrorPagesMap().at(status_code_);
+        path = concatenateURL(confs_[server_index_].getRoot(), path);
+        std::string content;
+        if (::access(path.c_str(), F_OK | R_OK) == 0 && readFile(path, content)) {
+            return content;
+        }
+    }
     std::ostringstream oss;
     oss << "<html>\n"
         << "<head><title>" << status_code_ << " " << ServerConf::getStatusReason(status_code_) << "</title></head>\n"
@@ -605,14 +635,6 @@ void    Response::applyMethod_()
         handleDelete();
     }
 
-}
-
-// Returns the file size in bytes, or -1 if the file does not exist or is inaccessible.
-ssize_t getFileSizeInBytes(const std::string& filename)
-{
-    struct stat stat_buf;
-    int rc = stat(filename.c_str(), &stat_buf);
-    return rc == 0 ? stat_buf.st_size : -1;
 }
 
 std::string getCreationDate(const std::string& filename) {
