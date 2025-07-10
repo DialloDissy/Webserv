@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 20:29:02 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/09 18:55:13 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/10 16:13:47 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -97,12 +97,17 @@ static int	getExitStatus(int status)
     return -1;
 }
 
-// void cgiExecutionCleanup(pid, fd_in, fd_out, cgi_exited, write_done, read_done)
-// if !cgi_exited
-//      -> kill(pid, SIGKILL);
-//      -> waitpid(pid, NULL, 0);
-// if !write_done -> close(fd_in)
-// if !read_done -> close(fd_out)
+void    cgiExecutionCleanup(pid_t pid, int fd_in, int fd_out, bool cgi_exited, bool write_done, bool read_done)
+{
+    if (!cgi_exited) {
+        kill(pid, SIGKILL);
+        waitpid(pid, NULL, 0);
+    }
+    if (!write_done)
+        close(fd_in);
+    if (!read_done)
+        close(fd_out);
+}
 
 void HandlerCgi::executeCgi_()
 {
@@ -123,6 +128,18 @@ void HandlerCgi::executeCgi_()
         return ;
     }
     setNonBlocking(fd_cgi_out[0]);
+    
+    int fd_cgi_in[2];
+    if (cgi_data_.method == "POST") {
+        
+        if (pipe(fd_cgi_in) != 0)
+        {
+            status_code_ = 500;
+            return ;
+        }
+        setNonBlocking(fd_cgi_in[1]);
+    }
+    
     pid_t pid = fork();
     if (pid < 0) {
         status_code_ = 500;
@@ -130,6 +147,10 @@ void HandlerCgi::executeCgi_()
     }
     if (pid == 0) // Child process
     {
+        close(fd_cgi_out[0]);
+        if (cgi_data_.method == "POST") {
+            close(fd_cgi_in[1]);
+        }
         size_t size_map =  env_cgi_.size();
         char **env = new char*[size_map + 1];
         size_t  i = 0;
@@ -143,7 +164,6 @@ void HandlerCgi::executeCgi_()
         }
         env[size_map] = NULL;
         dup2(fd_cgi_out[1],STDOUT_FILENO);
-        close(fd_cgi_out[0]);
         execle(cgi_data_.cgi_bin.c_str(),script_filename_.c_str(),(char *)NULL,env);
         delete [] env;
         status_code_ = 500;
@@ -152,34 +172,51 @@ void HandlerCgi::executeCgi_()
         }
     else { // Parent process
         close(fd_cgi_out[1]);
-        
+        if (cgi_data_.method == "POST") {
+            close(fd_cgi_in[0]);
+        }        
+        std::string write_buffer;
+        size_t      start = 0;
         bool    read_done = false;
+        bool    write_done = cgi_data_.method == "POST" ? false : true;
         bool    cgi_exited = false;
-        while (!read_done || !cgi_exited)
+        while (!read_done || !write_done || !cgi_exited)
         {
             if (!cgi_exited) {
                 int status;
                 pid_t pid_ret = waitpid(pid, &status, WNOHANG);
                 if (pid_ret == -1) {
                     status_code_ = 500;
-                    // kill child ?
-                    // reap child (waitpid(pid, NULL, 0)) to avoid zombies
-                    // close fds
-                    // cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
+                    cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
                     return ;
                 }
                 if (pid_ret == pid) {
                     int exit_status  = getExitStatus(status);
                     if (exit_status != 0) {
                         status_code_ = 500;
-                        // close fds
-                        // cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
+                        cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
                         return ;
                     }
                     cgi_exited = true;
                 }
             }
-            // ssize_t bytes_written = write()
+            if (!write_done) {                
+                if (write_buffer.empty()) {
+                    write_buffer = request_.getMessageBody().substr(start, 4096);
+                }
+                ssize_t bytes_written = ::write(fd_cgi_in[1], write_buffer.c_str(), write_buffer.size());
+                if (bytes_written > 0) {
+                    write_buffer.erase(0, bytes_written);
+                    start += bytes_written;
+                } else if (start >= request_.getMessageBody().size()) {
+                    close(fd_cgi_in[1]);
+                    write_done = true;
+                } else {
+                    status_code_ = 500;
+                    cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
+                    return ;
+                }
+            }
             if (!read_done) {
                 char    read_buffer[4096];
                 ssize_t bytes_read = ::read(fd_cgi_out[0], read_buffer, sizeof(read_buffer));
@@ -190,10 +227,7 @@ void HandlerCgi::executeCgi_()
                     read_done = true;
                 } else {
                     status_code_ = 500;
-                    // kill child if not exited 
-                    // reap child (waitpid(pid, NULL, 0)) to avoid zombies
-                    // close fds
-                    // cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
+                    cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
                     return ;
                 }
             }
