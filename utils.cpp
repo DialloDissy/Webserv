@@ -77,8 +77,9 @@ bool wholeWordMatch(const std::string& list, const std::string& word)
     std::istringstream iss(list);
     std::string token;
     while (iss >> token) {
-        if (token == word)
+        if (caseInsensitiveEquality(token, word)) {
             return true;
+        }
     }
     return false;
 }
