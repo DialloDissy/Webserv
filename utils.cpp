@@ -434,3 +434,10 @@ void    setNonBlocking(int fd)
 {
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
 }
+
+bool caseInsensitiveEquality(std::string s1, std::string s2)
+{
+    lowerStr(s1);
+    lowerStr(s2);
+    return (s1 == s2);
+}

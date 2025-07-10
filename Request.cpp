@@ -24,7 +24,8 @@ const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
 const char*  Request::OWS_ = " \t";
 const char*  Request::CRLF_ = "^\n";
-const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
+const char* Request::TRANSFER_ENCODING_FIELDNAME = "Transfer-Encoding";
+const char* Request::HOST_FIELDNAME = "Host";
 const char* Request::CHUNKED_= "chunked";
 const std::string Request::array_header_fields_[] = 
 {
@@ -42,7 +43,7 @@ const std::string Request::array_header_fields_[] =
     "If-None-Match",
     "Proxy-Authenticate",
     "Trailer",
-    TRANSFER_ENCODING_,
+    TRANSFER_ENCODING_FIELDNAME,
     "Upgrade",
     "Vary",
     "Via",
@@ -184,12 +185,12 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
     word = countWords(second_string);
     if(word == 0)
         return(true);
-    if(first_string == "Host")
+    if(caseInsensitiveEquality(first_string, Request::HOST_FIELDNAME))
         if(word != 1)
             return(false);
     for (size_t i = 0; i < size; ++i)
     {
-        if (array_fields[i] == first_string)
+        if (caseInsensitiveEquality(array_fields[i], first_string))
         {
             if(!handleComma(second_string))
             return(false);
@@ -221,7 +222,7 @@ static bool parseFirstString(std::string &first_string,std::string line,int pos_
             last_occ++;
         i++;
     }
-    first_string = line.substr(first_occ,last_occ);
+    first_string = getLowerStr(line.substr(first_occ,last_occ));
     
     return(true);
 }
@@ -239,12 +240,12 @@ bool Request::parseHeaderFields_()
             return(false);
         else
         {
-            if (header_fields_.count("Host") && host_.empty()) {
-                std::string value = trim(header_fields_["Host"], OWS_);
+            if (header_fields_.count(HOST_FIELDNAME) && host_.empty()) {
+                std::string value = trim(header_fields_[HOST_FIELDNAME], OWS_);
                 size_t  end_host = value.find(':');
                 host_ = value.substr(0, end_host);
             }
-            if (!header_fields_.count("Host") || !isValidHTTPHost(host_)) {
+            if (!header_fields_.count(HOST_FIELDNAME) || !isValidHTTPHost(host_)) {
                 return false;
             }
             parse_status_ = BODY_;
@@ -723,7 +724,7 @@ bool    Request::parseBodyChunkFinalRoutine_(int& status) {
 }
 
 bool Request::parseTransferEncoding_(int& status) {
-    std::string raw = header_fields_[TRANSFER_ENCODING_];
+    std::string raw = header_fields_[TRANSFER_ENCODING_FIELDNAME];
     std::istringstream iss(raw);
     std::string token;
     int count = 0;

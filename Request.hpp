@@ -54,7 +54,8 @@ class Request
         bool testRequest(int socket_fd);
         
         
-        
+        static const char*  TRANSFER_ENCODING_FIELDNAME;
+        static const char*  HOST_FIELDNAME;
         
         
     private:
@@ -124,7 +125,6 @@ class Request
         
         static const char* OWS_;
         static const char* CRLF_;
-        static const char*  TRANSFER_ENCODING_;
         static const char*  CHUNKED_;
 };
     

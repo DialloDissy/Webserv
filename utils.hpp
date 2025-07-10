@@ -24,6 +24,8 @@ std::string generateTimestampFilename();
 bool isForbiddenHeaderFieldChar(const std::string &line);
 bool containsNonASCIIChar(const std::string& s);
 bool isPrintableChar(unsigned char c);
+void    setNonBlocking(int fd);
+bool caseInsensitiveEquality(std::string s1, std::string s2);
 
 typedef enum {
         OTHER_TYPE_,
@@ -32,7 +34,6 @@ typedef enum {
         NB_RESSOURCE_TYPE_
     }   ResourceType;
 ResourceType    getResourceType_(const std::string& path);
-void    setNonBlocking(int fd);
 
 
 template<typename T>
