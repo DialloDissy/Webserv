@@ -444,7 +444,6 @@ void ServerConf::handleServerName_(std::string line)
     std::istringstream iss(line);
     std::string chunk;
     int i = 0;
-    int countword = 0;
 
     while(getline(iss,chunk,':'))
     {
