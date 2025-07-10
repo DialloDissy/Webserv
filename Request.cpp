@@ -97,31 +97,31 @@ Request::Request(const Request &other):
 // }
 
 // WARN - percentage encoded not accepted because no UTF8 handling
-static bool isValidHTTPHost(const std::string& s) {
-    static const std::string unreserved_non_alnum  = "-._~";
-    static const std::string hex_digit = "0123456789ABCDEFabcdef";
-    static const std::string sub_delims = "!$&'()*+,;=";
+// static bool isValidHTTPHost(const std::string& s) {
+//     static const std::string unreserved_non_alnum  = "-._~";
+//     static const std::string hex_digit = "0123456789ABCDEFabcdef";
+//     static const std::string sub_delims = "!$&'()*+,;=";
 
-    if (s.empty()) {
-        return false;
-    }
+//     if (s.empty()) {
+//         return false;
+//     }
 
-    Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
-    Logger::log(LOG_TRACE) << "s: " << s;
-    for (size_t i = 0; i < s.size(); ++i) {
-        char c = s[i];
-        if (
-            !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
-            sub_delims.find(c) == std::string::npos
-        ) {
-            Logger::log(LOG_TRACE) << "returned false on index " << i;
-            Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
-            return false;
-        }
-    }
-    Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
-    return true;
-}
+//     Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
+//     Logger::log(LOG_TRACE) << "s: " << s;
+//     for (size_t i = 0; i < s.size(); ++i) {
+//         char c = s[i];
+//         if (
+//             !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
+//             sub_delims.find(c) == std::string::npos
+//         ) {
+//             Logger::log(LOG_TRACE) << "returned false on index " << i;
+//             Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+//             return false;
+//         }
+//     }
+//     Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+//     return true;
+// }
 
 static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
