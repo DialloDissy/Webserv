@@ -56,6 +56,9 @@ class Request
         
         static const char*  TRANSFER_ENCODING_FIELDNAME;
         static const char*  HOST_FIELDNAME;
+        static const char*  CONTENT_LENGTH_FIELDNAME;
+        static const char*  CONTENT_TYPE_FIELDNAME;
+        static const char*  TRAILER_FIELDNAME;
         
         
     private:

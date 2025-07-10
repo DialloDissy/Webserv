@@ -1181,7 +1181,7 @@ void    Response::handlePost() {
         return ;
     }
     std::string content_type_raw_value;
-    if (!request_.getHeaderField("Content-Type", content_type_raw_value)) {
+    if (!request_.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, content_type_raw_value)) {
         status_code_ = 400;
         Logger::log(LOG_WARN) << "No Content-type header field.";
         return ;

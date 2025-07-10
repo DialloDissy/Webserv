@@ -24,8 +24,11 @@ const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
 const char*  Request::OWS_ = " \t";
 const char*  Request::CRLF_ = "^\n";
-const char* Request::TRANSFER_ENCODING_FIELDNAME = "Transfer-Encoding";
-const char* Request::HOST_FIELDNAME = "Host";
+const char* Request::TRANSFER_ENCODING_FIELDNAME = "transfer-encoding";
+const char* Request::HOST_FIELDNAME = "host";
+const char* Request::CONTENT_LENGTH_FIELDNAME = "content-length";
+const char* Request::CONTENT_TYPE_FIELDNAME = "content-type";
+const char* Request::TRAILER_FIELDNAME = "trailer";
 const char* Request::CHUNKED_= "chunked";
 const std::string Request::array_header_fields_[] = 
 {
@@ -548,15 +551,15 @@ bool Request::parseRequestLine_()
 
 int Request::parseBody_()
 {
-	if (header_fields_.count("Transfer-Encoding")
-        && header_fields_.count("Content-Length")) {
+	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
+        && header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
 		return ERROR_;
 	}
-	if (header_fields_.count("Transfer-Encoding")) {
+	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)) {
 		return getBodyByTransferEncoding_();
 	}
-	if (!header_fields_.count("Transfer-Encoding")
-        && !header_fields_.count("Content-Length")) {
+	if (!header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
+        && !header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
         return parse_status_ = DONE_;
     }
     return getBodyByContentLength_();
@@ -670,9 +673,8 @@ bool Request::isAllowedTrailerHeader_(const std::string& line) {
     std::istringstream  iss(line);
     std::string name;
     getline(iss, name, ':');
-    name = getLowerStr(name);
     for (size_t i = 0; i < n; ++i) {
-        if (name == forbidden[i]) {
+        if (caseInsensitiveEquality(name, forbidden[i])) {
             return false;  // not allowed in a trailer
         }
     }
@@ -715,10 +717,10 @@ bool    Request::parseBodyChunkTrailer_(int& status)
 bool    Request::parseBodyChunkFinalRoutine_(int& status) {
     //─── STEP 4: Finalize ──────────────────────────────────
     // set Content-Length and clean up TE/Trailer headers
-    header_fields_["Content-Length"] =  nbrToStr(message_body_.length());
-    header_fields_["Transfer-Encoding"].clear();
+    header_fields_[CONTENT_LENGTH_FIELDNAME] =  nbrToStr(message_body_.length());
+    header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
     // We could check message body integrety by checking if header field listed in Trailer are present
-    header_fields_.erase("Trailer");
+    header_fields_.erase(TRAILER_FIELDNAME);
 
     return status = DONE_, true;
 }
@@ -798,7 +800,7 @@ int Request::getBodyByContentLength_()
     int buffer_length = 0;
     if(byte_needed_ == 0)
     {
-        byte_needed_ = stringToInt(header_fields_["Content-Length"]);
+        byte_needed_ = stringToInt(header_fields_[CONTENT_LENGTH_FIELDNAME]);
         if(byte_needed_ < 0 || byte_needed_ > ServerConf::MAX_BODY_SIZE)
             return(0);
     }
