@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/03 01:11:11 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/07/10 21:07:20 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -455,7 +455,7 @@ static bool    parseAbsoluteFormURI(const std::string& request_target, std::stri
         }
     }
     if (end_hier < request_target.size()) {
-        size_t start_query = end_hier;
+        size_t start_query = end_hier + 1;
         size_t end_query = request_target.find('#');
         query = request_target.substr(start_query, end_query - start_query);
         if (!isValidURI(query)) {
@@ -474,7 +474,7 @@ static bool    parseOriginFormURI(const std::string& request_target, std::string
         return false;
     }
     if (end_path < request_target.size()) {
-        size_t start_query = end_path;
+        size_t start_query = end_path + 1;
         size_t end_query = request_target.find('#');
         query = request_target.substr(start_query, end_query - start_query);
         if (!isValidURI(query)) {

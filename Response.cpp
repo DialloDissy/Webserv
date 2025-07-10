@@ -577,13 +577,13 @@ void    Response::applyMethod_()
         HandlerCgi::CgiData cgi_data;
         initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
         HandlerCgi  cgi(request_, cgi_data, status_code_);
+        Logger::log(LOG_TRACE) << "CGI ready to execute";
         cgi.handleCgi();
         // processCGIResponse_(cgi);
         Logger::log(LOG_TRACE) << "script path: " << script_path;
         Logger::log(LOG_TRACE) << "extra path: " << extra_path;
 
 
-        Logger::log(LOG_TRACE) << "CGI ready to execute";
         return ;
 }
 
