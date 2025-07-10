@@ -16,7 +16,6 @@
 HandlerCgi::HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_code)
             : request_(request), cgi_data_(data), status_code_(status_code)
 {
-    
 }
 
 HandlerCgi::~HandlerCgi()

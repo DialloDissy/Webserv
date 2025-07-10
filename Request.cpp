@@ -208,24 +208,26 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
 
 static bool parseFirstString(std::string &first_string,std::string line,int pos_separator)
 {
-    int word = 0;
-    int i = 0;
-    int last_occ = 0;
-    int first_occ = 0;
-    first_string = line.substr(i,pos_separator);
-    word = countWords(first_string);
-    if(word != 1)
+    // int word = 0;
+    // int i = 0;
+    // int last_occ = 0;
+    // int first_occ = 0;
+    first_string = getLowerStr(line.substr(0,pos_separator));
+    if (!isTCharString(first_string))
         return false;
-    while(isspace(first_string[i]))
-        i++;
-    first_occ = i;
-    while(first_string[i])
-    {
-        if(!isspace(first_string[i]))
-            last_occ++;
-        i++;
-    }
-    first_string = getLowerStr(line.substr(first_occ,last_occ));
+    // word = countWords(first_string);
+    // if(word != 1)
+    //     return false;
+    // while(isspace(first_string[i]))
+    //     i++;
+    // first_occ = i;
+    // while(first_string[i])
+    // {
+    //     if(!isspace(first_string[i]))
+    //         last_occ++;
+    //     i++;
+    // }
+    // first_string = getLowerStr(line.substr(first_occ,last_occ));
     
     return(true);
 }
