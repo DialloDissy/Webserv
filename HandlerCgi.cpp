@@ -14,10 +14,18 @@
 #include "utils.hpp"
 #include "Logger.hpp"
 #include <sys/select.h>
-#include <ctime>
 
-HandlerCgi::HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_code)
-            : request_(request), cgi_data_(data), status_code_(status_code)
+const time_t HandlerCgi::TIMEOUT_SECONDS_ = 10;
+
+
+HandlerCgi::HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_code): request_(request),
+            cgi_data_(data),
+            status_code_(status_code),
+            post_request_(request.getMethod() == "POST"),
+            read_done_(false),
+            write_done_(!post_request_),
+            cgi_exited_(false),
+            pid_(-1)
 {
 }
 
@@ -110,16 +118,16 @@ static int	getExitStatus(int status)
     return -1;
 }
 
-void    cgiExecutionCleanup(pid_t pid, int fd_in, int fd_out, bool cgi_exited, bool write_done, bool read_done)
+void    HandlerCgi::cgiExecutionCleanup_()
 {
-    if (!cgi_exited) {
-        kill(pid, SIGKILL);
-        waitpid(pid, NULL, 0);
+    if (!cgi_exited_) {
+        kill(pid_, SIGKILL);
+        waitpid(pid_, NULL, 0);
     }
-    if (!write_done)
-        close(fd_in);
-    if (!read_done)
-        close(fd_out);
+    if (!write_done_)
+        close(writing_pipe[1]);
+    if (!read_done_)
+        close(reading_pipe_[0]);
 }
 
 
@@ -129,212 +137,216 @@ void HandlerCgi::parseStdoutCgi_(){
 
 
 
-
-void HandlerCgi::executeCgi_()
+void    HandlerCgi::childProcess_()
 {
-    Logger::log(LOG_TRACE) << "call executeCGI()";
+    close(reading_pipe_[0]);
+    if (post_request_) {
+        close(writing_pipe[1]);
+    }
+    if (dup2(reading_pipe_[1],STDOUT_FILENO) == -1) {
+        status_code_ = 500;
+        Logger::log(LOG_ERROR) << "Error dup2 fd_cgi_out";
+        return ;
+    }
+    close(reading_pipe_[1]);
+    if (post_request_) {
+        if (dup2(writing_pipe[0],STDIN_FILENO) == -1) {
+            status_code_ = 500;
+            Logger::log(LOG_ERROR) << "Error dup2 fd_cgi_in";
+            return ;
+        }
+        close(reading_pipe_[0]);
+    }
+    size_t size_map =  env_cgi_.size();
+    char **env = new char*[size_map + 1];
+    size_t  i = 0;
+    for (std::map<std::string,std::string>::const_iterator it = env_cgi_.begin(); it != env_cgi_.end(); ++it) {
+        std::string value;
+
+        value = it->first + "=" + it->second;
+        env[i] = new char[value.size() + 1];
+        ::strcpy(env[i], value.c_str());
+        ++i;
+    }
+    env[size_map] = NULL;
+    std::cerr << "query string [env_cgi]: " << env_cgi_["QUERY_STRING"] << std::endl;
+    for (size_t j = 0; j < size_map; ++j) {
+        std::cerr << "env[" << j << "]: " << env[j] << std::endl;
+    }
+    execle(cgi_data_.cgi_bin.c_str(), cgi_data_.cgi_bin.c_str(), script_filename_.c_str(),(char *)NULL,env);
+    for (size_t i = 0; i < size_map; ++i){
+        delete env[i];
+    }
+    delete [] env;
+    status_code_ = 500;
+    Logger::log(LOG_ERROR) << "Error execle";
+}
+
+void    HandlerCgi::checkCgiExecution_()
+{
+    int status;
+    pid_t pid_ret = waitpid(pid_, &status, WNOHANG);
+    if (pid_ret == -1) {
+        status_code_ = 500;
+        Logger::log(LOG_ERROR) << "waitpid error";
+        cgiExecutionCleanup_();
+        return ;
+    }
+    if (pid_ret == pid_) {
+        int exit_status  = getExitStatus(status);
+        if (exit_status != 0) {
+            status_code_ = 500;
+            Logger::log(LOG_ERROR) << "script cgi did not returned with 0 code";
+            cgiExecutionCleanup_();
+            return ;
+        }
+        cgi_exited_ = true;
+    }
+}
+
+void    HandlerCgi::writeToCgiInput_(size_t& start, std::string& buffer)
+{
+    Logger::log(LOG_TRACE) << "writing >> CGI";
+    // Écrire dans le pipe
+    if (buffer.empty()) {
+        size_t remaining = request_.getMessageBody().size() - start;
+        size_t chunk_size = std::min(remaining, static_cast<size_t>(4096));
+        buffer = request_.getMessageBody().substr(start, chunk_size);
+    }
+    if (!buffer.empty()) {
+        ssize_t bytes_written = ::write(writing_pipe[1], buffer.c_str(), buffer.size());
+        if (bytes_written > 0) {
+            Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
+            buffer.erase(0, bytes_written);
+            start += bytes_written;
+        }
+    }
+    if (start >= request_.getMessageBody().size()) {
+        close(writing_pipe[1]);
+        write_done_ = true;
+    }
+}
+
+void    HandlerCgi::readCgiOutput_()
+{
+    char    read_buffer[BUFFER_SIZE_];
+    ssize_t bytes_read = ::read(reading_pipe_[0], read_buffer, sizeof(read_buffer));
+    if (bytes_read > 0) {
+        stdout_cgi_+= std::string(read_buffer, bytes_read);
+    } else if (bytes_read == 0) {
+        close(reading_pipe_[0]);
+        read_done_ = true;
+    }
+}
+
+void    HandlerCgi::parentProcess_()
+{
+    close(reading_pipe_[1]); // close ecriture pipe sortie cgi
+    if (post_request_) {
+        close(writing_pipe[0]); // close lecture pipe entree cgi
+    }
+
+    std::string write_buffer;
+    size_t      start = 0;
+        
+    time_t start_time = time(NULL);
+        
+    while (!read_done_ || !write_done_ || !cgi_exited_)
+    {
+        if (std::difftime(std::time(0), start_time) > TIMEOUT_SECONDS_)
+        {
+            status_code_ = 504; // Gateway Timeout
+            Logger::log(LOG_ERROR) << "CGI execution timed out after " << TIMEOUT_SECONDS_ << " seconds";
+            cgiExecutionCleanup_();
+            return;
+        }
+    
+        // Préparer select() pour les opérations I/O
+        fd_set read_fds, write_fds;
+        int max_fd = !post_request_ ? reading_pipe_[0] : std::max(writing_pipe[1], reading_pipe_[0]);
+        
+        FD_ZERO(&read_fds);
+        FD_ZERO(&write_fds);
+        
+        // Ajouter descripteurs selon besoins
+        if (!read_done_)
+            FD_SET(reading_pipe_[0], &read_fds);
+        if (!write_done_ && start < request_.getMessageBody().size())
+            FD_SET(writing_pipe[1], &write_fds);
+
+            
+        // Timeout court pour select() (100ms)
+        struct timeval tv;
+        tv.tv_sec = 0;
+        tv.tv_usec = 100000;
+        
+        // Attendre événements ou timeout court
+        int ready = select(max_fd + 1, &read_fds, &write_fds, NULL, &tv);
+        
+        // Vérifier si le processus a terminé...     
+        if (!cgi_exited_) {
+            checkCgiExecution_();
+        }
+        
+        // Traiter lecture/écriture seulement si select() a indiqué qu'ils sont prêts
+        if (ready > 0) {
+            if (!write_done_ && FD_ISSET(writing_pipe[1], &write_fds)) {
+                writeToCgiInput_(start, write_buffer);
+            }
+            if (!read_done_ && FD_ISSET(reading_pipe_[0], &read_fds)) {
+                readCgiOutput_();
+            }
+        }
+    }
+}
+
+bool    HandlerCgi::cgiExecutionSetup_() {
     script_filename_ = concatenateURL(cgi_data_.root, cgi_data_.script_path);
     if (::access(script_filename_.c_str(), R_OK) != 0) {
         status_code_ = 403;
-        return ;
+        return false;
     }
     if (::access(cgi_data_.cgi_bin.c_str(), F_OK | X_OK) != 0 || getResourceType_(cgi_data_.cgi_bin) != REGULAR_FILE_TYPE_) {
         status_code_ = 500;
         Logger::log(LOG_ERROR) << "binary doesn't exist or not executable or not a file";
-        return ;
+        return false;
     }
-    int fd_cgi_out[2];
     
-    if (pipe(fd_cgi_out) < 0)
+    if (pipe(reading_pipe_) < 0)
     {
         status_code_ = 500;
         Logger::log(LOG_ERROR) << "Pipe cgi out error";
-        return ;
+        return false;
     }
-    setNonBlocking(fd_cgi_out[0]);
+    setNonBlocking(reading_pipe_[0]);
     
-    int fd_cgi_in[2];
-    if (cgi_data_.method == "POST") {
-        
-        if (pipe(fd_cgi_in) < 0)
-        {
+    if (post_request_) {
+        if (pipe(writing_pipe) < 0) {
             status_code_ = 500;
             Logger::log(LOG_ERROR) << "Pipe cgi in error";
-            return ;
+            return false;
         }
-        setNonBlocking(fd_cgi_in[1]);
+        setNonBlocking(writing_pipe[1]);
     }
-    
-    pid_t pid = fork();
-    if (pid < 0) {
+    return true;
+}
+
+void HandlerCgi::executeCgi_()
+{
+    Logger::log(LOG_TRACE) << "call executeCGI()";
+    if (!cgiExecutionSetup_()) {
+        return ;
+    }
+    pid_ = fork();
+    if (pid_ < 0) {
         status_code_ = 500;
         Logger::log(LOG_ERROR) << "Fork error";
         return ;
     }
-    if (pid == 0) // Child process
-    {
-        close(fd_cgi_out[0]);
-        if (cgi_data_.method == "POST") {
-            close(fd_cgi_in[1]);
-        }
-        if (dup2(fd_cgi_out[1],STDOUT_FILENO) == -1)
-        {
-            status_code_ = 500;
-            Logger::log(LOG_ERROR) << "Error dup2 fd_cgi_out";
-            return ;
-        }
-        close(fd_cgi_out[1]);
-        if (cgi_data_.method == "POST") {
-            if (dup2(fd_cgi_in[0],STDIN_FILENO) == -1) {
-                status_code_ = 500;
-                Logger::log(LOG_ERROR) << "Error dup2 fd_cgi_in";
-                return ;
-            }
-            close(fd_cgi_out[0]);
-        }
-        size_t size_map =  env_cgi_.size();
-        char **env = new char*[size_map + 1];
-        size_t  i = 0;
-        for (std::map<std::string,std::string>::const_iterator it = env_cgi_.begin(); it != env_cgi_.end(); ++it) {
-            std::string value;
-
-            value = it->first + "=" + it->second;
-            env[i] = new char[value.size() + 1];
-            ::strcpy(env[i], value.c_str());
-            ++i;
-        }
-        env[size_map] = NULL;
-        std::cerr << "query string [env_cgi]: " << env_cgi_["QUERY_STRING"] << std::endl;
-        for (size_t j = 0; j < size_map; ++j) {
-            std::cerr << "env[" << j << "]: " << env[j] << std::endl;
-        }
-        execle(cgi_data_.cgi_bin.c_str(), cgi_data_.cgi_bin.c_str(), script_filename_.c_str(),(char *)NULL,env);
-        for (size_t i = 0; i < size_map; ++i){
-            delete env[i];
-        }
-        delete [] env;
-        status_code_ = 500;
-        Logger::log(LOG_ERROR) << "Error execle";
-        return ;
-    
-        }
-    else { // Parent process
-        close(fd_cgi_out[1]); // close ecriture pipe sortie cgi
-        if (cgi_data_.method == "POST") {
-            close(fd_cgi_in[0]); // close lecture pipe entree cgi
-        }        
-        std::string write_buffer;
-        size_t      start = 0;
-        bool    read_done = false;
-        bool    write_done = cgi_data_.method == "POST" ? false : true;
-        bool    cgi_exited = false;
-        
-        time_t start_time = time(NULL);
-        const time_t timeout_seconds = 10; // 10 secondes de timeout global
-
-        Logger::log(LOG_TRACE) << "write_done: " << write_done;
-        
-        while (!read_done || !write_done || !cgi_exited)
-        {
-            if (std::difftime(std::time(0), start_time) > timeout_seconds)
-            {
-                status_code_ = 504; // Gateway Timeout
-                Logger::log(LOG_ERROR) << "CGI execution timed out after " << timeout_seconds << " seconds";
-                cgiExecutionCleanup(pid, fd_cgi_in[1], fd_cgi_out[0], cgi_exited, write_done, read_done);
-                return;
-            }
-        
-            // Préparer select() pour les opérations I/O
-            fd_set read_fds, write_fds;
-            struct timeval tv;
-            int max_fd = fd_cgi_out[0];
-            if (cgi_data_.method == "POST") {
-                max_fd = std::max(fd_cgi_in[1], fd_cgi_out[0]);
-            }
-            
-            FD_ZERO(&read_fds);
-            FD_ZERO(&write_fds);
-            
-            // Ajouter descripteurs selon besoins
-            if (!read_done)
-                FD_SET(fd_cgi_out[0], &read_fds);
-            if (!write_done && start < request_.getMessageBody().size())
-                FD_SET(fd_cgi_in[1], &write_fds);
-
-               
-            // Timeout court pour select() (100ms)
-            tv.tv_sec = 0;
-            tv.tv_usec = 100000;
-            
-            // Attendre événements ou timeout court
-            int ready = select(max_fd + 1, &read_fds, &write_fds, NULL, &tv);
-            
-            // Vérifier si le processus a terminé...     
-            if (!cgi_exited) {
-                int status;
-                pid_t pid_ret = waitpid(pid, &status, WNOHANG);
-                if (pid_ret == -1) {
-                    status_code_ = 500;
-                    Logger::log(LOG_ERROR) << "waitpid error";
-                    cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
-                    return ;
-                }
-                if (pid_ret == pid) {
-                    int exit_status  = getExitStatus(status);
-                    if (exit_status != 0) {
-                        status_code_ = 500;
-                        Logger::log(LOG_ERROR) << "script cgi did not returned with 0 code";
-                        cgiExecutionCleanup(pid, fd_cgi_in[0], fd_cgi_out[1], cgi_exited, write_done, read_done);
-                        return ;
-                    }
-                    cgi_exited = true;
-                }
-            }
-
-            
-            // Traiter lecture/écriture seulement si select() a indiqué qu'ils sont prêts
-            if (ready > 0) {
-                  if (!write_done && FD_ISSET(fd_cgi_in[1], &write_fds)) {
-                    Logger::log(LOG_TRACE) << "writing >> CGI";
-                    // Écrire dans le pipe
-                    if (write_buffer.empty()) {
-                        size_t remaining = request_.getMessageBody().size() - start;
-                        size_t chunk_size = std::min(remaining, static_cast<size_t>(4096));
-                        write_buffer = request_.getMessageBody().substr(start, chunk_size);
-                    }
-                    if (!write_buffer.empty()) {
-                        ssize_t bytes_written = ::write(fd_cgi_in[1], write_buffer.c_str(), write_buffer.size());
-                        if (bytes_written > 0) {
-                            Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
-                            write_buffer.erase(0, bytes_written);
-                            start += bytes_written;
-                        }
-                    }
-                    if (start >= request_.getMessageBody().size()) {
-                        close(fd_cgi_in[1]);
-                        write_done = true;
-                    }
-                }
-           
-
-                if (!read_done && FD_ISSET(fd_cgi_out[0], &read_fds)) {
-                    // Lire depuis le pipe
-                    char    read_buffer[4096];
-                    ssize_t bytes_read = ::read(fd_cgi_out[0], read_buffer, sizeof(read_buffer));
-                    Logger::log(LOG_TRACE) << "bytes_read = " << bytes_read;
-                    if (bytes_read > 0) {
-                        stdout_cgi_+= std::string(read_buffer, bytes_read);
-                    } else if (bytes_read == 0) {
-                        close(fd_cgi_out[0]);
-                        read_done = true;
-                    }
-                }
-            }
-
-
-        }
+    if (pid_ == 0) {
+       childProcess_();
     }
-     
+    parentProcess_();
 }
 
 

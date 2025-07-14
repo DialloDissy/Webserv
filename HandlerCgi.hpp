@@ -19,6 +19,7 @@
 # include "defs.hpp"
 #include <unistd.h>
 #include <sys/wait.h>
+#include <ctime>
 
 class HandlerCgi
 {
@@ -53,9 +54,30 @@ class HandlerCgi
         std::map <std::string,std::string> env_cgi_;
         std::string stdout_cgi_;
         std::string script_filename_;
+
+        int reading_pipe_[2];
+        int writing_pipe[2];
+        bool    post_request_;
+        bool    read_done_;
+        bool    write_done_;
+        bool    cgi_exited_;
+        pid_t   pid_;
+
+        static const time_t TIMEOUT_SECONDS_;
+        static const size_t BUFFER_SIZE_ = 4096;
+
         void parseStdoutCgi_();
+
         void initEnvCgi_();
+
         void executeCgi_();
+        void childProcess_();
+        void parentProcess_();
+        void writeToCgiInput_(size_t& start, std::string& buffer);
+        void readCgiOutput_();
+        void checkCgiExecution_();
+        void cgiExecutionCleanup_();
+        bool cgiExecutionSetup_();
 };
 
 #endif
