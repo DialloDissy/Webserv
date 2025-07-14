@@ -28,6 +28,8 @@ class Response
         ~Response();
 
         bool respond(int socket_fd,bool &connection_alive);
+
+        bool    addHeaderField(std::string field_name, const std::string& value);
         
     struct MimeType {
         const char* extension;
@@ -80,6 +82,7 @@ class Response
         bool    isAllowedPostExtension_(const std::string& ext);
         const char* getMimeType2_(const std::string& ext);
         const char* getMimeExtension_(const std::string& mime_type);
+
 
         // ResourceType    getResourceType_(const std::string& path) const;
 

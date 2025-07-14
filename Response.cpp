@@ -108,6 +108,28 @@ Response::Response(const Response &other)
 //     return(*this);
 // }
 
+static void normalizeFieldName(std::string& name)
+{
+    bool upper_next = true;
+    for (size_t i = 0; i < name.size(); ++i) {
+        if (upper_next && std::isalpha(name[i])) {
+            name[i] = std::toupper(name[i]);
+            upper_next = false;
+        } else {
+            name[i] = std::tolower(name[i]);
+            upper_next = !std::isalpha(name[i]);
+        }
+    }
+}
+
+bool    Response::addHeaderField(std::string field_name, const std::string& value){
+    normalizeFieldName(field_name);
+    if (header_fields_.count(field_name)) {
+        return false;
+    }
+    header_fields_[field_name] = value;
+}
+
 
 static bool    isErrorStatus(unsigned int code)
 {
@@ -576,7 +598,7 @@ void    Response::applyMethod_()
     if (hasCgiExtension_(extra_path,script_path,root, cgi_bin)) {
         HandlerCgi::CgiData cgi_data;
         initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
-        HandlerCgi  cgi(request_, cgi_data, status_code_);
+        HandlerCgi  cgi(request_, *this, cgi_data, status_code_);
         Logger::log(LOG_TRACE) << "CGI ready to execute";
         cgi.handleCgi();
         // processCGIResponse_(cgi);

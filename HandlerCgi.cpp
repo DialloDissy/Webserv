@@ -18,14 +18,16 @@
 const time_t HandlerCgi::TIMEOUT_SECONDS_ = 10;
 
 
-HandlerCgi::HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_code): request_(request),
-            cgi_data_(data),
-            status_code_(status_code),
-            post_request_(request.getMethod() == "POST"),
-            read_done_(false),
-            write_done_(!post_request_),
-            cgi_exited_(false),
-            pid_(-1)
+HandlerCgi::HandlerCgi(const Request &request, Response& response, CgiData &data, HttpStatusCode& status_code):
+    request_(request),
+    response_(response),
+    cgi_data_(data),
+    status_code_(status_code),
+    post_request_(request.getMethod() == "POST"),
+    read_done_(false),
+    write_done_(!post_request_),
+    cgi_exited_(false),
+    pid_(-1)
 {
 }
 

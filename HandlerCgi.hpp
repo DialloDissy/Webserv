@@ -21,6 +21,8 @@
 #include <sys/wait.h>
 #include <ctime>
 
+class Response;
+
 class HandlerCgi
 {
     public:
@@ -38,7 +40,7 @@ class HandlerCgi
             std::string cgi_bin;
         };
         
-        HandlerCgi(Request &request, CgiData &data, HttpStatusCode& status_code);
+        HandlerCgi(const Request &request, Response &response, CgiData &data, HttpStatusCode& status_code);
         ~HandlerCgi();
         void handleCgi();
         
@@ -47,7 +49,8 @@ class HandlerCgi
         HandlerCgi(const HandlerCgi& copy);
         HandlerCgi&  operator=(const HandlerCgi& rhs);
         
-        Request &request_;
+        const Request &request_;
+        Response &response_;
         CgiData &cgi_data_;
         HttpStatusCode& status_code_;
         

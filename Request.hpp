@@ -43,7 +43,7 @@ class Request
         ~Request();
         
         
-        bool    getHeaderField(const std::string& field_name, std::string& field_value) {return (header_fields_.count(field_name) ? field_value = header_fields_[field_name], true : false); }
+        bool    getHeaderField(const std::string& field_name, std::string& field_value) const {return (header_fields_.count(field_name) ? field_value = header_fields_.at(field_name), true : false); }
         const std::map<std::string,std::string>&   getHeaderFieldMap() const { return header_fields_; };
         const std::string& getMessageBody() const { return message_body_; }
         const std::string& getMethod() const { return method_;}
