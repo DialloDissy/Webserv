@@ -24,6 +24,8 @@ std::string generateTimestampFilename();
 bool isForbiddenHeaderFieldChar(const std::string &line);
 bool containsNonASCIIChar(const std::string& s);
 bool isPrintableChar(unsigned char c);
+long stringToInt(const std::string& str);
+std::string intToString(int value);
 
 typedef enum {
         OTHER_TYPE_,

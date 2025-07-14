@@ -756,25 +756,6 @@ bool Request::parseTransferEncoding_(int& status) {
     return decode_state_ = READ_SIZE_, true;
 }
 
-static long stringToInt(const std::string& str) 
-{
-    int i  = 0;
-    
-    while(isspace(str[i]))
-        i++;
-    if(!isdigit(str[i]))
-        return(-1);
-    std::istringstream iss(str);
-    long result;
-    iss >> result;
-    // Vérifie si la conversion a échoué
-    if (iss.fail() || !iss.eof()) 
-    {
-        std::cerr << "Erreur de conversion: '" << str << "'" << std::endl;
-        return (-1);  
-    }
-    return (result);
-}
 
 int Request::getBodyByTransferEncoding_()
 {

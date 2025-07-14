@@ -434,3 +434,32 @@ void    setNonBlocking(int fd)
 {
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
 }
+
+long stringToInt(const std::string& str) 
+{
+    int i  = 0;
+    
+    while(isspace(str[i]))
+        i++;
+    if(!isdigit(str[i]))
+        return(-1);
+    std::istringstream iss(str);
+    long result;
+    iss >> result;
+    // Vérifie si la conversion a échoué
+    if (iss.fail() || !iss.eof()) 
+    {
+        return (-1);  
+    }
+    return (result);
+}
+
+std::string intToString(int value) {
+    std::ostringstream oss;
+    oss << value;
+    if (oss.fail()) 
+    {
+        return "";  
+    }
+    return oss.str();
+}
