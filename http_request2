@@ -1,4 +1,4 @@
-POST /cgi/post.php?filename=page.html HTTP/1.1^
+POST /cgi/post.php?filename=page2.html HTTP/1.1^
 Host: localhost:lol^
 Content-Type: text/html^
 Content-Length:  119^
