@@ -122,6 +122,14 @@ void    cgiExecutionCleanup(pid_t pid, int fd_in, int fd_out, bool cgi_exited, b
         close(fd_out);
 }
 
+
+void HandlerCgi::parseStdoutCgi_(){
+    
+}
+
+
+
+
 void HandlerCgi::executeCgi_()
 {
     Logger::log(LOG_TRACE) << "call executeCGI()";
@@ -312,7 +320,6 @@ void HandlerCgi::executeCgi_()
                     Logger::log(LOG_TRACE) << "bytes_read = " << bytes_read;
                     if (bytes_read > 0) {
                         stdout_cgi_+= std::string(read_buffer, bytes_read);
-                        
                     } else if (bytes_read == 0) {
                         close(fd_cgi_out[0]);
                         read_done = true;
@@ -337,6 +344,7 @@ void HandlerCgi::handleCgi()
 {
     initEnvCgi_();
     executeCgi_();
+    parseStdoutCgi_();
     std::cout<<stdout_cgi_<<std::endl;
     
 }

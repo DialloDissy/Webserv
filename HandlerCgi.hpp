@@ -42,7 +42,7 @@ class HandlerCgi
         void handleCgi();
         
         
-        private:
+    private:
         HandlerCgi(const HandlerCgi& copy);
         HandlerCgi&  operator=(const HandlerCgi& rhs);
         
@@ -53,6 +53,7 @@ class HandlerCgi
         std::map <std::string,std::string> env_cgi_;
         std::string stdout_cgi_;
         std::string script_filename_;
+        void parseStdoutCgi_();
         void initEnvCgi_();
         void executeCgi_();
 };
