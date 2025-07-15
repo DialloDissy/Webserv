@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 20:29:02 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/10 21:59:22 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/15 17:51:49 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,6 +14,7 @@
 #include "utils.hpp"
 #include "Logger.hpp"
 #include <sys/select.h>
+#include "Response.hpp"
 
 const time_t HandlerCgi::TIMEOUT_SECONDS_ = 10;
 
@@ -27,7 +28,11 @@ HandlerCgi::HandlerCgi(const Request &request, Response& response, CgiData &data
     read_done_(false),
     write_done_(!post_request_),
     cgi_exited_(false),
-    pid_(-1)
+    pid_(-1),
+    document_response_(false),
+    local_redir_response_(false),
+    client_redir_response_(false),
+    client_redir_response_with_doc_(false)
 {
 }
 
@@ -133,7 +138,120 @@ void    HandlerCgi::cgiExecutionCleanup_()
 }
 
 
-void HandlerCgi::parseStdoutCgi_(){
+bool HandlerCgi::parseStatusCgi_(std::string &line,bool &is_status)
+{
+    std::string status_value = line.substr(line.find(":") + 1);
+    status_value.erase(0, status_value.find_first_not_of(" \t"));
+    if(status_value.empty())
+        return(false);
+    is_status = true;
+    status_code_ =  stringToInt(status_value);
+    return(true);
+}
+
+
+
+
+bool HandlerCgi::parseLocationCgi_(std::string &line)
+{
+    std::string location_value = line.substr(line.find(":") + 1);
+     location_value.erase(0, location_value.find_first_not_of(" \t"));
+
+            if (!location_value.empty()) 
+            {
+                if (location_value[0] == '/') {
+                    local_redir_response_ = true;
+                } 
+                else {
+                    client_redir_response_ = true;
+                }
+                response_.addHeaderField("Location",location_value);
+                return(true);
+            }
+            return(false);
+}
+bool parseHeaderCgi(std::string &line)
+{}
+
+
+
+bool HandlerCgi::parseTypeCgi_(std::string &line)
+{
+    std::string type_value = line.substr(line.find(":") + 1);
+     type_value.erase(0, type_value.find_first_not_of(" \t"));
+    if (type_value.empty()) 
+        return(false);
+    response_.addHeaderField("Content-Type",type_value);
+    document_response_ = true;            
+    return(true);
+}
+bool HandlerCgi::parseHeaderCgi(std::string &line)
+{
+    // size_t split =  line.find(":");
+    std::string key = line.substr(0,line.find(":"));
+    key.erase(0, key.find_first_not_of(" \t"));
+    std::string value = line.substr(line.find(":") + 1);
+    key.erase(0, key.find_first_not_of(" \t"));
+    response_.addHeaderField(key,value);
+
+}
+void HandlerCgi::parseStdoutCgi_()
+{
+    std::istringstream iss(stdout_cgi_);
+    std::string line;
+    bool blank_line = false;
+    bool status = false;
+    
+    while(std::getline(iss,line))
+    {
+        if(line == "\n"){
+            blank_line = true;
+            break;
+        }
+        if(line.find("Status:") != std::string::npos){
+            if(!parseStatusCgi_(line,status)){
+                status_code_ = 500;
+                return;
+            }
+        }    
+        if(line.find("Content-Type:") != std::string::npos){
+            if(!parseTypeCgi_(line)){
+                status_code_ = 500;
+                return;
+            }
+        }
+        if (line.find("Location:") != std::string::npos) {
+            if(!parseLocationCgi_(line)){
+                status_code_ = 500;
+                return;
+            }
+        }
+        else
+        {
+            parseHeaderCgi(line);
+        }
+    }
+    if(!iss.eof())
+    while(std::getline(iss,line))
+    {
+        response_.setMessageBody(line);
+    }
+    if(document_response_ && client_redir_response_)
+    {
+        document_response_ = false;
+        client_redir_response_ = false;
+        client_redir_response_with_doc_ = true;
+    }
+    if(document_response_ && !status)
+        status_code_ = 200;
+    if(local_redir_response_)
+    {
+        if(document_response_)
+            status_code_ = 500;
+        if(status)
+            status_code_ = 500;
+        if()
+    }
     
 }
 

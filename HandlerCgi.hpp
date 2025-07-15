@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 14:54:18 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/09 17:26:23 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/15 15:53:42 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -53,10 +53,15 @@ class HandlerCgi
         Response &response_;
         CgiData &cgi_data_;
         HttpStatusCode& status_code_;
-        
+    
         std::map <std::string,std::string> env_cgi_;
         std::string stdout_cgi_;
         std::string script_filename_;
+
+        bool parseTypeCgi_(std::string &line);
+        bool parseLocationCgi_(std::string &line);
+        bool parseStatusCgi_(std::string &line,bool &is_status);
+        bool parseHeaderCgi(std::string &line);
 
         int reading_pipe_[2];
         int writing_pipe[2];
@@ -65,6 +70,10 @@ class HandlerCgi
         bool    write_done_;
         bool    cgi_exited_;
         pid_t   pid_;
+        bool    document_response_;
+        bool    local_redir_response_;
+        bool    client_redir_response_;
+        bool    client_redir_response_with_doc_;
 
         static const time_t TIMEOUT_SECONDS_;
         static const size_t BUFFER_SIZE_ = 4096;

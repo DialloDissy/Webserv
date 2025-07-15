@@ -30,7 +30,7 @@ class Response
         bool respond(int socket_fd,bool &connection_alive);
 
         bool    addHeaderField(std::string field_name, const std::string& value);
-        
+        void    setMessageBody(std::string &message);
     struct MimeType {
         const char* extension;
         const char* mime;

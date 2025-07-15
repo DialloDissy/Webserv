@@ -278,6 +278,10 @@ static bool changeConnectionType(unsigned int status_code)
         return(true);
     return(false);
 }
+void    Response::setMessageBody(std::string &message)
+{
+    message_body_ += message;
+}
 
 
 void Response::fillHeaderField_()
