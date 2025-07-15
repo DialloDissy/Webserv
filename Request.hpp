@@ -52,6 +52,7 @@ class Request
         const std::string& getHost() const { return host_; }
         const std::string& getQuery() const { return query_; }
         bool testRequest(int socket_fd);
+        bool    connectionClosed() const { return connection_closed_; }
         
         
         static const char*  TRANSFER_ENCODING_FIELDNAME;
@@ -65,6 +66,7 @@ class Request
         Request();
         Request& operator=(const Request & rhs);
         HttpStatusCode&  status_code_;
+        bool    connection_closed_;
 
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;

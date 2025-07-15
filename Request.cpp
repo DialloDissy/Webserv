@@ -14,6 +14,8 @@
 #include "ServerConf.hpp"
 #include "Logger.hpp"
 #include "utils.hpp"
+#include <sys/select.h>
+
 
 #define BUFFER_SIZE 100
 
@@ -58,6 +60,7 @@ const std::string Request::array_header_fields_[] =
 
 Request::Request(HttpStatusCode& status_code): 
     status_code_(status_code),
+    connection_closed_(false),
     parse_status_(REQUEST_LINE_),
     decode_state_(READ_ENCODING_),
     chunk_size_(0),
@@ -69,6 +72,7 @@ Request::~Request(){};
 
 Request::Request(const Request &other):
     status_code_(other.status_code_),
+    connection_closed_(false),
     header_fields_(other.header_fields_),
     message_body_(other.message_body_),
     method_(other.method_),
@@ -827,67 +831,86 @@ int Request::getBodyByContentLength_()
 bool Request::testRequest(int socket_fd)
 {
     char buff[BUFFER_SIZE];
-    ssize_t read_fd = -1;
-    
 
-        read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
-        if(read_fd < 0)
-          return(status_code_ = 500, false);
-        buffer_ += std::string(buff, read_fd);
+    fd_set read_fds;
+    FD_ZERO(&read_fds);  // Initialize fd_set
+    FD_SET(socket_fd, &read_fds);
+
+    // Timeout court pour select() (100ms)
+    struct timeval tv ={ 0,  100000};
     
-        
-        // int j = 0;
-        while (parse_status_ < BODY_ && getLineCRLF_()) 
+    // Attendre événements ou timeout court
+    int ready = select(socket_fd + 1, &read_fds, NULL, NULL, &tv);
+
+    if (ready < 0) {
+        status_code_ = 500;
+        return false;
+    }
+    if (ready == 0) {
+        return true;
+    }
+    ssize_t bytes_read = ::read(socket_fd,buff, BUFFER_SIZE);
+    if (bytes_read == 0) {
+        connection_closed_ = true;
+        return false;
+    }
+    if(bytes_read < 0)
+        return(status_code_ = 500, false);
+    buffer_ += std::string(buff, bytes_read);
+
+    
+    // int j = 0;
+    while (parse_status_ < BODY_ && getLineCRLF_()) 
+    {
+        if(isForbiddenHeaderFieldChar(line_))
+            return(status_code_ = 400,false);
+        switch (parse_status_)
         {
-            if(isForbiddenHeaderFieldChar(line_))
-                return(status_code_ = 400,false);
-            switch (parse_status_)
+            // std::cout<< "-----je suis la------"<<std::endl;
+            case REQUEST_LINE_:
+                if(!parseRequestLine_())
+                    return(false);
+                break;
+            case HEADER_FIELDS_:
             {
-                // std::cout<< "-----je suis la------"<<std::endl;
-                case REQUEST_LINE_:
-                    if(!parseRequestLine_())
-                        return(false);
-                    break;
-                case HEADER_FIELDS_:
-                {
-                    // std::cout<<"----------------"<< line_<<std::endl;
-                    if(!parseHeaderFields_())
-                        return(status_code_ = 400,false);
-                }
-                default:
-                    break;
-                
+                // std::cout<<"----------------"<< line_<<std::endl;
+                if(!parseHeaderFields_())
+                    return(status_code_ = 400,false);
             }
-            // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
-            line_.clear();
-    
+            default:
+                break;
+            
         }
-        // std::map<std::string,std::string>::iterator it;
-        // int a = 0;
-        // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-        // {
-        //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-        //     a++;
+        // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
+        line_.clear();
+
+    }
+    // std::map<std::string,std::string>::iterator it;
+    // int a = 0;
+    // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+    // {
+    //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+    //     a++;
+    // }
+    
+    if (parse_status_ == BODY_) {
+        std::cout<< "body"<<std::endl;  
+        if(parseBody_() == ERROR_)
+        {
+            std::cerr << "Error parsing body" << std::endl;
+            return(status_code_ = 400,false);
+        }
+    }
+    
+    
+    // std::string line2;
+    // while (getline(iss_, line2))  {
+        //     std::cout << line2 << std::endl;
         // }
         
-        if (parse_status_ == BODY_) {
-            std::cout<< "body"<<std::endl;  
-            if(parseBody_() == ERROR_)
-            {
-                std::cerr << "Error parsing body" << std::endl;
-                return(status_code_ = 400,false);
-            }
-        }
-        
-        
-        // std::string line2;
-        // while (getline(iss_, line2))  {
-            //     std::cout << line2 << std::endl;
-            // }
-            
-        
-        std::cout<<"----------BUFFER-------------"<<std::endl;
-        std::cout<<buffer_<<std::endl;
+    
+    std::cout<<"----------BUFFER-------------"<<std::endl;
+    std::cout<<buffer_<<std::endl;
         
     std::cout << "message body: ";
     for (size_t i = 0; i < message_body_.size(); ++i) {
