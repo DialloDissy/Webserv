@@ -27,6 +27,8 @@ bool isPrintableChar(unsigned char c);
 long stringToInt(const std::string& str);
 std::string intToString(int value);
 
+
+
 typedef enum {
         OTHER_TYPE_,
         REGULAR_FILE_TYPE_,

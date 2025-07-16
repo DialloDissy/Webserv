@@ -332,7 +332,12 @@ void Response::fillHeaderField_()
 std::string Response::generateStatusLine(int code)
 {
     std::ostringstream oss;
-    oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << "\r\n";
+    if(is_cgi && !cgi_msg_status.empty()){
+    oss << "HTTP/1.1 " << code << " " << cgi_msg_status << "\r\n";
+    }
+    else{
+        oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << "\r\n";
+    }
     return oss.str();
 }
 

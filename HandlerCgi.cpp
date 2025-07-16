@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 20:29:02 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/16 11:33:17 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/16 14:39:53 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -144,8 +144,32 @@ bool HandlerCgi::parseStatusCgi_(std::string &line,bool &is_status)
     status_value.erase(0, status_value.find_first_not_of(" \t"));
     if(status_value.empty())
         return(false);
+    std::istringstream iss(status_value);
+    std::string chunk;
+    int countword = 0;
+    while(iss>>chunk)
+    {
+        countword++;
+        if(countword == 1){
+            int i = 0;
+            while(chunk[i]){
+                if(!isdigit(chunk[i])){
+                    return(false);
+                }
+                i++;
+            }
+        status_code_ =  stringToInt(chunk);
+        }   
+    }
+    if(countword > 1)
+    {
+        std::string msg_cgi;
+        msg_cgi =  status_value.substr(status_value.find(" "));
+        msg_cgi.erase(0, msg_cgi.find_first_not_of(" \t"));
+        if(!msg_cgi.empty())
+            response_.setCgiMsgStatus(msg_cgi);
+    }
     is_status = true;
-    status_code_ =  stringToInt(status_value);
     return(true);
 }
 
@@ -217,12 +241,11 @@ void HandlerCgi::parseStdoutCgi_()
         }
         if(line.find("Status:") != std::string::npos){
             if(!parseStatusCgi_(line,status)){
-                status_code_ = 500;
+                status_code_ = 502;
                 return;
             }
         }    
-        if(line.find("Content-Type:") != std::string::npos){
-            
+        if(line.find("Content-Type:") != std::string::npos){            
             if(!parseTypeCgi_(line)){
                 status_code_ = 500;
                 return;
@@ -275,6 +298,8 @@ void HandlerCgi::checkTypeResponse(bool &status)
         document_response_ = false;
         client_redir_response_ = false;
         client_redir_response_with_doc_ = true;
+        status_code_ = 302;
+        status = true;
     }
     if(!document_response_ && client_redir_response_)
     {
