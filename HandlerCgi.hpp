@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 14:54:18 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/15 15:53:42 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/16 10:17:10 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -62,6 +62,7 @@ class HandlerCgi
         bool parseLocationCgi_(std::string &line);
         bool parseStatusCgi_(std::string &line,bool &is_status);
         bool parseHeaderCgi(std::string &line);
+        void checkTypeResponse(bool &status);
 
         int reading_pipe_[2];
         int writing_pipe[2];

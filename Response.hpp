@@ -31,6 +31,7 @@ class Response
 
         bool    addHeaderField(std::string field_name, const std::string& value);
         void    setMessageBody(std::string &message);
+        std::string getMessageBody(){return message_body_;}
     struct MimeType {
         const char* extension;
         const char* mime;
@@ -114,6 +115,8 @@ class Response
         std::string                         location_header_;
 
         std::string                         response_;
+
+        bool                                is_cgi;
         
         void    responseGeneration_();
         std::string getMimeType_(std::string &path);

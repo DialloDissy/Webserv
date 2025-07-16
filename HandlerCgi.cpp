@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 20:29:02 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/15 17:51:49 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/16 11:33:17 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -170,10 +170,6 @@ bool HandlerCgi::parseLocationCgi_(std::string &line)
             }
             return(false);
 }
-bool parseHeaderCgi(std::string &line)
-{}
-
-
 
 bool HandlerCgi::parseTypeCgi_(std::string &line)
 {
@@ -187,12 +183,23 @@ bool HandlerCgi::parseTypeCgi_(std::string &line)
 }
 bool HandlerCgi::parseHeaderCgi(std::string &line)
 {
-    // size_t split =  line.find(":");
-    std::string key = line.substr(0,line.find(":"));
+    size_t split = line.find(':');
+    if (split == std::string::npos || split == 0 || split == line.size() - 1)
+        return false; 
+
+    std::string key = line.substr(0, split);
     key.erase(0, key.find_first_not_of(" \t"));
-    std::string value = line.substr(line.find(":") + 1);
-    key.erase(0, key.find_first_not_of(" \t"));
-    response_.addHeaderField(key,value);
+    key.erase(key.find_last_not_of(" \t") + 1); 
+
+    std::string value = line.substr(split + 1);
+    value.erase(0, value.find_first_not_of(" \t"));
+    value.erase(value.find_last_not_of(" \t") + 1);
+
+    if (key.empty())
+        return false;
+
+    response_.addHeaderField(key, value);
+    return true;
 
 }
 void HandlerCgi::parseStdoutCgi_()
@@ -204,7 +211,7 @@ void HandlerCgi::parseStdoutCgi_()
     
     while(std::getline(iss,line))
     {
-        if(line == "\n"){
+        if(line.empty()){
             blank_line = true;
             break;
         }
@@ -215,6 +222,7 @@ void HandlerCgi::parseStdoutCgi_()
             }
         }    
         if(line.find("Content-Type:") != std::string::npos){
+            
             if(!parseTypeCgi_(line)){
                 status_code_ = 500;
                 return;
@@ -231,10 +239,36 @@ void HandlerCgi::parseStdoutCgi_()
             parseHeaderCgi(line);
         }
     }
+    if(!blank_line)
+    {
+        status_code_ = 500;
+        return;
+    }
     if(!iss.eof())
     while(std::getline(iss,line))
     {
         response_.setMessageBody(line);
+    }
+    checkTypeResponse(status);
+    if(status_code_ == 500)
+        return;
+   
+    
+}
+
+void HandlerCgi::checkTypeResponse(bool &status)
+{
+   ;
+    if(document_response_ && !status){
+        status_code_ = 200;}
+    if(local_redir_response_)
+    {
+        if(document_response_)
+            status_code_ = 500;
+        if(status)
+            status_code_ = 500;
+        if(!response_.getMessageBody().empty())
+            status_code_ = 500;
     }
     if(document_response_ && client_redir_response_)
     {
@@ -242,20 +276,12 @@ void HandlerCgi::parseStdoutCgi_()
         client_redir_response_ = false;
         client_redir_response_with_doc_ = true;
     }
-    if(document_response_ && !status)
-        status_code_ = 200;
-    if(local_redir_response_)
+    if(!document_response_ && client_redir_response_)
     {
-        if(document_response_)
+        if(!response_.getMessageBody().empty())
             status_code_ = 500;
-        if(status)
-            status_code_ = 500;
-        if()
     }
-    
 }
-
-
 
 void    HandlerCgi::childProcess_()
 {

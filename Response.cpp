@@ -74,7 +74,8 @@ Response::Response(Request& request, HttpStatusCode& status_code, const ServerCo
     server_index_(0),
     confs_(confs),
     location_(0),
-    request_resource_type_intent_(REGULAR_FILE_TYPE_)
+    request_resource_type_intent_(REGULAR_FILE_TYPE_),
+    is_cgi(false)
 { 
 }
 
@@ -128,6 +129,7 @@ bool    Response::addHeaderField(std::string field_name, const std::string& valu
         return false;
     }
     header_fields_[field_name] = value;
+    return(true);
 }
 
 
@@ -295,7 +297,8 @@ void Response::fillHeaderField_()
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
     // TODO - /!\ content-type might not exist (POST & DELETE)
-    header_fields_["Content-Type"] = getMimeType_(path_);
+    if(!is_cgi)
+        header_fields_["Content-Type"] = getMimeType_(path_);
     if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
     if(changeConnectionType(status_code_))
@@ -603,6 +606,7 @@ void    Response::applyMethod_()
         HandlerCgi::CgiData cgi_data;
         initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
         HandlerCgi  cgi(request_, *this, cgi_data, status_code_);
+        is_cgi = true;
         Logger::log(LOG_TRACE) << "CGI ready to execute";
         cgi.handleCgi();
         // processCGIResponse_(cgi);
