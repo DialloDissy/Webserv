@@ -896,8 +896,8 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     }
     std::string filename;
     if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
-        size_t  start = target_path_.find_last_of('/') + 1;
-        filename = target_path_.substr(start);
+        size_t  start = location_route_.size();
+        filename = path_.substr(start);
     }
     else {
         filename = "upload_";
