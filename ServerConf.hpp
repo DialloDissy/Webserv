@@ -86,13 +86,15 @@ class ServerConf
         };
         
         typedef std::map<std::string, Location> LocationMap;
+        typedef std::map<HttpStatusCode, std::string> ErrorPagesMap;
+        typedef std::multimap<std::string, unsigned int> ListenMap;
         
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
         const std::string&          getAllowedMethode() const { return allowed_methods_; }
+        const ListenMap&            getListenMap() const { return listen_; }
 
         
-        typedef std::map<HttpStatusCode, std::string> ErrorPagesMap;
         const ErrorPagesMap&    getErrorPagesMap() const { return error_pages_; }
         
         const LocationMap&  getLocations() const { return location_; }; 
@@ -100,7 +102,7 @@ class ServerConf
         bool                isWithinUploadLocations(const std::string& path) const;
         
         private:
-            std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int
+            ListenMap listen_; // TODO: attention overflow int
             // TODO: peut-etre gerer la limite port TCP dans le parsing
             std::string autoindex_;
             bool    parse_status_;
@@ -109,7 +111,7 @@ class ServerConf
             std::string allowed_methods_;
             std::string root_;
             std::string index_;
-            std::map<unsigned int, std::string> error_pages_;
+            ErrorPagesMap error_pages_;
             std::set<std::string> upload_locations_;
             LocationMap location_;
                 int     parse_state_;
