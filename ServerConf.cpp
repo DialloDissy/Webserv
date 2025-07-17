@@ -59,6 +59,18 @@ const ServerConf::HttpStatus ServerConf::HTTP_STATUS_CODES_[] = {
     {505, "HTTP Version Not Supported"}
 };
 
+bool    ServerConf::listenPairExists(const ListenMap& listen_map, const std::string& ip_addr, unsigned int port) {
+     std::vector<unsigned int> ports;
+    std::pair<ListenMap::const_iterator, ListenMap::const_iterator> range;
+
+    range = listen_map.equal_range(ip_addr);
+    for (std::multimap<std::string, unsigned int>::const_iterator it = range.first; it != range.second; ++it) {
+        ports.push_back(it->second);
+    }
+    if (ports.)
+    return ports;
+}
+
 
 std::string    ServerConf::getStatusReason(int status)
 {

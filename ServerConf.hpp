@@ -64,7 +64,6 @@ class ServerConf
         static const char* KEY_CGI;
         static const char* KEY_UPLOAD;
 
-        static std::string  getStatusReason(int status);
         
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
@@ -79,7 +78,7 @@ class ServerConf
             std::string                         redir;
             std::string                         upload;
             std::map<std::string, std::string>  cgi;
-
+            
             bool                hasDirective(const std::string& key) const;
             void                setDirective(const std::string& key, const std::string& value);
             // const std::string&  getDirective(const std::string& key) const;
@@ -88,6 +87,10 @@ class ServerConf
         typedef std::map<std::string, Location> LocationMap;
         typedef std::map<HttpStatusCode, std::string> ErrorPagesMap;
         typedef std::multimap<std::string, unsigned int> ListenMap;
+        
+        static std::string  getStatusReason(int status);
+        static bool         listenPairExists(const ListenMap& listen_map, const std::string& ip_addr, unsigned int port);
+        
         
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
