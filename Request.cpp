@@ -14,7 +14,6 @@
 #include "ServerConf.hpp"
 #include "Logger.hpp"
 #include "utils.hpp"
-#include <sys/select.h>
 
 
 #define BUFFER_SIZE 100
@@ -832,23 +831,6 @@ bool Request::testRequest(int socket_fd)
 {
     char buff[BUFFER_SIZE];
 
-    fd_set read_fds;
-    FD_ZERO(&read_fds);  // Initialize fd_set
-    FD_SET(socket_fd, &read_fds);
-
-    // Timeout court pour select() (100ms)
-    struct timeval tv ={ 0,  100000};
-    
-    // Attendre événements ou timeout court
-    int ready = select(socket_fd + 1, &read_fds, NULL, NULL, &tv);
-
-    if (ready < 0) {
-        status_code_ = 500;
-        return false;
-    }
-    if (ready == 0) {
-        return true;
-    }
     ssize_t bytes_read = ::read(socket_fd,buff, BUFFER_SIZE);
     if (bytes_read == 0) {
         connection_closed_ = true;
