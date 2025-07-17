@@ -15,6 +15,7 @@
 
 # include <iostream>
 # include <ctime>
+# include <queue>
 # include "Request.hpp"
 # include "ServerConf.hpp"
 # include "defs.hpp"
@@ -115,6 +116,7 @@ class Response
         std::string                         location_header_;
 
         std::string                         response_;
+        std::queue<std::string>             responses_;
 
         bool                                is_cgi;
         std::string                         cgi_msg_status;
@@ -127,6 +129,8 @@ class Response
         std::string generateStatusLine(int code);
         std::string getReasonPhrase(int response_status_);
         std::string generateErrorPage_();
+        void    updateResponseQueue_();
+        void    sendResponse_(int socket_fd);
 
         
         

@@ -382,12 +382,38 @@ void Response::responseGeneration_()
     if(status_code_ >= 400 && status_code_ <=599)
         message_body_ = generateErrorPage_();
     response_ += message_body_;
-    std::cout<<response_<<std::endl;
+    // std::cout<<response_<<std::endl;
 
 
 }
 
+void    Response::updateResponseQueue_()
+{
+    if (request_.getParseStatus() != Request::DONE_) {
+        return ;
+    }
+    responses_.push(response_);
+    response_.clear();
+}
 
+void    Response::sendResponse_(int socket_fd)
+{
+    static const size_t WBUFFER_SIZE = 8096;
+
+    
+    std::string& buffer = responses_.front();
+    size_t  size = std::min(WBUFFER_SIZE, buffer.size());
+    // size_t  size = 100; (void)WBUFFER_SIZE;
+    ssize_t bytes_written = ::write(socket_fd, buffer.c_str(), size);
+    if (bytes_written > 0) {
+        Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
+        buffer.erase(0, bytes_written);
+    }
+    if (buffer.empty()) {
+        responses_.pop();
+    }
+
+}
 
 bool  Response::respond(int socket_fd,bool &connection_alive)
 {
@@ -408,9 +434,8 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     Logger::log(LOG_DEBUG) << "Status: " << status_code_; 
     fillHeaderField_();
     responseGeneration_();
-    // updateResponseQueue_();
-    // sendResponse_();
-
+    updateResponseQueue_();
+    sendResponse_(1);
 
     return false;
 }

@@ -802,6 +802,9 @@ int Request::getBodyByContentLength_()
 
 bool Request::testRequest(int socket_fd)
 {
+    if (parse_status_ == DONE_) {
+        parse_status_ = REQUEST_LINE_;
+    }
     char buff[BUFFER_SIZE];
     ssize_t read_fd = -1;
     
