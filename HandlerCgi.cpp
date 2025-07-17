@@ -250,21 +250,30 @@ void HandlerCgi::parseStdoutCgi_()
             blank_line = true;
             break;
         }
-        if(line.find("Status:") != std::string::npos){
+        std::string key;
+        {
+            size_t end = line.find(':');
+            key = line.substr(0, end);
+            if (end >= line.size() || !isTCharString(key)) {
+                status_code_ = 500;
+                return;
+            }
+        }
+        if (caseInsensitiveEquality(key, "Status")){
             if(!parseStatusCgi_(line,status)){
                 status_code_ = 502;
                 return;
             }
-        }    
-        if(line.find("Content-Type:") != std::string::npos){   
-                std::cout<<"je suis laaaa-- danc content type-"<<std::endl;
+        }
+        if (caseInsensitiveEquality(key, "Content-Type")){
+            std::cout<<"je suis laaaa-- danc content type-"<<std::endl;
                      
             if(!parseTypeCgi_(line)){
                 status_code_ = 500;
                 return;
             }
         }
-        if (line.find("Location:") != std::string::npos) {
+        if (caseInsensitiveEquality(key, "Location")){
             if(!parseLocationCgi_(line)){
                 status_code_ = 500;
                 return;
@@ -273,8 +282,8 @@ void HandlerCgi::parseStdoutCgi_()
         else
         {
             if(!parseHeaderCgi(line)){
-            status_code_ = 500;
-            return;
+                status_code_ = 500;
+                return;
             }
           
         }

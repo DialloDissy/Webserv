@@ -26,6 +26,7 @@ bool containsNonASCIIChar(const std::string& s);
 bool isPrintableChar(unsigned char c);
 long stringToInt(const std::string& str);
 std::string intToString(int value);
+bool caseInsensitiveEquality(std::string s1, std::string s2);
 
 
 
