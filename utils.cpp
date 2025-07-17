@@ -471,10 +471,3 @@ std::string intToString(int value) {
     }
     return oss.str();
 }
-
-bool caseInsensitiveEquality(std::string s1, std::string s2)
-{
-    lowerStr(s1);
-    lowerStr(s2);
-    return (s1 == s2);
-}

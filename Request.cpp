@@ -15,7 +15,7 @@
 #include "Logger.hpp"
 #include "utils.hpp"
 
-#define BUFFER_SIZE 100
+#define BUFFER_SIZE 1000
 
 
 const char  Request::SP_ = ' ';
