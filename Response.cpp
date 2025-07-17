@@ -615,6 +615,29 @@ void   Response::initDataCgi_(HandlerCgi::CgiData &cgi_data, std::string& script
 }
 
 
+void    Response::redirection() {
+    static const std::string    http_scheme = "http://";
+    std::istringstream          iss(location_->redir);
+    unsigned int                status_code;
+    std::string                 redir_url; 
+
+    iss >> status_code >> redir_url;
+    status_code_ = status_code;
+
+    if (redir_url.compare(0, http_scheme.size(), http_scheme) != 0) {
+        std::ostringstream  oss;
+        oss << http_scheme << host_;
+        if (port_ != 80) {
+            oss << ":" << port_;
+        }
+        redir_url = concatenateURL(oss.str(), redir_url);
+    }
+
+    location_field_ = redir_url;
+    header_fields_["Location"] = location_field_;
+   
+}
+
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
@@ -647,7 +670,10 @@ void    Response::applyMethod_()
     // - Check for `return` field
     // TODO - make a call to a redirection algo (maybe method dependant)
     //     - if it exist → perform the redirection
-
+    if (!location_->redir.empty()) {
+        redirection();
+        return ;
+    }
     // - Check for `root` field
     //     - if no root field → we get the default `root` (defined at the root of the server block)
     //     - else we can use root dir
@@ -755,7 +781,13 @@ void    Response::resourceRetrieval_() {
     }
     if (type == DIR_TYPE_) {
         status_code_ = 301;
-        location_header_ = target_path_ + "/";
+        std::ostringstream  oss;
+        oss << "http://" << host_;
+        if (port_ != 80) {
+            oss << ":" << port_;
+        }
+        location_header_ = concatenateURL(oss.str(), target_path_)  + "/";
+        header_fields_["Location"] = location_header_;
         Logger::log(LOG_WARN) << "Status " << status_code_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
         return ;
     }

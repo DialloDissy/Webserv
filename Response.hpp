@@ -90,6 +90,8 @@ class Response
 
 
         HttpStatusCode&             status_code_;
+
+        void    redirection();
         
         // Request Data
         void    fillHeaderField_();
@@ -122,6 +124,7 @@ class Response
         std::string                         cgi_msg_status;
         bool                                rerouting_;
         
+        std::string                         location_field_;
         
         void    responseGeneration_();
         std::string getMimeType_(std::string &path);
