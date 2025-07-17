@@ -22,6 +22,9 @@ const char*         Response::DELETE_ = "DELETE";
 const char*         Response::OWS_ = " \t";
 const char*         Response::CRLF_ = "^\n";
 
+const time_t        Response::TIMEOUT_SECONDS_ = 10;
+
+
 // Static MIME table
 const Response::MimeType Response::MIMES_TYPES_[] = {
     { "txt",  "text/plain" },
@@ -291,6 +294,9 @@ void Response::fillHeaderField_()
     if (isErrorStatus(status_code_)) {
         return ;
     }
+    if (request_.getParseStatus() != Request::DONE_) {
+        return ;
+    }
     // std::string 
     // message_body_ = read_file(path_);
     std::ostringstream oss;
@@ -358,7 +364,9 @@ std::string Response::generateErrorPage_()
 
 void Response::responseGeneration_()
 {
-    
+    if (request_.getParseStatus() != Request::DONE_) {
+        return ;
+    }
 
     response_ += generateStatusLine(status_code_);
     header_fields_["Date"] = getCurrentHttpDate();
@@ -386,11 +394,22 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     (void)socket_fd;
     connection_alive = false;
 
-    routing_(socket_fd);
-    applyMethod_();
+    time_t start_time = time(NULL);
+    do {
+        rerouting_ = false;
+        if (std::difftime(std::time(0), start_time) > TIMEOUT_SECONDS_) {
+            status_code_ = 504; // Gateway Timeout
+            Logger::log(LOG_ERROR) << "rerouting timeout (infinite redir?) after " << TIMEOUT_SECONDS_ << " seconds";
+            break;
+         }
+        routing_(socket_fd);
+        applyMethod_();
+    } while (rerouting_);
     Logger::log(LOG_DEBUG) << "Status: " << status_code_; 
     fillHeaderField_();
     responseGeneration_();
+    // updateResponseQueue_();
+    // sendResponse_();
 
 
     return false;
@@ -399,6 +418,9 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
 void    Response::routing_(int socket_fd)
 {
     if (isErrorStatus(status_code_)) {
+        return ;
+    }
+    if (request_.getParseStatus() < Request::HEADER_FIELDS_) {
         return ;
     }
     // TODO - Implemenent extraction of ip adress and port on socket
@@ -426,8 +448,12 @@ void    Response::routing_(int socket_fd)
         Logger::log(LOG_WARN) << "Error " << status_code_ << ": Host contains non-ASCII characters";
         return ;
     }
-    path_ = request_.getPath();
-    query_ = request_.getQuery();
+    if (path_.empty()) {
+        path_ = request_.getPath();
+    }
+    if (query_.empty()) {
+        query_ = request_.getQuery();
+    }
     Logger::log(LOG_TRACE) << "host from request_: " << request_.getHost();
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
     Logger::log(LOG_DEBUG) << "path: " << path_;
@@ -570,6 +596,9 @@ void    Response::applyMethod_()
     if (isErrorStatus(status_code_)) {
         return ;
     }
+    if (request_.getParseStatus() != Request::DONE_) {
+        return ;
+    }
     //  - Check for `allowed_methods` field
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
@@ -614,6 +643,14 @@ void    Response::applyMethod_()
         is_cgi = true;
         Logger::log(LOG_TRACE) << "CGI ready to execute";
         cgi.handleCgi();
+        if (cgi.isLocalRedir()) {
+            std::string local_redir_location = header_fields_["Location"];
+            std::istringstream  iss(local_redir_location);
+            getline(iss, path_, '?');
+            getline(iss, query_);
+            header_fields_.erase("Status");
+            rerouting_ = true;
+        }
         // processCGIResponse_(cgi);
         Logger::log(LOG_TRACE) << "script path: " << script_path;
         Logger::log(LOG_TRACE) << "extra path: " << extra_path;

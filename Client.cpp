@@ -81,9 +81,7 @@ Client::~Client(){};
 
 void    Client::parseRequest()
 {
-    if (!is_parsing_request_)
-        return ;
-    is_parsing_request_ =  client_request_.testRequest(socket_fd_);
+    client_request_.testRequest(socket_fd_);
     if (status_code_) {
         Logger::log(LOG_WARN) << "HTTP request parsing: error " << status_code_;
     }
@@ -109,13 +107,11 @@ bool    isValidStatusCode(unsigned int code)
 
 void    Client::respondRequest()
 {
-    if (is_parsing_request_)
-        return ;
     if (status_code_ && !isValidStatusCode(status_code_))
         status_code_ = 500;
     
     // responsee...
-    is_parsing_request_ = client_response_.respond(socket_fd_, connection_alive_);
+    client_response_.respond(socket_fd_, connection_alive_);
 }
 
 bool Client::connectionAlive() const

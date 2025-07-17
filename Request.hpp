@@ -42,6 +42,12 @@ class Request
         Request(const Request &other);
         ~Request();
         
+        enum ParseStatus {
+            REQUEST_LINE_,
+            HEADER_FIELDS_,
+            BODY_,
+            DONE_,
+        };
         
         bool    getHeaderField(const std::string& field_name, std::string& field_value) const {return (header_fields_.count(field_name) ? field_value = header_fields_.at(field_name), true : false); }
         const std::map<std::string,std::string>&   getHeaderFieldMap() const { return header_fields_; };
@@ -52,6 +58,8 @@ class Request
         const std::string& getHost() const { return host_; }
         const std::string& getQuery() const { return query_; }
         bool testRequest(int socket_fd);
+
+        int    getParseStatus() const { return parse_status_; }
         
         
         
@@ -76,13 +84,6 @@ class Request
         bool parseRequestLine_();
         bool parseHeaderFields_();
         int parseBody_();
-        
-        enum ParseStatus {
-            REQUEST_LINE_,
-            HEADER_FIELDS_,
-            BODY_,
-            DONE_,
-        };
 
         enum ParseBodyStatus {
             ERROR_,

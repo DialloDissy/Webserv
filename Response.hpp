@@ -38,7 +38,6 @@ class Response
         const char* mime;
     };
 
-
     private:
         Response& operator=(const Response & rhs);
         
@@ -119,6 +118,8 @@ class Response
 
         bool                                is_cgi;
         std::string                         cgi_msg_status;
+        bool                                rerouting_;
+        
         
         void    responseGeneration_();
         std::string getMimeType_(std::string &path);
@@ -135,7 +136,8 @@ class Response
         static const char*                  OWS_;
         static const char*                  CRLF_;
         static const MimeType               MIMES_TYPES_[];
-        
+        static const time_t                 TIMEOUT_SECONDS_;
+
     };
 
 #endif

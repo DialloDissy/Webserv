@@ -43,6 +43,7 @@ class HandlerCgi
         HandlerCgi(const Request &request, Response &response, CgiData &data, HttpStatusCode& status_code);
         ~HandlerCgi();
         void handleCgi();
+        bool    isLocalRedir() const { return local_redir_response_; }
         
         
     private:
