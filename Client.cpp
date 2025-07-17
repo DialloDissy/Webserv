@@ -82,6 +82,7 @@ Client::~Client(){};
 void    Client::parseRequest()
 {
     client_request_.testRequest(socket_fd_);
+    connection_alive_ = !client_request_.connectionClosed();
     if (status_code_) {
         Logger::log(LOG_WARN) << "HTTP request parsing: error " << status_code_;
     }

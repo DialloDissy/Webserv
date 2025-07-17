@@ -993,8 +993,8 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
     }
     std::string filename;
     if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
-        size_t  start = target_path_.find_last_of('/') + 1;
-        filename = target_path_.substr(start);
+        size_t  start = location_route_.size();
+        filename = path_.substr(start);
     }
     else {
         filename = "upload_";
@@ -1278,7 +1278,7 @@ void    Response::handlePost() {
         return ;
     }
     std::string content_type_raw_value;
-    if (!request_.getHeaderField("Content-Type", content_type_raw_value)) {
+    if (!request_.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, content_type_raw_value)) {
         status_code_ = 400;
         Logger::log(LOG_WARN) << "No Content-type header field.";
         return ;

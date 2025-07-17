@@ -15,7 +15,7 @@
 #include "Logger.hpp"
 #include "utils.hpp"
 
-#define BUFFER_SIZE 1000
+#define BUFFER_SIZE 100
 
 
 const char  Request::SP_ = ' ';
@@ -24,7 +24,11 @@ const char  Request::CR_ = '^';
 const char  Request::LF_ = '\n';
 const char*  Request::OWS_ = " \t";
 const char*  Request::CRLF_ = "^\n";
-const char* Request::TRANSFER_ENCODING_ = "Transfer-Encoding";
+const char* Request::TRANSFER_ENCODING_FIELDNAME = "transfer-encoding";
+const char* Request::HOST_FIELDNAME = "host";
+const char* Request::CONTENT_LENGTH_FIELDNAME = "content-length";
+const char* Request::CONTENT_TYPE_FIELDNAME = "content-type";
+const char* Request::TRAILER_FIELDNAME = "trailer";
 const char* Request::CHUNKED_= "chunked";
 const std::string Request::array_header_fields_[] = 
 {
@@ -42,7 +46,7 @@ const std::string Request::array_header_fields_[] =
     "If-None-Match",
     "Proxy-Authenticate",
     "Trailer",
-    TRANSFER_ENCODING_,
+    TRANSFER_ENCODING_FIELDNAME,
     "Upgrade",
     "Vary",
     "Via",
@@ -54,6 +58,7 @@ const std::string Request::array_header_fields_[] =
 
 Request::Request(HttpStatusCode& status_code): 
     status_code_(status_code),
+    connection_closed_(false),
     parse_status_(REQUEST_LINE_),
     decode_state_(READ_ENCODING_),
     chunk_size_(0),
@@ -65,6 +70,7 @@ Request::~Request(){};
 
 Request::Request(const Request &other):
     status_code_(other.status_code_),
+    connection_closed_(false),
     header_fields_(other.header_fields_),
     message_body_(other.message_body_),
     method_(other.method_),
@@ -184,12 +190,12 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
     word = countWords(second_string);
     if(word == 0)
         return(true);
-    if(first_string == "Host")
+    if(caseInsensitiveEquality(first_string, Request::HOST_FIELDNAME))
         if(word != 1)
             return(false);
     for (size_t i = 0; i < size; ++i)
     {
-        if (array_fields[i] == first_string)
+        if (caseInsensitiveEquality(array_fields[i], first_string))
         {
             if(!handleComma(second_string))
             return(false);
@@ -204,24 +210,26 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
 
 static bool parseFirstString(std::string &first_string,std::string line,int pos_separator)
 {
-    int word = 0;
-    int i = 0;
-    int last_occ = 0;
-    int first_occ = 0;
-    first_string = line.substr(i,pos_separator);
-    word = countWords(first_string);
-    if(word != 1)
+    // int word = 0;
+    // int i = 0;
+    // int last_occ = 0;
+    // int first_occ = 0;
+    first_string = getLowerStr(line.substr(0,pos_separator));
+    if (!isTCharString(first_string))
         return false;
-    while(isspace(first_string[i]))
-        i++;
-    first_occ = i;
-    while(first_string[i])
-    {
-        if(!isspace(first_string[i]))
-            last_occ++;
-        i++;
-    }
-    first_string = line.substr(first_occ,last_occ);
+    // word = countWords(first_string);
+    // if(word != 1)
+    //     return false;
+    // while(isspace(first_string[i]))
+    //     i++;
+    // first_occ = i;
+    // while(first_string[i])
+    // {
+    //     if(!isspace(first_string[i]))
+    //         last_occ++;
+    //     i++;
+    // }
+    // first_string = getLowerStr(line.substr(first_occ,last_occ));
     
     return(true);
 }
@@ -239,12 +247,12 @@ bool Request::parseHeaderFields_()
             return(false);
         else
         {
-            if (header_fields_.count("Host") && host_.empty()) {
-                std::string value = trim(header_fields_["Host"], OWS_);
+            if (header_fields_.count(HOST_FIELDNAME) && host_.empty()) {
+                std::string value = trim(header_fields_[HOST_FIELDNAME], OWS_);
                 size_t  end_host = value.find(':');
                 host_ = value.substr(0, end_host);
             }
-            if (!header_fields_.count("Host") || !isValidHTTPHost(host_)) {
+            if (!header_fields_.count(HOST_FIELDNAME) || !isValidHTTPHost(host_)) {
                 return false;
             }
             parse_status_ = BODY_;
@@ -547,15 +555,15 @@ bool Request::parseRequestLine_()
 
 int Request::parseBody_()
 {
-	if (header_fields_.count("Transfer-Encoding")
-        && header_fields_.count("Content-Length")) {
+	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
+        && header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
 		return ERROR_;
 	}
-	if (header_fields_.count("Transfer-Encoding")) {
+	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)) {
 		return getBodyByTransferEncoding_();
 	}
-	if (!header_fields_.count("Transfer-Encoding")
-        && !header_fields_.count("Content-Length")) {
+	if (!header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
+        && !header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
         return parse_status_ = DONE_;
     }
     return getBodyByContentLength_();
@@ -669,9 +677,8 @@ bool Request::isAllowedTrailerHeader_(const std::string& line) {
     std::istringstream  iss(line);
     std::string name;
     getline(iss, name, ':');
-    name = getLowerStr(name);
     for (size_t i = 0; i < n; ++i) {
-        if (name == forbidden[i]) {
+        if (caseInsensitiveEquality(name, forbidden[i])) {
             return false;  // not allowed in a trailer
         }
     }
@@ -714,16 +721,16 @@ bool    Request::parseBodyChunkTrailer_(int& status)
 bool    Request::parseBodyChunkFinalRoutine_(int& status) {
     //─── STEP 4: Finalize ──────────────────────────────────
     // set Content-Length and clean up TE/Trailer headers
-    header_fields_["Content-Length"] =  nbrToStr(message_body_.length());
-    header_fields_["Transfer-Encoding"].clear();
+    header_fields_[CONTENT_LENGTH_FIELDNAME] =  nbrToStr(message_body_.length());
+    header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
     // We could check message body integrety by checking if header field listed in Trailer are present
-    header_fields_.erase("Trailer");
+    header_fields_.erase(TRAILER_FIELDNAME);
 
     return status = DONE_, true;
 }
 
 bool Request::parseTransferEncoding_(int& status) {
-    std::string raw = header_fields_[TRANSFER_ENCODING_];
+    std::string raw = header_fields_[TRANSFER_ENCODING_FIELDNAME];
     std::istringstream iss(raw);
     std::string token;
     int count = 0;
@@ -778,7 +785,7 @@ int Request::getBodyByContentLength_()
     int buffer_length = 0;
     if(byte_needed_ == 0)
     {
-        byte_needed_ = stringToInt(header_fields_["Content-Length"]);
+        byte_needed_ = stringToInt(header_fields_[CONTENT_LENGTH_FIELDNAME]);
         if(byte_needed_ < 0 || byte_needed_ > ServerConf::MAX_BODY_SIZE)
             return(0);
     }
@@ -806,67 +813,69 @@ bool Request::testRequest(int socket_fd)
         parse_status_ = REQUEST_LINE_;
     }
     char buff[BUFFER_SIZE];
-    ssize_t read_fd = -1;
-    
 
-        read_fd = ::read(socket_fd,buff, BUFFER_SIZE);
-        if(read_fd < 0)
-          return(status_code_ = 500, false);
-        buffer_ += std::string(buff, read_fd);
+    ssize_t bytes_read = ::read(socket_fd,buff, BUFFER_SIZE);
+    if (bytes_read == 0) {
+        connection_closed_ = true;
+        return false;
+    }
+    if(bytes_read < 0)
+        return(status_code_ = 500, false);
+    buffer_ += std::string(buff, bytes_read);
+
     
-        
-        // int j = 0;
-        while (parse_status_ < BODY_ && getLineCRLF_()) 
+    // int j = 0;
+    while (parse_status_ < BODY_ && getLineCRLF_()) 
+    {
+        if(isForbiddenHeaderFieldChar(line_))
+            return(status_code_ = 400,false);
+        switch (parse_status_)
         {
-            if(isForbiddenHeaderFieldChar(line_))
-                return(status_code_ = 400,false);
-            switch (parse_status_)
+            // std::cout<< "-----je suis la------"<<std::endl;
+            case REQUEST_LINE_:
+                if(!parseRequestLine_())
+                    return(false);
+                break;
+            case HEADER_FIELDS_:
             {
-                // std::cout<< "-----je suis la------"<<std::endl;
-                case REQUEST_LINE_:
-                    if(!parseRequestLine_())
-                        return(false);
-                    break;
-                case HEADER_FIELDS_:
-                {
-                    // std::cout<<"----------------"<< line_<<std::endl;
-                    if(!parseHeaderFields_())
-                        return(status_code_ = 400,false);
-                }
-                default:
-                    break;
-                
+                // std::cout<<"----------------"<< line_<<std::endl;
+                if(!parseHeaderFields_())
+                    return(status_code_ = 400,false);
             }
-            // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
-            line_.clear();
-    
+            default:
+                break;
+            
         }
-        // std::map<std::string,std::string>::iterator it;
-        // int a = 0;
-        // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-        // {
-        //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-        //     a++;
+        // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
+        line_.clear();
+
+    }
+    // std::map<std::string,std::string>::iterator it;
+    // int a = 0;
+    // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+    // {
+    //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
+    //     a++;
+    // }
+    
+    if (parse_status_ == BODY_) {
+        std::cout<< "body"<<std::endl;  
+        if(parseBody_() == ERROR_)
+        {
+            std::cerr << "Error parsing body" << std::endl;
+            return(status_code_ = 400,false);
+        }
+    }
+    
+    
+    // std::string line2;
+    // while (getline(iss_, line2))  {
+        //     std::cout << line2 << std::endl;
         // }
         
-        if (parse_status_ == BODY_) {
-            std::cout<< "body"<<std::endl;  
-            if(parseBody_() == ERROR_)
-            {
-                std::cerr << "Error parsing body" << std::endl;
-                return(status_code_ = 400,false);
-            }
-        }
-        
-        
-        // std::string line2;
-        // while (getline(iss_, line2))  {
-            //     std::cout << line2 << std::endl;
-            // }
-            
-        
-        std::cout<<"----------BUFFER-------------"<<std::endl;
-        std::cout<<buffer_<<std::endl;
+    
+    std::cout<<"----------BUFFER-------------"<<std::endl;
+    std::cout<<buffer_<<std::endl;
         
     std::cout << "message body: ";
     for (size_t i = 0; i < message_body_.size(); ++i) {

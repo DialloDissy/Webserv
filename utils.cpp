@@ -77,8 +77,9 @@ bool wholeWordMatch(const std::string& list, const std::string& word)
     std::istringstream iss(list);
     std::string token;
     while (iss >> token) {
-        if (token == word)
+        if (caseInsensitiveEquality(token, word)) {
             return true;
+        }
     }
     return false;
 }
@@ -433,6 +434,13 @@ ResourceType getResourceType_(const std::string &path)
 void    setNonBlocking(int fd)
 {
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+}
+
+bool caseInsensitiveEquality(std::string s1, std::string s2)
+{
+    lowerStr(s1);
+    lowerStr(s2);
+    return (s1 == s2);
 }
 
 long stringToInt(const std::string& str) 

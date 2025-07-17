@@ -60,15 +60,21 @@ class Request
         bool testRequest(int socket_fd);
 
         int    getParseStatus() const { return parse_status_; }
+        bool    connectionClosed() const { return connection_closed_; }
         
         
-        
+        static const char*  TRANSFER_ENCODING_FIELDNAME;
+        static const char*  HOST_FIELDNAME;
+        static const char*  CONTENT_LENGTH_FIELDNAME;
+        static const char*  CONTENT_TYPE_FIELDNAME;
+        static const char*  TRAILER_FIELDNAME;
         
         
     private:
         Request();
         Request& operator=(const Request & rhs);
         HttpStatusCode&  status_code_;
+        bool    connection_closed_;
 
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
@@ -125,7 +131,6 @@ class Request
         
         static const char* OWS_;
         static const char* CRLF_;
-        static const char*  TRANSFER_ENCODING_;
         static const char*  CHUNKED_;
 };
     

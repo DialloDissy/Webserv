@@ -46,16 +46,9 @@ void HandlerCgi::initEnvCgi_()
         "transfer-encoding:content-length:content-type:host:trailer";
     // CONTENT_LENGTH: Only for POST
     if (request_.getMethod() == "POST") {
-        {
-            std::string value;
-            request_.getHeaderField("Content-Type", value);
-            env_cgi_["CONTENT_TYPE"] = value;
-        }
-        {
-            std::ostringstream  value;
-            value << request_.getMessageBody().size();
-            env_cgi_["CONTENT_LENGTH"] = value.str();        
-        }
+        std::string value;
+        request_.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, value);
+        env_cgi_["CONTENT_TYPE"] = value;
     }
 
     // GATEWAY_INTERFACE: Always
