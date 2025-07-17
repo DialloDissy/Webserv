@@ -367,7 +367,9 @@ void Response::responseGeneration_()
     if (request_.getParseStatus() != Request::DONE_) {
         return ;
     }
-
+    if (is_cgi) {
+        header_fields_.erase("Status");
+    }
     response_ += generateStatusLine(status_code_);
     header_fields_["Date"] = getCurrentHttpDate();
     header_fields_["Server"] = "Webserv";
@@ -673,7 +675,6 @@ void    Response::applyMethod_()
             std::istringstream  iss(local_redir_location);
             getline(iss, path_, '?');
             getline(iss, query_);
-            header_fields_.erase("Status");
             rerouting_ = true;
         }
         // processCGIResponse_(cgi);
