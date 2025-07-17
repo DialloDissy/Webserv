@@ -471,3 +471,31 @@ std::string intToString(int value) {
     }
     return oss.str();
 }
+
+
+// WARN - percentage encoded not accepted because no UTF8 handling
+bool isValidHTTPHost(const std::string& s) {
+    static const std::string unreserved_non_alnum  = "-._~";
+    static const std::string hex_digit = "0123456789ABCDEFabcdef";
+    static const std::string sub_delims = "!$&'()*+,;=";
+
+    if (s.empty()) {
+        return false;
+    }
+
+    Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
+    Logger::log(LOG_TRACE) << "s: " << s;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (
+            !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
+            sub_delims.find(c) == std::string::npos
+        ) {
+            Logger::log(LOG_TRACE) << "returned false on index " << i;
+            Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+            return false;
+        }
+    }
+    Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
+    return true;
+}

@@ -439,13 +439,11 @@ static bool has_exact_key(const std::string& line, const std::string& key)
 
 
 
-// TODO - handle multiple server_names
 void ServerConf::handleServerName_(std::string line)
 {
     std::istringstream iss(line);
     std::string chunk;
     int i = 0;
-    int countword = 0;
 
     while(getline(iss,chunk,':'))
     {
@@ -458,12 +456,19 @@ void ServerConf::handleServerName_(std::string line)
         if(i == 2)
         {
             std::istringstream iss_chunk(chunk);
-            while(iss_chunk>>chunk)
-                countword ++;
-            if(countword == 1)
-                server_name_ = getLowerStr(chunk);
-            else if(countword > 1)
-                parse_status_ = false;    
+            iss_chunk >> chunk;
+            if (!isValidHTTPHost(chunk)) {
+                parse_status_ = false;
+                break;
+            }
+            server_name_ = getLowerStr(chunk);
+            while(iss_chunk>>chunk) {
+                if (!isValidHTTPHost(chunk)) {
+                    parse_status_ = false;
+                    break;
+                }
+                server_name_ += " " + getLowerStr(chunk);
+            }
         }
     }
     if(i <=1)

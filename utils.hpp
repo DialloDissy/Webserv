@@ -31,6 +31,7 @@ std::string intToString(int value);
 bool caseInsensitiveEquality(std::string s1, std::string s2);
 
 
+bool isValidHTTPHost(const std::string& s);
 
 typedef enum {
         OTHER_TYPE_,
