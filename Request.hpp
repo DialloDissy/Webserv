@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/03 19:04:20 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/09 15:13:01 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,38 +31,16 @@
 # include <fcntl.h>
 # include <unistd.h>
 # include "utils.hpp"
+# include "defs.hpp"
 # include <cstring>
 # include <algorithm>
 
 class Request
 {
     public:
-        Request();
-        ~Request();
+        Request(HttpStatusCode& status_code);
         Request(const Request &other);
-        Request& operator=(const Request & rhs);
-        
-        
-        std::string getHeaderField(const std::string& field_name) {return (header_fields_.count(field_name) ? header_fields_[field_name] : ""); }
-        const std::string &getMessageBody() const { return message_body_; }
-        const std::string &getMethod() const { return method_;}
-        const std::string &getHttpVersion() const { return http_version_; }
-        const std::string &getRequestUri() const { return request_uri_; }
-        bool testRequest(int socket_fd, int& error_code);
-        
-        
-        
-        
-        
-        private:
-        std::map<std::string,std::string> header_fields_;
-        std::string message_body_;
-        std::string method_;
-        std::string http_version_;
-        std::string request_uri_;
-        bool parseRequestLine_();
-        bool parseHeaderFields_();
-        int parseBody_();
+        ~Request();
         
         enum ParseStatus {
             REQUEST_LINE_,
@@ -70,6 +48,48 @@ class Request
             BODY_,
             DONE_,
         };
+        
+        bool    getHeaderField(const std::string& field_name, std::string& field_value) const {return (header_fields_.count(field_name) ? field_value = header_fields_.at(field_name), true : false); }
+        const std::map<std::string,std::string>&   getHeaderFieldMap() const { return header_fields_; };
+        const std::string& getMessageBody() const { return message_body_; }
+        const std::string& getMethod() const { return method_;}
+        const std::string& getHttpVersion() const { return http_version_; }
+        const std::string& getPath() const { return path_; }
+        const std::string& getHost() const { return host_; }
+        const std::string& getQuery() const { return query_; }
+        bool testRequest(int socket_fd);
+
+        int    getParseStatus() const { return parse_status_; }
+        bool    connectionClosed() const { return connection_closed_; }
+        
+        
+        static const char*  TRANSFER_ENCODING_FIELDNAME;
+        static const char*  HOST_FIELDNAME;
+        static const char*  CONTENT_LENGTH_FIELDNAME;
+        static const char*  CONTENT_TYPE_FIELDNAME;
+        static const char*  TRAILER_FIELDNAME;
+        
+        
+    private:
+        Request();
+        Request& operator=(const Request & rhs);
+        HttpStatusCode&  status_code_;
+        bool    connection_closed_;
+
+        std::map<std::string,std::string> header_fields_;
+        std::string message_body_;
+
+
+        // Request Line data
+        std::string method_;
+        std::string path_;
+        std::string host_;
+        std::string query_;
+        std::string http_version_;
+
+        bool parseRequestLine_();
+        bool parseHeaderFields_();
+        int parseBody_();
 
         enum ParseBodyStatus {
             ERROR_,
@@ -111,7 +131,6 @@ class Request
         
         static const char* OWS_;
         static const char* CRLF_;
-        static const char*  TRANSFER_ENCODING_;
         static const char*  CHUNKED_;
 };
     

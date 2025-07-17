@@ -1,5 +1,8 @@
 #include <ServerConf.hpp>
 #include <sstream>
+#include "utils.hpp"
+#include "Logger.hpp"
+#include <exception>
 
 const char* ServerConf::KEY_INDEX                = "index";
 const char* ServerConf::KEY_LISTEN               = "listen";
@@ -12,8 +15,63 @@ const char* ServerConf::KEY_AUTOINDEX            = "autoindex";
 const char* ServerConf::KEY_RETURN               = "return";
 const char* ServerConf::KEY_LOCATION             = "location";
 const char* ServerConf::KEY_CGI                  = "cgi";
+const char* ServerConf::KEY_UPLOAD               = "upload";
 
 
+const ServerConf::HttpStatus ServerConf::HTTP_STATUS_CODES_[] = {
+    {100, "Continue"},
+    {101, "Switching Protocols"},
+    {200, "OK"},
+    {201, "Created"},
+    {202, "Accepted"},
+    {203, "Non-Authoritative Information"},
+    {204, "No Content"},
+    {205, "Reset Content"},
+    {206, "Partial Content"},
+    {300, "Multiple Choices"},
+    {301, "Moved Permanently"},
+    {302, "Found"},
+    {303, "See Other"},
+    {304, "Not Modified"},
+    {305, "Use Proxy"},
+    {307, "Temporary Redirect"},
+    {308, "Permanent Redirect"},
+    {400, "Bad Request"},
+    {401, "Unauthorized"},
+    {403, "Forbidden"},
+    {404, "Not Found"},
+    {405, "Method Not Allowed"},
+    {406, "Not Acceptable"},
+    {408, "Request Timeout"},
+    {409, "Conflict"},
+    {410, "Gone"},
+    {411, "Length Required"},
+    {413, "Payload Too Large"},
+    {414, "URI Too Long"},
+    {415, "Unsupported Media Type"},
+    {417, "Expectation Failed"},
+    {426, "Upgrade Required"},
+    {500, "Internal Server Error"},
+    {501, "Not Implemented"},
+    {502, "Bad Gateway"},
+    {503, "Service Unavailable"},
+    {504, "Gateway Timeout"},
+    {505, "HTTP Version Not Supported"}
+};
+
+
+std::string    ServerConf::getStatusReason(int status)
+{
+    static const int    size = sizeof(HTTP_STATUS_CODES_) / sizeof(HTTP_STATUS_CODES_[0]);
+    
+    for (int i = 0; i <size; i++)
+    {
+        if (HTTP_STATUS_CODES_[i].status == status) {
+            return HTTP_STATUS_CODES_[i].reason;
+        }
+    }
+    return "Unknown Reason";
+}
 
 
 ServerConf::ServerConf(){};
@@ -34,6 +92,8 @@ ServerConf &ServerConf::operator=(const ServerConf &rhs)
         root_ = rhs.root_;
         error_pages_ = rhs.error_pages_;
         location_ = rhs.location_;
+        autoindex_ = rhs.autoindex_;
+        upload_locations_ = rhs.upload_locations_;
     }
     return(*this);
 }
@@ -44,12 +104,43 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
     if(!parseConf_(ifs))
         throw ServerConf::ParsingConfException();
 
-    for (std::map<std::string, std::map<std::string, std::string> >::const_iterator it = location_.begin(); it != location_.end(); ++it) {
+    for (LocationMap::const_iterator it = location_.begin(); it != location_.end(); ++it) {
         std::cout << "location: '" << it->first << "'" << std::endl;
-        for (std::map<std::string, std::string>::const_iterator inner_it = it->second.begin(); inner_it != it->second.end(); ++inner_it) {
-            std::cout << "  " << inner_it->first << ": '" << inner_it->second << "'" << std::endl;
+        const ServerConf::Location& loc = it->second;
+        if (loc.hasDirective("root"))
+            std::cout << "  root: '" << loc.root << "'" << std::endl;
+        if (loc.hasDirective("index"))
+            std::cout << "  index: '" << loc.index << "'" << std::endl;
+        if (loc.hasDirective("autoindex"))
+            std::cout << "  autoindex: '" << loc.autoindex << "'" << std::endl;
+        if (loc.hasDirective("allowed_methods"))
+            std::cout << "  allowed_methods: '" << loc.allowed_methods << "'" << std::endl;
+        if (loc.hasDirective("return"))
+            std::cout << "  return: '" << loc.redir << "'" << std::endl;
+        if (loc.hasDirective("upload"))
+            std::cout << "  upload: '" << loc.upload << "'" << std::endl;
+        if (loc.hasDirective("cgi")) {
+            for (std::map<std::string, std::string>::const_iterator cgi_it = loc.cgi.begin(); cgi_it != loc.cgi.end(); ++cgi_it) {
+                std::cout << "  cgi: '" << cgi_it->first << "' -> '" << cgi_it->second << "'" << std::endl;
+            }
         }
     }
+    for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
+        std::cout << "upload location: '" << *it << "'" << std::endl;
+    }
+}
+
+std::vector<unsigned int> ServerConf::getPortByIPAdress(const std::string& ip_addr) const {
+    std::vector<unsigned int> ports;
+    std::pair<std::multimap<std::string, unsigned int>::const_iterator,
+                std::multimap<std::string, unsigned int>::const_iterator> range;
+
+    range = listen_.equal_range(ip_addr);
+    for (std::multimap<std::string, unsigned int>::const_iterator it = range.first; it != range.second; ++it) {
+        ports.push_back(it->second);
+    }
+
+    return ports;
 }
 
 // const std::map<std::string, bool>& ServerConf::getValidKeys() {
@@ -74,6 +165,54 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
 //     return getValidKeys().count(keyword) > 0;
 // }
 
+static bool isValidPath(const std::string& path) {
+    std::istringstream iss(path);
+
+    std::string segment;
+    if (path[0] == '/') {
+        getline(iss, segment, '/');
+    }
+    while (getline(iss, segment, '/')) {
+        if (segment.empty() || segment == ".." || segment == ".") {
+            Logger::log(LOG_ERROR) << "a path contains in '.', '..' segment or consecutive '/'";
+            return false;
+        } 
+    }
+    return true;
+}
+
+static bool isValidRoute(const std::string& path) {
+
+    std::istringstream iss(path);
+    static const std::string hex_digit = "0123456789ABCDEFabcdef";
+
+    std::string segment;
+    while (getline(iss, segment, '/')) {
+        if (segment == ".." || segment == ".") {
+            Logger::log(LOG_ERROR) << "a location contains in '.' or '..' segment";
+            return false;
+        }
+        size_t start = segment.find('%');
+        while (start < segment.length())
+        {
+            std::cout << "start: " << start << std::endl;
+            std::string pct_encoded = segment.substr(start + 1, 2);
+            unsigned char   c;
+            if (!extractHex(pct_encoded, c)) {
+                Logger::log(LOG_ERROR) << "a location contains malformated percentage encoded";
+                return false;
+            }
+            if (c == '.' || !isPrintableChar(c)) {
+                Logger::log(LOG_ERROR) << "a location contains non-printable char or a '.' as percentage encoded";
+                return false;
+            }
+            start = segment.find('%', start + 3);
+        }
+    }
+    return true;
+}
+
+
 bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
     return
         keyword == KEY_ALLOWED_METHODS ||
@@ -81,7 +220,8 @@ bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
         keyword == KEY_ROOT ||
         keyword == KEY_AUTOINDEX ||
         keyword == KEY_INDEX ||
-        keyword == KEY_CGI
+        keyword == KEY_CGI ||
+        keyword == KEY_UPLOAD
     ;      
 }
 
@@ -153,6 +293,11 @@ void ServerConf::handleErrorPage_(std::string line)
                 }
                 if(countword == 2)
                 {
+                    if (!isValidPath(sub_chunk)) {
+                        parse_status_ = false;
+                        Logger::log(LOG_ERROR) << "invalid error_page path";
+                        return ;
+                    }
                     error_pages_[nbr] = sub_chunk;
                 }
             }
@@ -294,7 +439,7 @@ static bool has_exact_key(const std::string& line, const std::string& key)
 
 
 
-
+// TODO - handle multiple server_names
 void ServerConf::handleServerName_(std::string line)
 {
     std::istringstream iss(line);
@@ -316,7 +461,7 @@ void ServerConf::handleServerName_(std::string line)
             while(iss_chunk>>chunk)
                 countword ++;
             if(countword == 1)
-                server_name_ = chunk;
+                server_name_ = getLowerStr(chunk);
             else if(countword > 1)
                 parse_status_ = false;    
         }
@@ -327,20 +472,20 @@ void ServerConf::handleServerName_(std::string line)
 }
 
 
-bool static checkIntPort(const long value)
-{
-    if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
-    {
-        if(value < 0 || value > 65535)
-         return false;
-        else 
-            return true;
-    }
-    else
-    {
-        return false;   
-    }
-}
+// bool static checkIntPort(const long value)
+// {
+//     if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
+//     {
+//         if(value < 0 || value > 65535)
+//          return false;
+//         else 
+//             return true;
+//     }
+//     else
+//     {
+//         return false;   
+//     }
+// }
 
 
 static bool check_format_ip(std::string const id_host)
@@ -438,7 +583,8 @@ void ServerConf::handleListen_(std::string line)
     value = strtol(port.c_str(), &end, 10);
     if(checkIntPort(value) == true && end[0] == '\0')
     {
-        listen_[ip_host] = value;
+        listen_.insert(std::make_pair(ip_host, value));
+        // listen_[ip_host] = value;
     }    
     else
     {
@@ -554,12 +700,12 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         }
         else if (has_exact_key(line,"index"))
         {
-            if(index.empty())
+            if(index_.empty())
             {
-                index = handleIndex_(line);
-                std::cout<<index<<std::endl;
+                index_ = handleIndex_(line);
+                std::cout<<index_<<std::endl;
             }
-            /// else pour les autres index
+            /// else pour les autres index_
 
         }
 
@@ -606,7 +752,22 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
     }
     if (listen_.empty() || root_.empty())
         return false;
+    if (!location_.count("/")) {
+        generateDefaultLocation_();
+    }
     return true;
+}
+
+void    ServerConf::generateDefaultLocation_()
+{
+    location_["/"].setDirective(KEY_ROOT, root_);
+    location_["/"].setDirective(KEY_AUTOINDEX, autoindex_);
+    if (!allowed_methods_.empty()) {
+        location_["/"].setDirective(KEY_ALLOWED_METHODS, allowed_methods_);
+    }
+    if (!index_.empty()) {
+        location_["/"].setDirective(KEY_INDEX, index_);
+    }
 }
 
 std::string ServerConf::startNewLocation_(std::stringstream& ss)
@@ -625,7 +786,11 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
         parse_state_ = PARSE_ERROR_;
         return route;
     }
-    route = word;
+    {
+        size_t last = word.size() - 1;
+        route = word + (word[last] != '/' ? "/" : "");
+        normalizeURL(route);
+    }
     if (location_.count(route)) {
         parse_state_ = PARSE_ERROR_;
         std::cerr << "location: route duplicate '" << word << "'" << std::endl;
@@ -637,6 +802,10 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
         return route;
     }
     else if (!ss.eof()) {
+        parse_state_ = PARSE_ERROR_;
+        return route;
+    }
+    if (!isValidRoute(route)) {
         parse_state_ = PARSE_ERROR_;
         return route;
     }
@@ -655,7 +824,9 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
         { KEY_INDEX, &ServerConf::handleIndex_ },
         { KEY_AUTOINDEX, &ServerConf::handleAutoindex_ },
         { KEY_ALLOWED_METHODS, &ServerConf::handleMethods_},
-        { KEY_RETURN, &ServerConf::handleReturn },
+        { KEY_RETURN, &ServerConf::handleReturn_},
+        { KEY_UPLOAD, &ServerConf::handleUpload_},
+        { KEY_CGI, &ServerConf::handleCGI_},
         { 0, 0 } // sentinel
     };
     // std::cout << "Choose location handler" << std::endl;
@@ -667,27 +838,6 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
     }
     // std::cout << "handler notf found" << std::endl;
     return "";
-}
-
-
-static  bool isValidUriChar(char c) {
-    return (std::isalnum(static_cast<unsigned char>(c)) ||
-            c == '-' || c == '.' || c == '_' || c == '~' ||
-            c == ':' || c == '/' || c == '?' || c == '#' ||
-            c == '[' || c == ']' || c == '@' ||
-            c == '!' || c == '$' || c == '&' || c == '\'' ||
-            c == '(' || c == ')' || c == '*' || c == '+' ||
-            c == ',' || c == ';' || c == '=');
-}
-
-// WARN: % is not handled
-static bool isValidURI(const std::string& uri) {
-
-    for (std::string::const_iterator it = uri.begin(); it != uri.end(); ++it) {
-        if (!isValidUriChar(*it))
-            return false;
-    }
-    return true;
 }
 
 std::string ServerConf::handleRoot_(const std::string& line)
@@ -711,6 +861,10 @@ std::string ServerConf::handleRoot_(const std::string& line)
                 countword ++;
                 if(countword == 1)
                 {
+                    if (!isValidPath(chunk)) {
+                        Logger::log(LOG_ERROR) << "invalid root path";
+                        parse_status_ = false;
+                    }
                     return(chunk);
                 }
                 else if(countword > 1)
@@ -747,6 +901,10 @@ std::string ServerConf::handleIndex_(const std::string& line)
             countword ++;
             if(countword == 1)
             {
+                if (!isValidPath(chunk)) {
+                    Logger::log(LOG_ERROR) << "invalid index path";
+                    parse_status_ = false;
+                }
                 return(chunk);
             }
             else if(countword > 1)
@@ -833,7 +991,7 @@ std::string ServerConf::handleAutoindex_(const std::string& value)
     return word;
 }
 
-std::string ServerConf::handleReturn(const std::string& value)
+std::string ServerConf::handleReturn_(const std::string& value)
 {
     std::stringstream   ss(value);
     std::string         word, ret_val;
@@ -879,6 +1037,85 @@ std::string ServerConf::handleReturn(const std::string& value)
     return ret_val;
 }
 
+std::string ServerConf::handleCGI_(const std::string& value)
+{
+    std::stringstream   ss(value);
+    std::string         word, ret_val;
+    
+    getline(ss, word, ':');
+    ss >> word;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: empty directive" << std::endl;
+        return "";
+    }
+    if (word.find('.') == std::string::npos || word.find('.') != 0 || word.find('.', 1) != std::string::npos) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: bad extension format '" << word << "'" << std::endl;
+        return "";
+    }
+    ret_val += word.substr(1) + " ";
+    ss >> word >> std::ws;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: missing binary path" << std::endl;
+        return "";
+    }
+    if (!isValidPath(word)) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: invalid path: " << word << std::endl;
+        return "";
+    }
+    if (!ss.eof()) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: cgi: more than 2 value entries " << std::endl;
+        return "";
+    }
+    ret_val += word;
+    return ret_val;
+}
+
+
+std::string ServerConf::handleUpload_(const std::string& value)
+{
+    std::stringstream   ss(value);
+    std::string         word;
+
+    getline(ss, word, ':');
+    ss >> word;
+    if (word.empty())
+    {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: upload: empty directive" << std::endl;
+        return "";
+    }
+    if (!ss.eof()) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: upload: more than 2 value entries " << std::endl;
+        return "";
+    }
+    if (!isValidPath(word)) {
+        parse_status_ = false;
+        parse_state_ = PARSE_ERROR_;
+        std::cerr << "location: upload: invalid file path: " << word << std::endl;
+        return "";
+    }
+    if (!upload_locations_.count(word)) {
+        upload_locations_.insert(word);
+    }
+    return word;
+
+}
+
 // TODO: make display of error message more accurate & cleaner
 // TODO: make the code cleaner
 // TODO: integrate allowed method
@@ -916,7 +1153,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         return ;
     }
     // Directive validation
-    std::string key, value;
+    std::string key;
     key = word;
     if (!isValidLocationDirective_(key)) {
         parse_status_ = false;
@@ -924,15 +1161,112 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
         std::cerr << "location: invalid directive: '" << key << "'" << std::endl;
         return ;
     }
-    if (location_[route].count(key)) {
-        parse_status_ = false;
-        parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
-        return ;
+    std::string value = addLocationDirective_(key, line);
+
+    if (location_[route].hasDirective(key)) {
+        if (key == "cgi") {
+            std::istringstream iss_cgi(value);
+            std::string ext;
+            iss_cgi >> ext;
+            if (location_[route].cgi.count(ext)) {
+                parse_status_ = false;
+                parse_state_ = PARSE_ERROR_;
+                std::cerr << "location: route '" << route << "': cgi directive extenstion duplicate '" << ext << "'" << std::endl;
+                return ;
+            }
+        }
+        else {
+            parse_status_ = false;
+            parse_state_ = PARSE_ERROR_;
+            std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
+            return ;
+        }
     }
     // std::cout << "about to add a loc directive" << std::endl;
     // Add directive
     // getline(ss, value);
     // std::cout << "value: " << value << std::endl;
-    location_[route][key] = addLocationDirective_(key, line);
+    location_[route].setDirective(key, value);
 }
+
+bool    ServerConf::isWithinUploadLocations(const std::string& path) const
+{
+    Logger::log(LOG_TRACE) << "is within locations() call";
+    Logger::log(LOG_TRACE) << (upload_locations_.empty() ? "empty" : "non-empty");
+    for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
+        Logger::log(LOG_TRACE) << "upload location: '" << *it << "'";
+    }
+    for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
+        std::string upload_folder = *it;
+        upload_folder += upload_folder[upload_folder.size() - 1] != '/' ? "/" : "";
+        Logger::log(LOG_TRACE) << "upload folder: " << upload_folder;
+        if (path.compare(0, upload_folder.size(), upload_folder) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void    ServerConf::Location::setDirective(const std::string& key, const std::string& value)
+{
+    if (key == "root") {
+        root = value;
+    } else if (key == "index") {
+        index = value;
+    } else if (key == "autoindex") {
+        autoindex = value;
+    } else if (key == "allowed_methods") {
+        allowed_methods = value;
+    } else if (key == "return") {
+        redir = value;
+    } else if (key == "upload") {
+        upload = value;
+    } else if (key == "cgi") {
+        std::istringstream iss(value);
+        std::string ext, bin;
+        iss >> ext >> bin;
+        if (!ext.empty() && !bin.empty()) {
+            cgi[ext] = bin;
+        }
+    } else {
+        throw::std::runtime_error("Unknown directive: " + key);
+    }
+}
+
+bool    ServerConf::Location::hasDirective(const std::string& key) const
+{
+    if (key == "root") {
+        return !root.empty();
+    } else if (key == "index") {
+        return !index.empty();
+    } else if (key == "autoindex") {
+        return !autoindex.empty();
+    } else if (key == "allowed_methods") {
+        return !allowed_methods.empty();
+    } else if (key == "return") {
+        return !redir.empty();
+    } else if (key == "upload") {
+        return !upload.empty();
+    } else if (key == "cgi") {
+        return !cgi.empty();
+    }
+    return false;
+}
+
+// const std::string& ServerConf::Location::getDirective(const std::string& key) const {
+
+//     if (key == "root") {
+//         return root;
+//     } else if (key == "index") {
+//         return index;
+//     } else if (key == "autoindex") {
+//         return autoindex;
+//     } else if (key == "allowed_methods") {
+//         return allowed_methods;
+//     } else if (key == "return") {
+//         return redir;
+//     } else if (key == "upload") {
+//         return upload;
+//     }
+//     return "";
+// }

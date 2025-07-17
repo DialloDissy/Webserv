@@ -6,7 +6,7 @@
 /*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/16 16:54:06 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/05/27 17:40:11 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/03 12:03:59 by sidiallo         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,6 +27,7 @@
 # include <sstream>
 # include <stdlib.h>
 # include <limits.h>
+# include <set>
 
 
 class ServerConf
@@ -44,7 +45,7 @@ class ServerConf
                 virtual const char*	what() const throw();
         };
         
-        static const int  MAX_BODY_SIZE = 8192;
+        static const int  MAX_BODY_SIZE = 8 * 1024 * 1024; // 8 MB
         
         
         // Keywords
@@ -60,13 +61,42 @@ class ServerConf
         static const char* KEY_RETURN;
         static const char* KEY_LOCATION;
         static const char* KEY_CGI;
+        static const char* KEY_UPLOAD;
 
+        static std::string  getStatusReason(int status);
+        
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
+        
+        typedef std::vector<ServerConf> List;
+        struct Location
+        {
+            std::string                         root;
+            std::string                         index;
+            std::string                         autoindex;
+            std::string                         allowed_methods;
+            std::string                         redir;
+            std::string                         upload;
+            std::map<std::string, std::string>  cgi;
 
+            bool                hasDirective(const std::string& key) const;
+            void                setDirective(const std::string& key, const std::string& value);
+            // const std::string&  getDirective(const std::string& key) const;
+        };
+        
+        typedef std::map<std::string, Location> LocationMap;
+        
+        std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
+        const std::string&          getServerNames() const { return server_name_; }
+        const std::string&          getAllowedMethode() const { return allowed_methods_; }
+        
+        
+        const LocationMap&  getLocations() const { return location_; }; 
+        const std::string&  getRoot() const { return root_; };
+        bool                isWithinUploadLocations(const std::string& path) const;
         
         private:
-            std::map<std::string,unsigned int> listen_; // TODO: attention overflow int
+            std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int
             // TODO: peut-etre gerer la limite port TCP dans le parsing
             std::string autoindex_;
             bool    parse_status_;
@@ -74,9 +104,10 @@ class ServerConf
             int         client_max_body_size_;
             std::string allowed_methods_;
             std::string root_;
-            std::string index;
+            std::string index_;
             std::map<unsigned int, std::string> error_pages_;
-            std::map<std::string, std::map<std::string,std::string> > location_;
+            std::set<std::string> upload_locations_;
+            LocationMap location_;
                 int     parse_state_;
             
             enum ParseState {
@@ -100,13 +131,22 @@ class ServerConf
             std::string startNewLocation_(std::stringstream& ss);
             bool        isValidLocationDirective_(const std::string& keyword);
             std::string addLocationDirective_ (const std::string& key, const std::string& line);
-
+            void        generateDefaultLocation_();
 
             std::string handleRoot_(const std::string& value);
             std::string handleIndex_(const std::string& line);
             std::string handleAutoindex_(const std::string& value);
             std::string handleMethods_(const std::string& value);
-            std::string handleReturn(const std::string& value);
+            std::string handleReturn_(const std::string& value);
+            std::string handleUpload_(const std::string& value);
+            std::string handleCGI_(const std::string& value);
+
+            typedef struct {
+        int status;
+        const std::string reason;
+       } HttpStatus;
+       static const  HttpStatus    HTTP_STATUS_CODES_[];
+       
     
 };
 

@@ -1,16 +1,18 @@
+POST / HTTP/1.1^
+Host: 42.fr^
+Content-Type:     multipart/form-data      ; quoted_string="as\ assaas"     ; boundary=----WebKitFormBoundaryAbCdEfGhIj    ^
+Content-Length: 446^
 ^
+------WebKitFormBoundaryAbCdEfGhIj^
+Content-Disposition: form-data; name="file"; filename="..."^
 ^
+<binary image data here>^
+------WebKitFormBoundaryAbCdEfGhIj^
+Content-Disposition: form-data; name="description"; filename="description"^
 ^
-P  /img/r3r3     HTTP/1.1^
-Content-Type:application/x-www-form-urlencodedf fdfsd fdsfds^
-Content-Length:       20^
-Host: localhost ^
-Transfer-Encoding: chunked^
-Connection: easy , money^
+This is a description for the file.^
+------WebKitFormBoundaryAbCdEfGhIj^
+Content-Disposition: form-data; name="file2"; filename="hello.txt"^
 ^
-5^
-Hello^
-6^
- world^
-0^
-^
+<text file content here>^
+------WebKitFormBoundaryAbCdEfGhIj--^
