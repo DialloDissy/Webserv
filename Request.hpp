@@ -41,7 +41,7 @@
 class Request
 {
     public:
-        Request(HttpStatusCode& status_code, time_t& last_activity);
+        Request();
         Request(const Request &other);
         ~Request();
         
@@ -61,7 +61,7 @@ class Request
         const std::string& getHost() const { return host_; }
         const std::string& getQuery() const { return query_; }
         
-        bool parse(int socket_fd, struct epoll_event ev);
+        bool parse(int socket_fd, HttpStatusCode& status_code, time_t& last_activity, struct epoll_event ev);
 
         int    getParseStatus() const { return parse_status_; }
         bool    connectionClosed() const { return connection_closed_; }
@@ -75,12 +75,11 @@ class Request
         
         
     private:
-        Request();
         Request& operator=(const Request & rhs);
 
         // Client Data
-        HttpStatusCode& status_code_;
-        time_t&         last_activity_;
+        HttpStatusCode status_code_;
+        time_t         last_activity_;
         
         bool    connection_closed_;
 

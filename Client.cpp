@@ -48,8 +48,8 @@ Client::Client(int socket_fd, const ServerConf::List& confs):
     socket_fd_(socket_fd),
     connection_alive_(true),
     last_activity_(std::time(0)),
-    client_request_(status_code_, last_activity_),
-    client_response_(status_code_, last_activity_, confs)
+    client_request_(),
+    client_response_(confs)
 
 {
 }
@@ -85,10 +85,10 @@ Client::~Client(){};
 //     return *this;
 // }
 
-void    Client::parseRequest( struct epoll_event ev)
+void    Client::parseRequest(struct epoll_event ev)
 {
     Logger::log(LOG_DEBUG) << "Client::parseRequest() called";
-    client_request_.parse(socket_fd_, ev);
+    client_request_.parse(socket_fd_, status_code_, last_activity_, ev);
     std::cout << "nEW message" << std::endl;
     connection_alive_ = !client_request_.connectionClosed();
     if (status_code_) {
@@ -121,7 +121,7 @@ void    Client::respondRequest( struct epoll_event ev, int epoll_fd)
     
     // responsee...
     Logger::log(LOG_TRACE) << (client_request_.getHeaderFieldMap().empty() ? "client_request eader field empty" : "client request header field non empty");
-    client_response_.respond(client_request_, socket_fd_, connection_alive_, ev, epoll_fd);
+    client_response_.respond(client_request_, socket_fd_, status_code_, last_activity_, connection_alive_, ev, epoll_fd);
 }
 
 bool Client::connectionAlive() const

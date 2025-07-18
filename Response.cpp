@@ -71,9 +71,7 @@ const Response::MimeType Response::MIMES_TYPES_[] = {
 };
 
 
-Response::Response(HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs):
-    status_code_(status_code),
-    last_activity_(last_activity),
+Response::Response(const ServerConf::List& confs):
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -398,7 +396,7 @@ std::string Response::generateErrorPage_()
 void Response::responseGeneration_(const Request& request)
 {
     Logger::log(LOG_TRACE) << "Response::responseGeneration_() called";
-    if (request.getParseStatus() != Request::DONE_) {
+    if (!isErrorStatus(status_code_) && request.getParseStatus() != Request::DONE_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::responseGeneration_() : generating...";
@@ -416,7 +414,7 @@ void Response::responseGeneration_(const Request& request)
             response_ += CRLF_;
         }
     response_ += CRLF_;
-    if(status_code_ >= 400 && status_code_ <=599)
+    if(isErrorStatus(status_code_))
         message_body_ = generateErrorPage_();
     response_ += message_body_;
     // std::cout<<response_<<std::endl;
@@ -427,7 +425,7 @@ void Response::responseGeneration_(const Request& request)
 void    Response::updateResponseQueue_(const Request& request)
 {
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() called";
-    if (request.getParseStatus() != Request::DONE_) {
+    if (!isErrorStatus(status_code_) && request.getParseStatus() != Request::DONE_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() : updating...";
@@ -436,7 +434,7 @@ void    Response::updateResponseQueue_(const Request& request)
 }
 
 // TODO - ERROR MANAGEMENT
-void    Response::sendResponse_(int socket_fd,  struct epoll_event epoll_ev, int epoll_fd)
+void    Response::sendResponse_(int socket_fd,  bool& connection_alive, struct epoll_event epoll_ev, int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
     static const size_t WBUFFER_SIZE = 8096;
@@ -479,17 +477,20 @@ void    Response::sendResponse_(int socket_fd,  struct epoll_event epoll_ev, int
         //     perror("epoll_ctl: msgsock");
         //     status_code_ = 500;
         //     // TODO - HANDLER ERROR
-        // }
-
-        
+        // }        
+    }
+    if (responses_.empty() && !connection_alive) {
+        close(socket_fd);
     }
 
 }
 
-bool  Response::respond(const Request& request, int socket_fd,bool &connection_alive,  struct epoll_event ev, int epoll_fd)
+bool  Response::respond(const Request& request, int socket_fd, HttpStatusCode& status_code, time_t& last_activity, bool &connection_alive,  struct epoll_event ev, int epoll_fd)
 {
-    (void)socket_fd;
-    connection_alive = false;
+    // input loading
+    status_code_ = status_code;
+    last_activity_ = last_activity;
+
     Logger::log(LOG_TRACE) << "Response::respond() called";
 
     time_t start_time = time(NULL);
@@ -507,8 +508,11 @@ bool  Response::respond(const Request& request, int socket_fd,bool &connection_a
     fillHeaderField_(request);
     responseGeneration_(request);
     updateResponseQueue_(request);
-    sendResponse_(socket_fd, ev, epoll_fd);
-
+    sendResponse_(socket_fd, connection_alive,  ev, epoll_fd);
+    
+    // input update
+    status_code = status_code_;
+    last_activity = last_activity_;
     return false;
 }
 
@@ -523,7 +527,7 @@ void    Response::routing_(const Request& request, int socket_fd)
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request.getParseStatus() < Request::HEADER_FIELDS_) {
+    if (request.getParseStatus() <= Request::HEADER_FIELDS_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "routing...";

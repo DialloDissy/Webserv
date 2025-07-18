@@ -177,6 +177,9 @@ void    Server::run()
             }
             else {
                 // Display map of clients from clients_
+                if (clients_.empty()) {
+                    
+                }
                 std::cout << "Current clients:" << std::endl;
                 for (std::map<int, Client>::const_iterator it = clients_.begin(); it != clients_.end(); ++it) {
                     std::cout << "Client FD: " << it->first << std::endl;

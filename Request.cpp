@@ -56,9 +56,7 @@ const std::string Request::array_header_fields_[] =
 };
 
 
-Request::Request(HttpStatusCode& status_code, time_t& last_activity): 
-    status_code_(status_code),
-    last_activity_(last_activity),
+Request::Request():
     connection_closed_(false),
     parse_status_(REQUEST_LINE_),
     decode_state_(READ_ENCODING_),
@@ -809,8 +807,12 @@ int Request::getBodyByContentLength_()
     return  parse_status_ = DONE_;
 }
 
-bool Request::parse(int socket_fd, struct epoll_event ev)
+bool Request::parse(int socket_fd, HttpStatusCode& status_code, time_t& last_activity, struct epoll_event ev)
 {
+    // input loading
+    status_code_ = status_code;
+    last_activity_ = last_activity;
+
     if (parse_status_ == DONE_) {
         parse_status_ = REQUEST_LINE_;
     }
@@ -825,10 +827,17 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
     Logger::log(LOG_TRACE) << "bytes read: " << bytes_read;
     if (bytes_read == 0) {
         // connection_closed_ = true;
+        // input update
+        status_code = status_code_;
+        last_activity = last_activity_;
         return false;
     }
-    if(bytes_read < 0)
+    if(bytes_read < 0) {
+        // input update
+        status_code = status_code_;
+        last_activity = last_activity_;
         return(false);
+    }
     buffer_ += std::string(buff, bytes_read);
 
     Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << buffer_;
@@ -845,14 +854,23 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
         {
             // std::cout<< "-----je suis la------"<<std::endl;
             case REQUEST_LINE_:
-                if(!parseRequestLine_())
+                if(!parseRequestLine_()) {
+                    // input update
+                    status_code = status_code_;
+                    last_activity = last_activity_;
                     return(false);
+                }
                 break;
             case HEADER_FIELDS_:
             {
                 // std::cout<<"----------------"<< line_<<std::endl;
-                if(!parseHeaderFields_())
-                    return(status_code_ = 400,false);
+                if(!parseHeaderFields_()) {
+                    status_code_ = 400;
+                    // input update
+                    status_code = status_code_;
+                    last_activity = last_activity_;
+                    return(false);
+                }
             }
             default:
                 break;
@@ -877,7 +895,11 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
         if(parseBody_() == ERROR_)
         {
             std::cerr << "Error parsing body" << std::endl;
-            return(status_code_ = 400,false);
+            // input update
+            status_code = status_code_;
+            last_activity = last_activity_;
+            status_code_ = 400;
+            return(false);
         }
     }
     
@@ -913,8 +935,14 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
     if (parse_status_ == DONE_) {
         Logger::log(LOG_TRACE) << "parsing done !";
         last_activity_ = std::time(0);
+          // input update
+            status_code = status_code_;
+            last_activity = last_activity_;
         return false;
     }
+    // input update
+    status_code = status_code_;
+    last_activity = last_activity_;
     return true;
 }
 
