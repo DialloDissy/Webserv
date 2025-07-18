@@ -14,6 +14,7 @@
 #include <dirent.h>
 #include <time.h>
 #include <iomanip>
+#include <sys/epoll.h>
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
@@ -70,8 +71,9 @@ const Response::MimeType Response::MIMES_TYPES_[] = {
 };
 
 
-Response::Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs):
+Response::Response(Request& request, HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs):
     status_code_(status_code),
+    last_activity_(last_activity),
     request_(request),
     method_(request_.getMethod()),
     server_index_(0),
@@ -86,6 +88,7 @@ Response::~Response(){};
 
 Response::Response(const Response &other)
     : status_code_(other.status_code_),
+        last_activity_(other.last_activity_),
       request_(other.request_),
       method_(other.method_),
       host_(other.host_),
@@ -428,7 +431,8 @@ void    Response::updateResponseQueue_()
     response_.clear();
 }
 
-void    Response::sendResponse_(int socket_fd)
+// TODO - ERROR MANAGEMENT
+void    Response::sendResponse_(int socket_fd,  struct epoll_event ev)
 {
     static const size_t WBUFFER_SIZE = 8096;
 
@@ -440,14 +444,18 @@ void    Response::sendResponse_(int socket_fd)
     if (bytes_written > 0) {
         Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
         buffer.erase(0, bytes_written);
+        last_activity_ = std::time(0);
+
+        
     }
     if (buffer.empty()) {
         responses_.pop();
+        
     }
 
 }
 
-bool  Response::respond(int socket_fd,bool &connection_alive)
+bool  Response::respond(int socket_fd,bool &connection_alive,  struct epoll_event ev)
 {
     (void)socket_fd;
     connection_alive = false;
@@ -467,7 +475,7 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
     fillHeaderField_();
     responseGeneration_();
     updateResponseQueue_();
-    sendResponse_(1);
+    sendResponse_(socket_fd, ev);
 
     return false;
 }

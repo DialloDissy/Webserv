@@ -16,20 +16,23 @@
 # include "Request.hpp"
 # include "Response.hpp"
 # include <vector>
+# include <ctime>
 # include "ServerConf.hpp"
 # include "defs.hpp"
+# include <sys/epoll.h>
 
 class Client
 {
     public:
-        Client(const ServerConf::List& confs);
+        // Client(const ServerConf::List& confs);
         Client(int socket_fd, const ServerConf::List& confs);
         ~Client();
         
         bool connectionAlive() const;
-        void parseRequest(); 
-        void respondRequest();
-        // static std::string    getStatusReason_(int status); // do function get
+        void parseRequest(struct epoll_event ev); 
+        void respondRequest(struct epoll_event ev);
+
+        // const time_t&  getLastActivity() const { return last_activity_; }
 
   
     private:
@@ -39,16 +42,11 @@ class Client
         bool connection_alive_;
         Request client_request_;
         Response client_response_;
+        time_t  last_activity_;
 
         Client(const Client &other);
         Client& operator=(const Client & rhs);
-       
-       typedef struct {
-        int status;
-        const std::string reason;
-       } HttpStatus;
-       static const  HttpStatus    HTTP_STATUS_CODES_[];
-       
+    
        
 };
 

@@ -56,8 +56,9 @@ const std::string Request::array_header_fields_[] =
 };
 
 
-Request::Request(HttpStatusCode& status_code): 
+Request::Request(HttpStatusCode& status_code, time_t& last_activity): 
     status_code_(status_code),
+    last_activity_(last_activity),
     connection_closed_(false),
     parse_status_(REQUEST_LINE_),
     decode_state_(READ_ENCODING_),
@@ -70,6 +71,7 @@ Request::~Request(){};
 
 Request::Request(const Request &other):
     status_code_(other.status_code_),
+    last_activity_(other.last_activity_),
     connection_closed_(false),
     header_fields_(other.header_fields_),
     message_body_(other.message_body_),
@@ -807,13 +809,16 @@ int Request::getBodyByContentLength_()
     return  parse_status_ = DONE_;
 }
 
-bool Request::testRequest(int socket_fd)
+bool Request::parse(int socket_fd, struct epoll_event ev)
 {
     if (parse_status_ == DONE_) {
         parse_status_ = REQUEST_LINE_;
     }
     char buff[BUFFER_SIZE];
 
+    if (!(ev.events & EPOLLIN)) {
+        return false;
+    }
     ssize_t bytes_read = ::read(socket_fd,buff, BUFFER_SIZE);
     if (bytes_read == 0) {
         connection_closed_ = true;
@@ -895,8 +900,10 @@ bool Request::testRequest(int socket_fd)
             a++;
         }
     
-    if (parse_status_ == DONE_)
+    if (parse_status_ == DONE_) {
+        last_activity_ = std::time(0);
         return false;
+    }
     return true;
 }
 

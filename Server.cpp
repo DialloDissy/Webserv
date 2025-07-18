@@ -1,10 +1,10 @@
 #include "Server.hpp"
 
 
-
 Server::Server(const ServerConf::List& confs):confs_(confs)
-{   
-    init_();
+{
+    if (!init_())
+        ;// throw somethhing;
 }
 
 
@@ -27,20 +27,18 @@ static int initSocket()
     return (listen_sock);
 }
 
-int Server::assing_name_to_socket_(int listen_sock)
-{
-
-
-
+int Server::assingNametoSocket_(int listen_sock, std::string addrip, unsigned int  port){
 
 
     struct sockaddr_in server;
-
-
     bzero(&server, sizeof(sockaddr)); // Clear structure
     server.sin_family = AF_INET;
-    server.sin_addr.s_addr = INADDR_ANY;
-    server.sin_port = htons(PORT);
+    
+    if (inet_pton(AF_INET, addrip.c_str(), &server.sin_addr) <= 0) {
+        Logger::log(LOG_ERROR) <<  "Invalid address or address not supported";
+        return -1;
+    }
+    server.sin_port = htons(port);
 
     if (bind(listen_sock, (struct sockaddr *)&server, sizeof(server)) == -1)
     {
@@ -60,12 +58,15 @@ int Server::assing_name_to_socket_(int listen_sock)
 
 Server::~Server(){};
 
-void    Server::init_()
+bool    Server::init_()
 {
-    //    int socket_fd = ::open(av[2],O_NONBLOCK , O_RDONLY );
-    //     if(socket_fd < 0)
-    //         return(false);
-    // Initialize socket
+    // epoll configuration
+    epollfd_ = epoll_create(1); // The argument must be greater than 0 for portability
+    if (epollfd_ == -1) {
+        perror("epoll_create");
+        return false;
+    }
+
     ServerConf::ListenMap   ip_host_pair_added;
 
     for (size_t i = 0; i < confs_.size(); ++i ) {
@@ -77,51 +78,101 @@ void    Server::init_()
             std::string ip_addr = it->first;
             unsigned int    port = it->second;
 
-            int listen_socket = initSocket()
+            if (ServerConf::listenPairExists(ip_host_pair_added, ip_addr, port))
+                continue;
+
+            int listen_socket = initSocket();
             if (listen_socket < 0)
-                return 1;
+                return false;
+
             // Set the socket into non-blocking mode
             setNonBlocking(listen_socket);
             // Assigning a name to a socket
             struct sockaddr_in server;
             if (assingNametoSocket_(listen_socket, ip_addr, port) != 0)
-            return 2;
+                return false;
+            
             // Start listening
-            if (listen(listen_sock, 5) == -1) {
+            if (listen(listen_socket, 128) == -1) {
                 std::cout << "Error listen" << std::endl;
-                return 3;
+                return false;
             }
-            web_sockets_.push_back(listen_socket); //changer listen socket en websocket
-            if (display_socket_port(server, listen_sock) != 0)
-                return 4;
-        
-            // epoll configuration
-            int epollfd = epoll_create(1); // The argument must be greater than 0 for portability
-            if (epollfd == -1) {
-                perror("epoll_create");
-                return 5;
-            }
-            struct epoll_event ev, events[MAX_EVENTS];
+            
+
+            struct epoll_event ev;
             ev.events = EPOLLIN;
-            ev.data.fd = listen_sock;
-            if (epoll_ctl(epollfd, EPOLL_CTL_ADD, listen_sock, &ev) == -1) {
+            ev.data.fd = listen_socket;
+            if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, listen_socket, &ev) == -1) {
                 perror("epoll_ctl: listen_sock");
-                return 6;
+                return false;
             }
+            
+            web_sockets_.insert(listen_socket); //changer listen socket en websocket
+            ip_host_pair_added.insert(std::make_pair (ip_addr, port));
+
         }
     }
-    // T
+    return true;
 }
 
 void    Server::run()
 {
- 
+    struct epoll_event events[EPOLL_MAX_EVENT_];
 
-    Client  client(socket_fd, confs);
-
-    while (client.connectionAlive())
+    while (true)
     {
-        client.parseRequest();
-        client.respondRequest();
+        // Polling events for 1 ms
+        int nfds = epoll_wait(epollfd_, events, EPOLL_MAX_EVENT_, 1);
+        if (nfds == -1) {
+            perror("epoll_wait");
+            continue ;
+        }
+        // Closing timeout connection
+        // for (std::map<int, Client>::iterator it = clients_.begin(); it != clients_.end(); )
+        // {
+        //     if (std::difftime(std::time(0), it->second.getLastActivity()) > SERVER_TIMEOUT_)
+        //     {
+        //         close(it->first);
+        //         std::cout << "mini_webserv: A connection timeout." << std::endl;
+        //         clients_.erase(it++); // Erase and advance
+        //     }
+        //     else
+        //     {
+        //         ++it; // Advance if not erased
+        //     }
+        // }
+
+        // Handle all new events
+        for (int n = 0; n < nfds; ++n) {
+            int event_fd = events[n].data.fd;
+            if (web_sockets_.count(event_fd)) {
+                // Accept a new connection
+                int client_sock = accept(event_fd, (struct sockaddr *)0, (socklen_t *)0);
+                if (client_sock == -1) {
+                    perror("accept");
+                    continue;
+                }
+                setNonBlocking(client_sock);
+                struct epoll_event ev;
+                ev.events = EPOLLIN;
+                ev.data.fd = client_sock;
+                if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, client_sock, &ev) == -1) {
+                    perror("epoll_ctl: msgsock");
+                    continue;
+                }
+                clients_.insert(std::make_pair(event_fd, Client(event_fd, confs_)));
+            }
+            else {
+                // Handle the request (persistant connection)
+                clients_[event_fd].parseRequest(events[n]);
+                clients_[event_fd].respondRequest(events[n]);
+                if (!clients_[event_fd].connectionAlive()) {
+                    // Close the connection
+                    // close(event_fd);
+                    clients_.erase(event_fd);
+                }
+            }
+        }
     }
+
 }

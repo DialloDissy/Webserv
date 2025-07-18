@@ -42,15 +42,15 @@
 //     {505, "HTTP Version Not Supported"}
 // };
 
-Client::Client(const ServerConf::List& confs):
-    status_code_(0),
-    is_parsing_request_(true),
-    socket_fd_(-1),
-    connection_alive_(true),
-    client_request_(status_code_),
-    client_response_(client_request_, status_code_, confs)
-{   
-}
+// Client::Client(const ServerConf::List& confs):
+//     status_code_(0),
+//     is_parsing_request_(true),
+//     socket_fd_(-1),
+//     connection_alive_(true),
+//     client_request_(status_code_),
+//     client_response_(client_request_, status_code_, confs)
+// {   
+// }
 
 Client::Client(int socket_fd, const ServerConf::List& confs):
     status_code_(0),
@@ -58,7 +58,8 @@ Client::Client(int socket_fd, const ServerConf::List& confs):
     socket_fd_(socket_fd),
     connection_alive_(true),
     client_request_(status_code_),
-    client_response_(client_request_, status_code_, confs)
+    client_response_(client_request_, status_code_, confs),
+    last_activity_(std::time(0))
 {   
 }
 
@@ -79,9 +80,9 @@ Client::~Client(){};
 //     return(*this);
 // }
 
-void    Client::parseRequest()
+void    Client::parseRequest( struct epoll_event ev)
 {
-    client_request_.testRequest(socket_fd_);
+    client_request_.parse(socket_fd_, ev);
     connection_alive_ = !client_request_.connectionClosed();
     if (status_code_) {
         Logger::log(LOG_WARN) << "HTTP request parsing: error " << status_code_;
@@ -106,13 +107,13 @@ bool    isValidStatusCode(unsigned int code)
 //     return "Unknown Reason";
 // }
 
-void    Client::respondRequest()
+void    Client::respondRequest( struct epoll_event ev)
 {
     if (status_code_ && !isValidStatusCode(status_code_))
         status_code_ = 500;
     
     // responsee...
-    client_response_.respond(socket_fd_, connection_alive_);
+    client_response_.respond(socket_fd_, connection_alive_, ev);
 }
 
 bool Client::connectionAlive() const

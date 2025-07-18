@@ -3,6 +3,7 @@
 #include "utils.hpp"
 #include "Logger.hpp"
 #include <exception>
+#include <algorithm>
 
 const char* ServerConf::KEY_INDEX                = "index";
 const char* ServerConf::KEY_LISTEN               = "listen";
@@ -60,16 +61,21 @@ const ServerConf::HttpStatus ServerConf::HTTP_STATUS_CODES_[] = {
 };
 
 bool    ServerConf::listenPairExists(const ListenMap& listen_map, const std::string& ip_addr, unsigned int port) {
-     std::vector<unsigned int> ports;
+    std::vector<unsigned int> ports;
     std::pair<ListenMap::const_iterator, ListenMap::const_iterator> range;
 
+    // 1st filter
     range = listen_map.equal_range(ip_addr);
     for (std::multimap<std::string, unsigned int>::const_iterator it = range.first; it != range.second; ++it) {
         ports.push_back(it->second);
     }
-    if (ports.)
-    return ports;
+    if (find(ports.begin(), ports.end(), port) == ports.end()) {
+        return false;
+    }
+    return true;
 }
+
+
 
 
 std::string    ServerConf::getStatusReason(int status)

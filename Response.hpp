@@ -24,11 +24,11 @@
 class Response
 {
     public:
-        Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs);
+        Response(Request& request, HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs);
         Response(const Response &other);
         ~Response();
 
-        bool respond(int socket_fd,bool &connection_alive);
+        bool respond(int socket_fd,bool &connection_alive,  struct epoll_event ev);
 
         bool    addHeaderField(std::string field_name, const std::string& value);
         void    setMessageBody(std::string &message);
@@ -88,9 +88,10 @@ class Response
 
         // ResourceType    getResourceType_(const std::string& path) const;
 
-
-        HttpStatusCode&             status_code_;
-
+       // Client Data
+        HttpStatusCode& status_code_;
+        time_t&         last_activity_;
+        
         void    redirection();
         
         // Request Data
@@ -133,7 +134,7 @@ class Response
         std::string getReasonPhrase(int response_status_);
         std::string generateErrorPage_();
         void    updateResponseQueue_();
-        void    sendResponse_(int socket_fd);
+        void    sendResponse_(int socket_fd, struct epoll_event ev);
 
         
         
