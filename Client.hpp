@@ -26,26 +26,26 @@ class Client
     public:
         // Client(const ServerConf::List& confs);
         Client(int socket_fd, const ServerConf::List& confs);
+        Client(const Client &other);
         ~Client();
         
         bool connectionAlive() const;
         void parseRequest(struct epoll_event ev); 
-        void respondRequest(struct epoll_event ev);
+        void respondRequest(struct epoll_event ev, int epoll_fd);
 
         // const time_t&  getLastActivity() const { return last_activity_; }
 
   
     private:
-        HttpStatusCode status_code_;
-        bool is_parsing_request_;
-        int  socket_fd_;
-        bool connection_alive_;
-        Request client_request_;
-        Response client_response_;
-        time_t  last_activity_;
-
-        Client(const Client &other);
         Client& operator=(const Client & rhs);
+
+        HttpStatusCode  status_code_;
+        int             socket_fd_;
+        bool            connection_alive_;
+        time_t          last_activity_;
+        Request         client_request_;
+        Response        client_response_;
+        
     
        
 };

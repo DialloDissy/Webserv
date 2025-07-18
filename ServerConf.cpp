@@ -123,28 +123,28 @@ ServerConf::ServerConf(std::ifstream& ifs): autoindex_("off"), parse_status_(tru
         throw ServerConf::ParsingConfException();
 
     for (LocationMap::const_iterator it = location_.begin(); it != location_.end(); ++it) {
-        std::cout << "location: '" << it->first << "'" << std::endl;
+        Logger::log(LOG_TRACE) << "location: '" << it->first << "'" ;
         const ServerConf::Location& loc = it->second;
         if (loc.hasDirective("root"))
-            std::cout << "  root: '" << loc.root << "'" << std::endl;
+            Logger::log(LOG_TRACE) << "  root: '" << loc.root << "'" ;
         if (loc.hasDirective("index"))
-            std::cout << "  index: '" << loc.index << "'" << std::endl;
+            Logger::log(LOG_TRACE) << "  index: '" << loc.index << "'" ;
         if (loc.hasDirective("autoindex"))
-            std::cout << "  autoindex: '" << loc.autoindex << "'" << std::endl;
+            Logger::log(LOG_TRACE) << "  autoindex: '" << loc.autoindex << "'" ;
         if (loc.hasDirective("allowed_methods"))
-            std::cout << "  allowed_methods: '" << loc.allowed_methods << "'" << std::endl;
+            Logger::log(LOG_TRACE) << "  allowed_methods: '" << loc.allowed_methods << "'" ;
         if (loc.hasDirective("return"))
-            std::cout << "  return: '" << loc.redir << "'" << std::endl;
+            Logger::log(LOG_TRACE) << "  return: '" << loc.redir << "'" ;
         if (loc.hasDirective("upload"))
-            std::cout << "  upload: '" << loc.upload << "'" << std::endl;
+            Logger::log(LOG_TRACE) << "  upload: '" << loc.upload << "'" ;
         if (loc.hasDirective("cgi")) {
             for (std::map<std::string, std::string>::const_iterator cgi_it = loc.cgi.begin(); cgi_it != loc.cgi.end(); ++cgi_it) {
-                std::cout << "  cgi: '" << cgi_it->first << "' -> '" << cgi_it->second << "'" << std::endl;
+                Logger::log(LOG_TRACE) << "  cgi: '" << cgi_it->first << "' -> '" << cgi_it->second << "'" ;
             }
         }
     }
     for (std::set<std::string>::const_iterator it = upload_locations_.begin(); it != upload_locations_.end(); ++it) {
-        std::cout << "upload location: '" << *it << "'" << std::endl;
+        Logger::log(LOG_TRACE) << "upload location: '" << *it << "'" ;
     }
 }
 
@@ -213,7 +213,7 @@ static bool isValidRoute(const std::string& path) {
         size_t start = segment.find('%');
         while (start < segment.length())
         {
-            std::cout << "start: " << start << std::endl;
+            Logger::log(LOG_TRACE) << "start: " << start ;
             std::string pct_encoded = segment.substr(start + 1, 2);
             unsigned char   c;
             if (!extractHex(pct_encoded, c)) {
@@ -607,6 +607,7 @@ void ServerConf::handleListen_(std::string line)
     if(checkIntPort(value) == true && end[0] == '\0')
     {
         listen_.insert(std::make_pair(ip_host, value));
+        Logger::log(LOG_DEBUG) << "ip: " << ip_host << ", " << "port: " << value;
         // listen_[ip_host] = value;
     }    
     else
@@ -618,7 +619,7 @@ void ServerConf::handleListen_(std::string line)
 
     for (it = listen_.begin(); it != listen_.end(); ++it) 
     {
-        std::cout << it->first << ": " << it->second << std::endl;
+        Logger::log(LOG_TRACE) << it->first << ": " << it->second;
     }
 
     
@@ -700,13 +701,13 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
     {
         if (parse_state_ == PARSE_LOCATION_ONGOING_ || line.find("location:") != std::string::npos) {
             // std::cout<< line <<std::endl;
-            // std::cout << "location parsing ongoing" << std::endl;
+            // std::cout << "location parsing ongoing" ;
             parseLocationEntry_(line);
         }
         else if(line.find("server_name") != std::string::npos)
         {
             handleServerName_(line);
-            std::cout << server_name_ << std::endl;
+            Logger::log(LOG_TRACE) << server_name_;
         }
         else if (line.find("listen:") != std::string::npos)
          {
@@ -719,14 +720,14 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         else if (line.find("client_max_body_size:") != std::string::npos)
         {
             clientBodySize(line);
-            std::cout << client_max_body_size_ << std::endl;
+            Logger::log(LOG_TRACE) << client_max_body_size_;
         }
         else if (has_exact_key(line,"index"))
         {
             if(index_.empty())
             {
                 index_ = handleIndex_(line);
-                std::cout<<index_<<std::endl;
+                Logger::log(LOG_TRACE)<<index_;
             }
             /// else pour les autres index_
 
@@ -737,7 +738,7 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
             if(root_.empty())
             {
                 root_= handleRoot_(line);
-                std::cout<<root_<<std::endl;
+                Logger::log(LOG_TRACE)<<root_;
             // else if (line.find("listen"))
             //     yyuuuu(line);
             }
@@ -747,14 +748,14 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         {
             //peut on modifier l autorisation des methodes dans location??
             allowed_methods_ =  handleMethods_(line);
-            std::cout<< allowed_methods_<<std::endl;
+            Logger::log(LOG_TRACE)<< allowed_methods_;
 
         }
         else if (line.find("error_page:") != std::string::npos)
          {
             handleErrorPage_(line);
             for (std::map<unsigned int, std::string>::iterator it = error_pages_.begin(); it != error_pages_.end(); ++it) {
-                std::cout << "Code: " << it->first << " - Message: " << it->second << std::endl;
+                Logger::log(LOG_TRACE) << "Code: " << it->first << " - Message: " << it->second ;
             }
         }
           
@@ -800,7 +801,7 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
     getline(ss, word, ':');
     if (word != KEY_LOCATION) {
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: bad format: '" << word << "'" << std::endl;
+        Logger::log(LOG_ERROR) << "location: bad format: '" << word << "'" ;
         return route;
     }
     ss >> word;
@@ -816,7 +817,7 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
     }
     if (location_.count(route)) {
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: route duplicate '" << word << "'" << std::endl;
+        Logger::log(LOG_ERROR) << "location: route duplicate '" << word << "'" ;
         return route;
     }
     ss >> word >> std::ws;
@@ -852,14 +853,14 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
         { KEY_CGI, &ServerConf::handleCGI_},
         { 0, 0 } // sentinel
     };
-    // std::cout << "Choose location handler" << std::endl;
+    // std::cout << "Choose location handler" ;
 
     for (int i = 0; handlers[i].key; ++i) {
         if (key == handlers[i].key) {
             return (this->*handlers[i].func)(line);
         }
     }
-    // std::cout << "handler notf found" << std::endl;
+    // std::cout << "handler notf found" ;
     return "";
 }
 
@@ -988,29 +989,29 @@ std::string ServerConf::handleAutoindex_(const std::string& value)
     std::string word;
 
 
-    // std::cout << "Start autoindex" << std::endl;
+    // std::cout << "Start autoindex" ;
     getline(ss, word, ':');
     ss >> word >> std::ws;
     if (word.empty())
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: empty directive" << std::endl;
+        Logger::log(LOG_ERROR) << "location: empty directive" ;
         return "";
     }
     if (!ss.eof()) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: autoindex: more than 2 value entries " << std::endl;
+        Logger::log(LOG_ERROR) << "location: autoindex: more than 2 value entries " ;
         return "";
     }
     if (word != "on" && word != "off") {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: autoindex: invalid value '" << word << "'" << std::endl;
+        Logger::log(LOG_ERROR) << "location: autoindex: invalid value '" << word << "'" ;
         return "";
     }
-    // std::cout << "Autoindex ok" << std::endl;
+    // std::cout << "Autoindex ok" ;
     return word;
 }
 
@@ -1026,13 +1027,13 @@ std::string ServerConf::handleReturn_(const std::string& value)
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: empty directive" << std::endl;
+        Logger::log(LOG_ERROR) << "location: empty directive" ;
         return "";
     }
     if (valid_code.find(word) == std::string::npos) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: unsuported code '" << word << "'" << std::endl;
+        Logger::log(LOG_ERROR) << "location: return: unsuported code '" << word << "'" ;
         return "";
     }
     ret_val += word + " ";
@@ -1041,19 +1042,19 @@ std::string ServerConf::handleReturn_(const std::string& value)
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: missing uri" << std::endl;
+        Logger::log(LOG_ERROR) << "location: return: missing uri" ;
         return "";
     }
     if (!isValidURI(word)) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: invalid uri: " << word << std::endl;
+        Logger::log(LOG_ERROR) << "location: return: invalid uri: " << word ;
         return "";
     }
     if (!ss.eof()) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: return: more than 2 value entries " << std::endl;
+        Logger::log(LOG_ERROR) << "location: return: more than 2 value entries " ;
         return "";
     }
     ret_val += word;
@@ -1071,13 +1072,13 @@ std::string ServerConf::handleCGI_(const std::string& value)
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: empty directive" << std::endl;
+        Logger::log(LOG_ERROR) << "location: empty directive" ;
         return "";
     }
     if (word.find('.') == std::string::npos || word.find('.') != 0 || word.find('.', 1) != std::string::npos) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: cgi: bad extension format '" << word << "'" << std::endl;
+        Logger::log(LOG_ERROR) << "location: cgi: bad extension format '" << word << "'" ;
         return "";
     }
     ret_val += word.substr(1) + " ";
@@ -1086,19 +1087,19 @@ std::string ServerConf::handleCGI_(const std::string& value)
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: cgi: missing binary path" << std::endl;
+        Logger::log(LOG_ERROR) << "location: cgi: missing binary path" ;
         return "";
     }
     if (!isValidPath(word)) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: cgi: invalid path: " << word << std::endl;
+        Logger::log(LOG_ERROR) << "location: cgi: invalid path: " << word ;
         return "";
     }
     if (!ss.eof()) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: cgi: more than 2 value entries " << std::endl;
+        Logger::log(LOG_ERROR) << "location: cgi: more than 2 value entries " ;
         return "";
     }
     ret_val += word;
@@ -1117,19 +1118,19 @@ std::string ServerConf::handleUpload_(const std::string& value)
     {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: upload: empty directive" << std::endl;
+        Logger::log(LOG_ERROR) << "location: upload: empty directive" ;
         return "";
     }
     if (!ss.eof()) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: upload: more than 2 value entries " << std::endl;
+        Logger::log(LOG_ERROR) << "location: upload: more than 2 value entries " ;
         return "";
     }
     if (!isValidPath(word)) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: upload: invalid file path: " << word << std::endl;
+        Logger::log(LOG_ERROR) << "location: upload: invalid file path: " << word ;
         return "";
     }
     if (!upload_locations_.count(word)) {
@@ -1155,7 +1156,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     std::string         word;
     static std::string  route;
 
-    // std::cout << "line: " << line << std::endl;
+    // std::cout << "line: " << line ;
     // Skip leading spaces
     ss >> std::ws;
     if (ss.eof()) // if the line was empty
@@ -1181,7 +1182,7 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     if (!isValidLocationDirective_(key)) {
         parse_status_ = false;
         parse_state_ = PARSE_ERROR_;
-        std::cerr << "location: invalid directive: '" << key << "'" << std::endl;
+        Logger::log(LOG_ERROR) << "location: invalid directive: '" << key << "'" ;
         return ;
     }
     std::string value = addLocationDirective_(key, line);
@@ -1194,21 +1195,21 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
             if (location_[route].cgi.count(ext)) {
                 parse_status_ = false;
                 parse_state_ = PARSE_ERROR_;
-                std::cerr << "location: route '" << route << "': cgi directive extenstion duplicate '" << ext << "'" << std::endl;
+                Logger::log(LOG_ERROR) << "location: route '" << route << "': cgi directive extenstion duplicate '" << ext << "'" ;
                 return ;
             }
         }
         else {
             parse_status_ = false;
             parse_state_ = PARSE_ERROR_;
-            std::cerr << "location: route '" << route << "': directive duplicate '" << key << "'" << std::endl;
+            Logger::log(LOG_ERROR) << "location: route '" << route << "': directive duplicate '" << key << "'" ;
             return ;
         }
     }
-    // std::cout << "about to add a loc directive" << std::endl;
+    // std::cout << "about to add a loc directive" ;
     // Add directive
     // getline(ss, value);
-    // std::cout << "value: " << value << std::endl;
+    // std::cout << "value: " << value ;
     location_[route].setDirective(key, value);
 }
 

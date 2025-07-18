@@ -15,7 +15,7 @@
 #include <netinet/in.h>
 #include <sys/epoll.h>
 #include <arpa/inet.h>
-
+#include <exception>
 
 class Server
 {

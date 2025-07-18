@@ -433,7 +433,7 @@ ResourceType getResourceType_(const std::string &path)
 
 void    setNonBlocking(int fd)
 {
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    fcntl(fd, F_SETFL , O_NONBLOCK | FD_CLOEXEC);
 }
 
 bool caseInsensitiveEquality(std::string s1, std::string s2)

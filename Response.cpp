@@ -21,7 +21,7 @@ const char*         Response::POST_ = "POST";
 const char*         Response::DELETE_ = "DELETE";
 
 const char*         Response::OWS_ = " \t";
-const char*         Response::CRLF_ = "^\n";
+const char*         Response::CRLF_ = "\r\n";
 
 const time_t        Response::TIMEOUT_SECONDS_ = 10;
 
@@ -71,11 +71,9 @@ const Response::MimeType Response::MIMES_TYPES_[] = {
 };
 
 
-Response::Response(Request& request, HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs):
+Response::Response(HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs):
     status_code_(status_code),
     last_activity_(last_activity),
-    request_(request),
-    method_(request_.getMethod()),
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -89,7 +87,6 @@ Response::~Response(){};
 Response::Response(const Response &other)
     : status_code_(other.status_code_),
         last_activity_(other.last_activity_),
-      request_(other.request_),
       method_(other.method_),
       host_(other.host_),
       path_(other.path_),
@@ -102,7 +99,8 @@ Response::Response(const Response &other)
       header_fields_(other.header_fields_),
       message_body_(other.message_body_),
       request_resource_type_intent_(other.request_resource_type_intent_),
-      location_header_(other.location_header_)
+      location_header_(other.location_header_),
+       is_cgi(other.is_cgi)
 {
 }
 
@@ -313,14 +311,16 @@ void    Response::setMessageBody(std::string &message)
 }
 
 
-void Response::fillHeaderField_()
+void Response::fillHeaderField_(const Request& request)
 {
+    Logger::log(LOG_TRACE) << "Response::fillHeaderield_() called";
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request_.getParseStatus() != Request::DONE_) {
+    if (request.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "Response::fillHeaderield_(): filling header...";
     // std::string 
     // message_body_ = read_file(path_);
     std::ostringstream oss;
@@ -363,10 +363,10 @@ std::string Response::generateStatusLine(int code)
 {
     std::ostringstream oss;
     if(is_cgi && !cgi_msg_status.empty()){
-    oss << "HTTP/1.1 " << code << " " << cgi_msg_status << "\r\n";
+    oss << "HTTP/1.1 " << code << " " << cgi_msg_status << CRLF_;
     }
     else{
-        oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << "\r\n";
+        oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << CRLF_;
     }
     return oss.str();
 }
@@ -395,11 +395,13 @@ std::string Response::generateErrorPage_()
 
 
 
-void Response::responseGeneration_()
+void Response::responseGeneration_(const Request& request)
 {
-    if (request_.getParseStatus() != Request::DONE_) {
+    Logger::log(LOG_TRACE) << "Response::responseGeneration_() called";
+    if (request.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "Response::responseGeneration_() : generating...";
     if (is_cgi) {
         header_fields_.erase("Status");
     }
@@ -411,9 +413,9 @@ void Response::responseGeneration_()
             response_+= it->first;
             response_+= ": ";
             response_ += it->second;
-            response_ += "\r\n";
+            response_ += CRLF_;
         }
-    response_ += "\r\n";
+    response_ += CRLF_;
     if(status_code_ >= 400 && status_code_ <=599)
         message_body_ = generateErrorPage_();
     response_ += message_body_;
@@ -422,21 +424,32 @@ void Response::responseGeneration_()
 
 }
 
-void    Response::updateResponseQueue_()
+void    Response::updateResponseQueue_(const Request& request)
 {
-    if (request_.getParseStatus() != Request::DONE_) {
+    Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() called";
+    if (request.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() : updating...";
     responses_.push(response_);
     response_.clear();
 }
 
 // TODO - ERROR MANAGEMENT
-void    Response::sendResponse_(int socket_fd,  struct epoll_event ev)
+void    Response::sendResponse_(int socket_fd,  struct epoll_event epoll_ev, int epoll_fd)
 {
+    Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
     static const size_t WBUFFER_SIZE = 8096;
-
+    (void)epoll_ev;
+    (void)epoll_fd;
     
+    // if (responses_.empty() && !(epoll_ev.events & EPOLLOUT)) {
+    //     return ;
+    // }
+    if (responses_.empty()) {
+        Logger::log(LOG_TRACE) << "Response::sendResponse_() : skiped";
+        return ;
+    }
     std::string& buffer = responses_.front();
     size_t  size = std::min(WBUFFER_SIZE, buffer.size());
     // size_t  size = 100; (void)WBUFFER_SIZE;
@@ -446,19 +459,38 @@ void    Response::sendResponse_(int socket_fd,  struct epoll_event ev)
         buffer.erase(0, bytes_written);
         last_activity_ = std::time(0);
 
-        
+        // struct epoll_event ev;
+        // ev.events = EPOLLIN | EPOLLOUT;
+        // ev.data.fd = socket_fd;
+        // if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, socket_fd, &ev) == -1) {
+        //     perror("epoll_ctl: msgsock");
+        //     status_code_ = 500;
+        //     // TODO - HANDLER ERROR
+        // }
+
+
     }
     if (buffer.empty()) {
         responses_.pop();
+        // struct epoll_event ev;
+        // ev.events = EPOLLIN;
+        // ev.data.fd = socket_fd;
+        // if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, socket_fd, &ev) == -1) {
+        //     perror("epoll_ctl: msgsock");
+        //     status_code_ = 500;
+        //     // TODO - HANDLER ERROR
+        // }
+
         
     }
 
 }
 
-bool  Response::respond(int socket_fd,bool &connection_alive,  struct epoll_event ev)
+bool  Response::respond(const Request& request, int socket_fd,bool &connection_alive,  struct epoll_event ev, int epoll_fd)
 {
     (void)socket_fd;
     connection_alive = false;
+    Logger::log(LOG_TRACE) << "Response::respond() called";
 
     time_t start_time = time(NULL);
     do {
@@ -468,26 +500,33 @@ bool  Response::respond(int socket_fd,bool &connection_alive,  struct epoll_even
             Logger::log(LOG_ERROR) << "rerouting timeout (infinite redir?) after " << TIMEOUT_SECONDS_ << " seconds";
             break;
          }
-        routing_(socket_fd);
-        applyMethod_();
+        routing_(request, socket_fd);
+        applyMethod_(request);
     } while (rerouting_);
     Logger::log(LOG_DEBUG) << "Status: " << status_code_; 
-    fillHeaderField_();
-    responseGeneration_();
-    updateResponseQueue_();
-    sendResponse_(socket_fd, ev);
+    fillHeaderField_(request);
+    responseGeneration_(request);
+    updateResponseQueue_(request);
+    sendResponse_(socket_fd, ev, epoll_fd);
 
     return false;
 }
 
-void    Response::routing_(int socket_fd)
+void    Response::routing_(const Request& request, int socket_fd)
 {
+    Logger::log(LOG_TRACE) << "Response::routing() called";
+    Logger::log(LOG_TRACE) << "status code: " << status_code_;
+    Logger::log(LOG_TRACE) << "parse status: " << request.getParseStatus();
+    Logger::log(LOG_TRACE) << (request.getHeaderFieldMap().empty() ? "header field empty" : "header field non empty");
+
+
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request_.getParseStatus() < Request::HEADER_FIELDS_) {
+    if (request.getParseStatus() < Request::HEADER_FIELDS_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "routing...";
     // TODO - Implemenent extraction of ip adress and port on socket
     //     - Extract IP address & port from socket
     // struct sockaddr_in addr;
@@ -507,19 +546,20 @@ void    Response::routing_(int socket_fd)
     ip_address_ = "127.0.0.1";
     (void)socket_fd;
 
-    host_ = request_.getHost();
+    method_ = request.getMethod();
+    host_ = request.getHost();
     if (containsNonASCIIChar(host_)) {
         status_code_ = 500;
         Logger::log(LOG_WARN) << "Error " << status_code_ << ": Host contains non-ASCII characters";
         return ;
     }
     if (path_.empty()) {
-        path_ = request_.getPath();
+        path_ = request.getPath();
     }
     if (query_.empty()) {
-        query_ = request_.getQuery();
+        query_ = request.getQuery();
     }
-    Logger::log(LOG_TRACE) << "host from request_: " << request_.getHost();
+    Logger::log(LOG_TRACE) << "host from request: " << request.getHost();
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
     Logger::log(LOG_DEBUG) << "path: " << path_;
     Logger::log(LOG_DEBUG) << "query: " << query_;
@@ -677,16 +717,17 @@ void    Response::redirection() {
 }
 
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
-void    Response::applyMethod_()
+void    Response::applyMethod_(const Request& request)
 {
     // std::string index_loc = normalizeURL("////a///b////c/..");
     Logger::log(LOG_TRACE) << "applyMethod(): status code : " << status_code_;
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request_.getParseStatus() != Request::DONE_) {
+    if (request.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "applyMethod(): applying method...";
     //  - Check for `allowed_methods` field
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
@@ -730,7 +771,7 @@ void    Response::applyMethod_()
     if (hasCgiExtension_(extra_path,script_path,root, cgi_bin)) {
         HandlerCgi::CgiData cgi_data;
         initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
-        HandlerCgi  cgi(request_, *this, cgi_data, status_code_);
+        HandlerCgi  cgi(request, *this, cgi_data, status_code_);
         is_cgi = true;
         Logger::log(LOG_TRACE) << "CGI ready to execute";
         cgi.handleCgi();
@@ -761,7 +802,7 @@ void    Response::applyMethod_()
         }
         Logger::log(LOG_TRACE) << message_body_;
     } else if (method_ == POST_) {
-        handlePost();
+        handlePost(request);
         Logger::log(LOG_TRACE) << "response location: " << location_header_;
     } else if (method_ == DELETE_) {
         handleDelete();
@@ -1046,7 +1087,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
     return true;
 }
 
-void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
+void    Response::singleFilePostRoutine_(const std::string& message_body, HeaderValueMap& content_type) {
     const std::string mime_type = content_type["type"] + "/" + content_type["subtype"];
 
     if (!isKnownMimeType_(mime_type)) {
@@ -1086,7 +1127,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
         return ;
     }
 
-    if (saveFile_(filename, request_.getMessageBody())) {
+    if (saveFile_(filename, message_body)) {
         status_code_ = 204;
     }
 }
@@ -1166,7 +1207,7 @@ bool Response::parseHeaderFieldsMultipartFormData(const std::string& line, Heade
     return true;
 }
  
-void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
+void    Response::multipartFormDataRoutine_(const std::string& message_body, HeaderValueMap& content_type) {
 //     - parse `boundary` form `Content-type`
 // - for each file, from the `message_body`
 //     - retrieve the filename from `Content-Disposition`
@@ -1186,7 +1227,6 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         return ;
     }
     const std::string  boundary = "--" + content_type["boundary"];
-    const std::string&  message_body = request_.getMessageBody();
     std::map<std::string, std::string>  files_to_post;
     size_t start = 0;
     while (start < message_body.size()) {
@@ -1317,7 +1357,7 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
     status_code_ = 204;
 }
 
-void    Response::handlePost() {
+void    Response::handlePost(const Request& request) {
 // - Check *target_path*
 //     - if it is a file & CGI is applicable → apply **cgi execution algorithm**
 //     - if it is a just a regular file → ~~setup `4XX` response~~ **Find a way to gracefully handle request like that**
@@ -1331,17 +1371,14 @@ void    Response::handlePost() {
 //     - if it is `text/plain` → generate a generic file name with the date as id and apply **post file algorithm** with message_body & filename as arguments
 //     - if it is `application/x-www-form-urlencoded` → setup `202` Accepted response
     Logger::log(LOG_TRACE) << "handle POST() called ";
-    if (0) { // cgi check
-        // cgi execution
-        return ;
-    }
+
     if (!location_->hasDirective(ServerConf::KEY_UPLOAD)) {
         status_code_ = 403;
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
         return ;
     }
     std::string content_type_raw_value;
-    if (!request_.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, content_type_raw_value)) {
+    if (!request.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, content_type_raw_value)) {
         status_code_ = 400;
         Logger::log(LOG_WARN) << "No Content-type header field.";
         return ;
@@ -1355,9 +1392,10 @@ void    Response::handlePost() {
     for (std::map<std::string, std::string>::const_iterator it = content_type.begin(); it != content_type.end(); ++it) {
         Logger::log(LOG_TRACE) << "'" << it->first << "'" << ": '" << it->second << "'";
     }
+    const std::string&   message_body = request.getMessageBody();
     if (!content_type.empty()) {
         if (content_type["type"] == "multipart" && content_type["subtype"] == "form-data") {
-            multipartFormDataRoutine_(content_type);
+            multipartFormDataRoutine_(message_body, content_type);
             return ;
         }
         else if (content_type["type"] == "application" && content_type["subtype"] == "x-www-form-urlencoded") {
@@ -1366,11 +1404,11 @@ void    Response::handlePost() {
             return ;
         }
         else {
-            singleFilePostRoutine_(content_type);
+            singleFilePostRoutine_(message_body, content_type);
             return ;
         }
     }
-    singleFilePostRoutine_(content_type);
+    singleFilePostRoutine_(message_body, content_type);
 }
 
 bool    Response::deleteFile_(const std::string& filepath) {

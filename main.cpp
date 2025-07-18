@@ -28,7 +28,7 @@ static bool loadConfig(CommandParser &parser, ServerConf::List &confs){
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
             confs.push_back(server_conf);
-            std::cout << "-----------------------------" << std::endl;
+            Logger::log(LOG_TRACE) << "-----------------------------";
         }
     }
     catch(std::exception &e){
@@ -49,14 +49,21 @@ int main(int ac, char **av)
         return 1;
     }
     Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
+    
     ServerConf::List confs;
 
     if(!loadConfig(parser,confs))
         return(1);
-    
-    Server  webserv(confs);
 
-    webserv.run();
+    try  {
+        Server  webserv(confs);
+        webserv.run();
+    } catch(const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        Logger::shutdown();
+        return 1;
+    }
+    
 
     Logger::shutdown();
     return (0);

@@ -24,11 +24,11 @@
 class Response
 {
     public:
-        Response(Request& request, HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs);
+        Response(HttpStatusCode& status_code, time_t& last_activity, const ServerConf::List& confs);
         Response(const Response &other);
         ~Response();
 
-        bool respond(int socket_fd,bool &connection_alive,  struct epoll_event ev);
+        bool respond(const Request& request, int socket_fd,bool &connection_alive,  struct epoll_event ev, int epoll_fd);
 
         bool    addHeaderField(std::string field_name, const std::string& value);
         void    setMessageBody(std::string &message);
@@ -55,10 +55,10 @@ class Response
             PARSE_DEFAULT_ = PARSE_STRICT_
         } ParseStrictness;
 
-        void    routing_(int socket_fd);
+        void    routing_(const Request& request, int socket_fd);
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
-        void    applyMethod_();
+        void    applyMethod_(const Request& request);
         bool    hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root, std::string& cgi_bin);
         void    initDataCgi_(HandlerCgi::CgiData &cgi_data, std::string& script_path, std::string& extra_path, std::string &root, std::string& cgi_bin);
 
@@ -66,15 +66,15 @@ class Response
         void    resourceRetrieval_();
         void    getDirectoryListing_();
 
-        void    handlePost();
+        void    handlePost(const Request& request);
         bool    parseContentType_(HeaderValueMap& content_type, const std::string& raw_value);
         bool    parseContentDisposition_(HeaderValueMap& content_disposition, const std::string& raw_value);
         bool    parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_);
-        void    singleFilePostRoutine_(HeaderValueMap& content_type);
+        void    singleFilePostRoutine_(const std::string& message_body, HeaderValueMap& content_type);
         bool    saveFile_(const std::string& filepath, const std::string& content);
         bool    parseHeaderFieldsMultipartFormData(const std::string& line, HeaderValueMap& content_disposition, HeaderValueMap& content_type);
         void    cancelFilesPost_(const std::vector<std::string>& saved_files);
-        void    multipartFormDataRoutine_(HeaderValueMap& content_type);
+        void    multipartFormDataRoutine_(const std::string& message_body, HeaderValueMap& content_type);
 
         void    handleDelete();
         bool    deleteFile_(const std::string& filepath);
@@ -95,10 +95,9 @@ class Response
         void    redirection();
         
         // Request Data
-        void    fillHeaderField_();
+        void    fillHeaderField_(const Request& request);
         
-        Request&                    request_;
-        const std::string&          method_;
+        std::string                 method_;
         std::string                 host_;
         std::string                 path_;
         std::string                 query_;
@@ -127,14 +126,14 @@ class Response
         
         std::string                         location_field_;
         
-        void    responseGeneration_();
+        void    responseGeneration_(const Request& request);
         std::string getMimeType_(std::string &path);
         std::string getAllowedMethod_();
         std::string generateStatusLine(int code);
         std::string getReasonPhrase(int response_status_);
         std::string generateErrorPage_();
-        void    updateResponseQueue_();
-        void    sendResponse_(int socket_fd, struct epoll_event ev);
+        void    updateResponseQueue_(const Request& request);
+        void    sendResponse_(int socket_fd, struct epoll_event ev, int epoll_fd);
 
         
         

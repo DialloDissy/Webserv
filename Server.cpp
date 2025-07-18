@@ -1,10 +1,12 @@
 #include "Server.hpp"
 
 
+
 Server::Server(const ServerConf::List& confs):confs_(confs)
 {
     if (!init_())
-        ;// throw somethhing;
+        throw::std::runtime_error("Fatal internal error");
+
 }
 
 
@@ -18,6 +20,8 @@ static int initSocket()
         Logger::log(LOG_ERROR) << "Error socket";
         return -1;
     }
+
+    
     const int enable = 1;
     if (setsockopt(listen_sock, SOL_SOCKET, SO_REUSEADDR, &enable, sizeof(int)) < 0)
     {
@@ -34,23 +38,22 @@ int Server::assingNametoSocket_(int listen_sock, std::string addrip, unsigned in
     bzero(&server, sizeof(sockaddr)); // Clear structure
     server.sin_family = AF_INET;
     
+    
     if (inet_pton(AF_INET, addrip.c_str(), &server.sin_addr) <= 0) {
         Logger::log(LOG_ERROR) <<  "Invalid address or address not supported";
         return -1;
     }
     server.sin_port = htons(port);
+;
 
     if (bind(listen_sock, (struct sockaddr *)&server, sizeof(server)) == -1)
     {
-        std::cout << "Error bind" << std::endl;
+        Logger::log(LOG_ERROR) << "Error bind";
         perror("bind");
         return -1;
     }
     return 0;
 }
-
-
-
 
 
 
@@ -78,19 +81,23 @@ bool    Server::init_()
             std::string ip_addr = it->first;
             unsigned int    port = it->second;
 
+
             if (ServerConf::listenPairExists(ip_host_pair_added, ip_addr, port))
                 continue;
+
 
             int listen_socket = initSocket();
             if (listen_socket < 0)
                 return false;
 
-            // Set the socket into non-blocking mode
+                
+                // Set the socket into non-blocking mode
             setNonBlocking(listen_socket);
+            
+            Logger::log(LOG_DEBUG) << "ip: " << ip_addr << ", port: " << port;
             // Assigning a name to a socket
-            struct sockaddr_in server;
             if (assingNametoSocket_(listen_socket, ip_addr, port) != 0)
-                return false;
+            return false;
             
             // Start listening
             if (listen(listen_socket, 128) == -1) {
@@ -98,6 +105,7 @@ bool    Server::init_()
                 return false;
             }
             
+            Logger::log(LOG_DEBUG) << "ip: " << ip_addr << ", port: " << port;
 
             struct epoll_event ev;
             ev.events = EPOLLIN;
@@ -117,8 +125,10 @@ bool    Server::init_()
 
 void    Server::run()
 {
+    
     struct epoll_event events[EPOLL_MAX_EVENT_];
 
+    Logger::log(LOG_INFO) << "Webserv is running...";
     while (true)
     {
         // Polling events for 1 ms
@@ -154,19 +164,30 @@ void    Server::run()
                 }
                 setNonBlocking(client_sock);
                 struct epoll_event ev;
-                ev.events = EPOLLIN;
+                ev.events = EPOLLIN | EPOLLET;
                 ev.data.fd = client_sock;
                 if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, client_sock, &ev) == -1) {
                     perror("epoll_ctl: msgsock");
                     continue;
                 }
-                clients_.insert(std::make_pair(event_fd, Client(event_fd, confs_)));
+                clients_.insert(std::make_pair(client_sock, Client(client_sock, confs_)));
+                std::cout << "New connection" << std::endl;
+
+
             }
             else {
+                // Display map of clients from clients_
+                std::cout << "Current clients:" << std::endl;
+                for (std::map<int, Client>::const_iterator it = clients_.begin(); it != clients_.end(); ++it) {
+                    std::cout << "Client FD: " << it->first << std::endl;
+                }
+
+
                 // Handle the request (persistant connection)
-                clients_[event_fd].parseRequest(events[n]);
-                clients_[event_fd].respondRequest(events[n]);
-                if (!clients_[event_fd].connectionAlive()) {
+                clients_.at(event_fd).parseRequest(events[n]);
+                
+                clients_.at(event_fd).respondRequest(events[n], epollfd_);
+                if (!clients_.at(event_fd).connectionAlive()) {
                     // Close the connection
                     // close(event_fd);
                     clients_.erase(event_fd);

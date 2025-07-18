@@ -15,15 +15,15 @@
 #include "Logger.hpp"
 #include "utils.hpp"
 
-#define BUFFER_SIZE 1000
+#define BUFFER_SIZE 4096
 
 
 const char  Request::SP_ = ' ';
 // const char  Request::CR_ = '\r';
-const char  Request::CR_ = '^';
+const char  Request::CR_ = '\r';
 const char  Request::LF_ = '\n';
 const char*  Request::OWS_ = " \t";
-const char*  Request::CRLF_ = "^\n";
+const char*  Request::CRLF_ = "\r\n";
 const char* Request::TRANSFER_ENCODING_FIELDNAME = "transfer-encoding";
 const char* Request::HOST_FIELDNAME = "host";
 const char* Request::CONTENT_LENGTH_FIELDNAME = "content-length";
@@ -496,7 +496,7 @@ static bool    parseOriginFormURI(const std::string& request_target, std::string
 
 bool Request::parseRequestLine_()
 {
-
+    Logger::log(LOG_TRACE) << "parseRequestLine_() called";
     // Skipping CRLF
     if (line_.empty())
         return true;
@@ -815,23 +815,30 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
         parse_status_ = REQUEST_LINE_;
     }
     char buff[BUFFER_SIZE];
-
-    if (!(ev.events & EPOLLIN)) {
-        return false;
-    }
+    memset(buff, '\0', BUFFER_SIZE);
+    Logger::log(LOG_DEBUG) << "Request::parse() called";
+    // if (!(ev.events & EPOLLIN)) {
+    //     return false;
+    // }
+    (void)ev;
     ssize_t bytes_read = ::read(socket_fd,buff, BUFFER_SIZE);
+    Logger::log(LOG_TRACE) << "bytes read: " << bytes_read;
     if (bytes_read == 0) {
-        connection_closed_ = true;
+        // connection_closed_ = true;
         return false;
     }
     if(bytes_read < 0)
-        return(status_code_ = 500, false);
+        return(false);
     buffer_ += std::string(buff, bytes_read);
 
-    
+    Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << buffer_;
+
     // int j = 0;
+    Logger::log(LOG_TRACE) << "buffer size = " << buffer_.size();
+
     while (parse_status_ < BODY_ && getLineCRLF_()) 
     {
+        Logger::log(LOG_TRACE) << "line = " << line_;
         if(isForbiddenHeaderFieldChar(line_))
             return(status_code_ = 400,false);
         switch (parse_status_)
@@ -855,6 +862,8 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
         line_.clear();
 
     }
+
+    Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
     // std::map<std::string,std::string>::iterator it;
     // int a = 0;
     // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
@@ -878,7 +887,8 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
         //     std::cout << line2 << std::endl;
         // }
         
-    
+    Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
+
     std::cout<<"----------BUFFER-------------"<<std::endl;
     std::cout<<buffer_<<std::endl;
         
@@ -901,6 +911,7 @@ bool Request::parse(int socket_fd, struct epoll_event ev)
         }
     
     if (parse_status_ == DONE_) {
+        Logger::log(LOG_TRACE) << "parsing done !";
         last_activity_ = std::time(0);
         return false;
     }
@@ -926,7 +937,7 @@ int Request::getLineCRLF_()
             // }
             // iss_.clear();
             
-    size_t pos = buffer_.find("^\n"); //changer ^ par /r
+    size_t pos = buffer_.find(CRLF_); //changer ^ par /r
     if (pos == std::string::npos) {
         return 0;  // No complete line yet
     }

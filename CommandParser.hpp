@@ -26,8 +26,6 @@ class CommandParser
         LogLevel    log_level_;
         bool        quiet_;
 
-        std::string http_request_; // TODO - remove this when no more need
-
         LogLevel    strToLogLevel_(const std::string& str) const;
 };
 
