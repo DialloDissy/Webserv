@@ -412,6 +412,24 @@ void Response::responseGeneration_()
 
 }
 
+void    Response::reset_() {
+    // Reset all fields that should be cleared between responses
+    message_body_.clear();
+    header_fields_.clear();
+    response_.clear();
+    target_path_.clear();
+    path_.clear();
+    query_.clear();
+    host_.clear();
+    location_field_.clear();
+    location_header_.clear();
+    rerouting_ = false;
+    is_cgi = false;
+    cgi_msg_status.clear();
+    request_resource_type_intent_ = REGULAR_FILE_TYPE_;
+    // Do not reset status_code_ here, as it is managed by the response flow
+}
+
 void    Response::updateResponseQueue_()
 {
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() called";
@@ -421,7 +439,7 @@ void    Response::updateResponseQueue_()
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() : updating...";
     Logger::log(LOG_TRACE) << "response: " << response_;
     responses_.push(response_);
-    response_.clear();
+    reset_();
 }
 
 // TODO - ERROR MANAGEMENT

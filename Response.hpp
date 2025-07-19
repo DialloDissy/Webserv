@@ -88,7 +88,7 @@ class Response
         const char* getMimeType2_(const std::string& ext);
         const char* getMimeExtension_(const std::string& mime_type);
 
-
+        void    reset_();
         // ResourceType    getResourceType_(const std::string& path) const;
 
 
