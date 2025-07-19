@@ -20,15 +20,17 @@
 # include "ServerConf.hpp"
 # include "defs.hpp"
 # include "HandlerCgi.hpp"
+# include "ClientState.hpp"
+
+class Client;
 
 class Response
 {
     public:
-        Response(const ServerConf::List& confs);
-        Response(const Response &other);
+        Response(ClientState& client_state, const Request& request, const ServerConf::List& confs);
         ~Response();
 
-        bool respond(const Request& request, int socket_fd,  HttpStatusCode& status_code, time_t& last_activity, bool &connection_alive,  struct epoll_event ev, int epoll_fd);
+        bool respond(struct epoll_event ev, int epoll_fd);
 
         bool    addHeaderField(std::string field_name, const std::string& value);
         void    setMessageBody(std::string &message);
@@ -40,6 +42,7 @@ class Response
     };
 
     private:
+        Response(const Response &other);
         Response& operator=(const Response & rhs);
         
         typedef std::map<std::string, std::string>  HeaderValueMap;
@@ -55,10 +58,10 @@ class Response
             PARSE_DEFAULT_ = PARSE_STRICT_
         } ParseStrictness;
 
-        void    routing_(const Request& request, int socket_fd);
+        void    routing_();
         void    parseAbsoluteFormURI_(const std::string& request_target);
         void    parseOriginFormURI_(const std::string& request_target);
-        void    applyMethod_(const Request& request);
+        void    applyMethod_();
         bool    hasCgiExtension_(std::string &extra_path,std::string &script_path,std::string &root, std::string& cgi_bin);
         void    initDataCgi_(HandlerCgi::CgiData &cgi_data, std::string& script_path, std::string& extra_path, std::string &root, std::string& cgi_bin);
 
@@ -66,7 +69,7 @@ class Response
         void    resourceRetrieval_();
         void    getDirectoryListing_();
 
-        void    handlePost(const Request& request);
+        void    handlePost();
         bool    parseContentType_(HeaderValueMap& content_type, const std::string& raw_value);
         bool    parseContentDisposition_(HeaderValueMap& content_disposition, const std::string& raw_value);
         bool    parseHeaderValueParameters_(HeaderValueMap&  header_value, std::istringstream& raw_value_iss, ParseStrictness parse_strictness = PARSE_DEFAULT_);
@@ -88,15 +91,17 @@ class Response
 
         // ResourceType    getResourceType_(const std::string& path) const;
 
+
        // Client Data
-        HttpStatusCode status_code_;
-        time_t         last_activity_;
+       ClientState&   client_state_;
+        HttpStatusCode& status_code_;
         
         void    redirection();
         
         // Request Data
-        void    fillHeaderField_(const Request& request);
+        void    fillHeaderField_();
         
+        const Request&              request_;
         std::string                 method_;
         std::string                 host_;
         std::string                 path_;
@@ -126,14 +131,14 @@ class Response
         
         std::string                         location_field_;
         
-        void    responseGeneration_(const Request& request);
+        void    responseGeneration_();
         std::string getMimeType_(std::string &path);
         std::string getAllowedMethod_();
         std::string generateStatusLine(int code);
         std::string getReasonPhrase(int response_status_);
         std::string generateErrorPage_();
-        void    updateResponseQueue_(const Request& request);
-        void    sendResponse_(int socket_fd, bool& connection_alive, struct epoll_event ev, int epoll_fd);
+        void    updateResponseQueue_();
+        void    sendResponse_(struct epoll_event ev, int epoll_fd);
 
         
         

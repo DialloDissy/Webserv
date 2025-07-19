@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Request.hpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 14:45:57 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/09 15:13:01 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/19 04:12:54 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,13 +36,14 @@
 # include <algorithm>
 # include <ctime>
 # include <sys/epoll.h>
+# include "ClientState.hpp"
 
+class Client;
 
 class Request
 {
     public:
-        Request();
-        Request(const Request &other);
+        Request(ClientState& client_state);
         ~Request();
         
         enum ParseStatus {
@@ -61,10 +62,9 @@ class Request
         const std::string& getHost() const { return host_; }
         const std::string& getQuery() const { return query_; }
         
-        bool parse(int socket_fd, HttpStatusCode& status_code, time_t& last_activity, struct epoll_event ev);
+        bool parse(struct epoll_event ev);
 
         int    getParseStatus() const { return parse_status_; }
-        bool    connectionClosed() const { return connection_closed_; }
         
         
         static const char*  TRANSFER_ENCODING_FIELDNAME;
@@ -75,14 +75,13 @@ class Request
         
         
     private:
+        Request(const Request &other);
         Request& operator=(const Request & rhs);
 
         // Client Data
-        HttpStatusCode status_code_;
-        time_t         last_activity_;
+        ClientState&  client_state_;
+        HttpStatusCode& status_code_;
         
-        bool    connection_closed_;
-
         std::map<std::string,std::string> header_fields_;
         std::string message_body_;
 
@@ -129,6 +128,8 @@ class Request
         int getBodyByTransferEncoding_();
 
         int getBodyByContentLength_();
+
+        void    reset_();
         
         static const std::string array_header_fields_[];
         

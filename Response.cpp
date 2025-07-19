@@ -1,4 +1,5 @@
 #include "Response.hpp"
+#include "Client.hpp"
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -71,7 +72,10 @@ const Response::MimeType Response::MIMES_TYPES_[] = {
 };
 
 
-Response::Response(const ServerConf::List& confs):
+Response::Response(ClientState& client_state, const Request& request, const ServerConf::List& confs):
+    client_state_(client_state),
+    status_code_(client_state_.status_code),
+    request_(request),
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -80,36 +84,8 @@ Response::Response(const ServerConf::List& confs):
 { 
 }
 
-Response::~Response(){};
+Response::~Response(){}
 
-Response::Response(const Response &other)
-    : status_code_(other.status_code_),
-        last_activity_(other.last_activity_),
-      method_(other.method_),
-      host_(other.host_),
-      path_(other.path_),
-      query_(other.query_),
-      server_index_(other.server_index_),
-      confs_(other.confs_),
-      location_(other.location_),
-      location_route_(other.location_route_),
-      target_path_(other.target_path_),
-      header_fields_(other.header_fields_),
-      message_body_(other.message_body_),
-      request_resource_type_intent_(other.request_resource_type_intent_),
-      location_header_(other.location_header_),
-       is_cgi(other.is_cgi)
-{
-}
-
-// Response &Response::operator=(const Response &rhs)
-// {
-//     if(this != &rhs)
-//     {
-
-//     }
-//     return(*this);
-// }
 
 static void normalizeFieldName(std::string& name)
 {
@@ -309,13 +285,10 @@ void    Response::setMessageBody(std::string &message)
 }
 
 
-void Response::fillHeaderField_(const Request& request)
+void Response::fillHeaderField_()
 {
     Logger::log(LOG_TRACE) << "Response::fillHeaderield_() called";
-    if (isErrorStatus(status_code_)) {
-        return ;
-    }
-    if (request.getParseStatus() != Request::DONE_) {
+    if (!isErrorStatus(status_code_) && request_.getParseStatus() != Request::DONE_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::fillHeaderield_(): filling header...";
@@ -329,8 +302,21 @@ void Response::fillHeaderField_(const Request& request)
         header_fields_["Content-Type"] = getMimeType_(path_);
     if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
-    if(changeConnectionType(status_code_))
-         header_fields_["Connection"] = "close";
+    std::string connection;
+    if(!client_state_.connection_alive || changeConnectionType(status_code_)) {
+        Logger::log(LOG_TRACE) << "change to connection close";
+        client_state_.connection_alive = false;
+        header_fields_["Connection"] = "close";
+    }
+    else if (request_.getHeaderField("connection", connection)) {
+        connection = trim(connection, " ");
+        if (caseInsensitiveEquality(connection, "close")) {
+            header_fields_["Connection"] = "close";
+            client_state_.connection_alive = false;
+        }
+        else
+            header_fields_["Connection"] = "keep-alive";
+    }
     else 
          header_fields_["Connection"] = "keep-alive";
 
@@ -393,10 +379,10 @@ std::string Response::generateErrorPage_()
 
 
 
-void Response::responseGeneration_(const Request& request)
+void Response::responseGeneration_()
 {
     Logger::log(LOG_TRACE) << "Response::responseGeneration_() called";
-    if (!isErrorStatus(status_code_) && request.getParseStatus() != Request::DONE_) {
+    if (!isErrorStatus(status_code_) && request_.getParseStatus() != Request::DONE_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::responseGeneration_() : generating...";
@@ -418,14 +404,14 @@ void Response::responseGeneration_(const Request& request)
         message_body_ = generateErrorPage_();
     response_ += message_body_;
     // std::cout<<response_<<std::endl;
-
+    
 
 }
 
-void    Response::updateResponseQueue_(const Request& request)
+void    Response::updateResponseQueue_()
 {
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() called";
-    if (!isErrorStatus(status_code_) && request.getParseStatus() != Request::DONE_) {
+    if (!isErrorStatus(status_code_) && request_.getParseStatus() != Request::DONE_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() : updating...";
@@ -434,7 +420,7 @@ void    Response::updateResponseQueue_(const Request& request)
 }
 
 // TODO - ERROR MANAGEMENT
-void    Response::sendResponse_(int socket_fd,  bool& connection_alive, struct epoll_event epoll_ev, int epoll_fd)
+void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
     static const size_t WBUFFER_SIZE = 8096;
@@ -451,12 +437,13 @@ void    Response::sendResponse_(int socket_fd,  bool& connection_alive, struct e
     std::string& buffer = responses_.front();
     size_t  size = std::min(WBUFFER_SIZE, buffer.size());
     // size_t  size = 100; (void)WBUFFER_SIZE;
-    ssize_t bytes_written = ::write(socket_fd, buffer.c_str(), size);
+    ssize_t bytes_written = ::write(client_state_.socket_fd, buffer.c_str(), size);
     if (bytes_written > 0) {
         Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
         buffer.erase(0, bytes_written);
-        last_activity_ = std::time(0);
+        client_state_.last_activity = std::time(0);
 
+        status_code_ = 0;
         // struct epoll_event ev;
         // ev.events = EPOLLIN | EPOLLOUT;
         // ev.data.fd = socket_fd;
@@ -478,19 +465,19 @@ void    Response::sendResponse_(int socket_fd,  bool& connection_alive, struct e
         //     status_code_ = 500;
         //     // TODO - HANDLER ERROR
         // }        
+
+        Logger::log(LOG_TRACE) << "Buffer consumed completely.";
     }
-    if (responses_.empty() && !connection_alive) {
-        close(socket_fd);
+    Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
+    if (responses_.empty() && !client_state_.connection_alive) {
+        Logger::log(LOG_INFO) << "Connection on socket " << client_state_.socket_fd << " is closed.";
+        close(client_state_.socket_fd);
     }
 
 }
 
-bool  Response::respond(const Request& request, int socket_fd, HttpStatusCode& status_code, time_t& last_activity, bool &connection_alive,  struct epoll_event ev, int epoll_fd)
+bool  Response::respond(struct epoll_event ev, int epoll_fd)
 {
-    // input loading
-    status_code_ = status_code;
-    last_activity_ = last_activity;
-
     Logger::log(LOG_TRACE) << "Response::respond() called";
 
     time_t start_time = time(NULL);
@@ -501,69 +488,61 @@ bool  Response::respond(const Request& request, int socket_fd, HttpStatusCode& s
             Logger::log(LOG_ERROR) << "rerouting timeout (infinite redir?) after " << TIMEOUT_SECONDS_ << " seconds";
             break;
          }
-        routing_(request, socket_fd);
-        applyMethod_(request);
+        routing_();
+        applyMethod_();
     } while (rerouting_);
     Logger::log(LOG_DEBUG) << "Status: " << status_code_; 
-    fillHeaderField_(request);
-    responseGeneration_(request);
-    updateResponseQueue_(request);
-    sendResponse_(socket_fd, connection_alive,  ev, epoll_fd);
+    fillHeaderField_();
+    responseGeneration_();
+    updateResponseQueue_();
+    sendResponse_(ev, epoll_fd);
     
-    // input update
-    status_code = status_code_;
-    last_activity = last_activity_;
     return false;
 }
 
-void    Response::routing_(const Request& request, int socket_fd)
+void    Response::routing_()
 {
     Logger::log(LOG_TRACE) << "Response::routing() called";
     Logger::log(LOG_TRACE) << "status code: " << status_code_;
-    Logger::log(LOG_TRACE) << "parse status: " << request.getParseStatus();
-    Logger::log(LOG_TRACE) << (request.getHeaderFieldMap().empty() ? "header field empty" : "header field non empty");
+    Logger::log(LOG_TRACE) << "parse status: " << request_.getParseStatus();
+    Logger::log(LOG_TRACE) << (request_.getHeaderFieldMap().empty() ? "header field empty" : "header field non empty");
 
 
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request.getParseStatus() <= Request::HEADER_FIELDS_) {
+    if (request_.getParseStatus() <= Request::HEADER_FIELDS_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "routing...";
-    // TODO - Implemenent extraction of ip adress and port on socket
-    //     - Extract IP address & port from socket
-    // struct sockaddr_in addr;
-    // socklen_t addr_len = sizeof(addr);
-    // if (getsockname(socket_fd, (struct sockaddr*)&addr, &addr_len) == -1) {
-    //     std::cerr << "getsockname failed" << std::endl;
-    //     // handle error
-    //     return;
-    // }
-    // char ip_str[INET_ADDRSTRLEN];
-    // inet_ntop(AF_INET, &(addr.sin_addr), ip_str, INET_ADDRSTRLEN);
-    // int port = ntohs(addr.sin_port);
+   
+    struct sockaddr_in addr;
+    socklen_t addr_len = sizeof(addr);
+    if (getsockname(client_state_.socket_fd, (struct sockaddr*)&addr, &addr_len) == -1) {
+        std::cerr << "getsockname failed" << std::endl;
+        status_code_ = 500;
+        return;
+    }
+    char ip_str[INET_ADDRSTRLEN];
+    inet_ntop(AF_INET, &(addr.sin_addr), ip_str, INET_ADDRSTRLEN);
+    
+    port_ = ntohs(addr.sin_port);
+    ip_address_ = ip_str;
 
-    // std::cout << "IP: " << ip_str << ", Port: " << port << std::endl;
-    port_ = 80;
-    // char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
-    ip_address_ = "127.0.0.1";
-    (void)socket_fd;
-
-    method_ = request.getMethod();
-    host_ = request.getHost();
+    method_ = request_.getMethod();
+    host_ = request_.getHost();
     if (containsNonASCIIChar(host_)) {
         status_code_ = 500;
         Logger::log(LOG_WARN) << "Error " << status_code_ << ": Host contains non-ASCII characters";
         return ;
     }
     if (path_.empty()) {
-        path_ = request.getPath();
+        path_ = request_.getPath();
     }
     if (query_.empty()) {
-        query_ = request.getQuery();
+        query_ = request_.getQuery();
     }
-    Logger::log(LOG_TRACE) << "host from request: " << request.getHost();
+    Logger::log(LOG_TRACE) << "host from request_: " << request_.getHost();
     Logger::log(LOG_DEBUG) << "host parsed: " << host_;
     Logger::log(LOG_DEBUG) << "path: " << path_;
     Logger::log(LOG_DEBUG) << "query: " << query_;
@@ -721,14 +700,14 @@ void    Response::redirection() {
 }
 
 // NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
-void    Response::applyMethod_(const Request& request)
+void    Response::applyMethod_()
 {
     // std::string index_loc = normalizeURL("////a///b////c/..");
     Logger::log(LOG_TRACE) << "applyMethod(): status code : " << status_code_;
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request.getParseStatus() != Request::DONE_) {
+    if (request_.getParseStatus() != Request::DONE_) {
         return ;
     }
     Logger::log(LOG_TRACE) << "applyMethod(): applying method...";
@@ -775,7 +754,7 @@ void    Response::applyMethod_(const Request& request)
     if (hasCgiExtension_(extra_path,script_path,root, cgi_bin)) {
         HandlerCgi::CgiData cgi_data;
         initDataCgi_(cgi_data,script_path,extra_path,root, cgi_bin);
-        HandlerCgi  cgi(request, *this, cgi_data, status_code_);
+        HandlerCgi  cgi(request_, *this, cgi_data, status_code_);
         is_cgi = true;
         Logger::log(LOG_TRACE) << "CGI ready to execute";
         cgi.handleCgi();
@@ -806,7 +785,7 @@ void    Response::applyMethod_(const Request& request)
         }
         Logger::log(LOG_TRACE) << message_body_;
     } else if (method_ == POST_) {
-        handlePost(request);
+        handlePost();
         Logger::log(LOG_TRACE) << "response location: " << location_header_;
     } else if (method_ == DELETE_) {
         handleDelete();
@@ -1361,7 +1340,7 @@ void    Response::multipartFormDataRoutine_(const std::string& message_body, Hea
     status_code_ = 204;
 }
 
-void    Response::handlePost(const Request& request) {
+void    Response::handlePost() {
 // - Check *target_path*
 //     - if it is a file & CGI is applicable → apply **cgi execution algorithm**
 //     - if it is a just a regular file → ~~setup `4XX` response~~ **Find a way to gracefully handle request like that**
@@ -1382,7 +1361,7 @@ void    Response::handlePost(const Request& request) {
         return ;
     }
     std::string content_type_raw_value;
-    if (!request.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, content_type_raw_value)) {
+    if (!request_.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, content_type_raw_value)) {
         status_code_ = 400;
         Logger::log(LOG_WARN) << "No Content-type header field.";
         return ;
@@ -1396,7 +1375,7 @@ void    Response::handlePost(const Request& request) {
     for (std::map<std::string, std::string>::const_iterator it = content_type.begin(); it != content_type.end(); ++it) {
         Logger::log(LOG_TRACE) << "'" << it->first << "'" << ": '" << it->second << "'";
     }
-    const std::string&   message_body = request.getMessageBody();
+    const std::string&   message_body = request_.getMessageBody();
     if (!content_type.empty()) {
         if (content_type["type"] == "multipart" && content_type["subtype"] == "form-data") {
             multipartFormDataRoutine_(message_body, content_type);

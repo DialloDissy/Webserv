@@ -1,8 +1,9 @@
 #include "Server.hpp"
 
 
-
-Server::Server(const ServerConf::List& confs):confs_(confs)
+Server::Server(const ServerConf::List& confs):
+    confs_(confs),
+    clients_(confs)
 {
     if (!init_())
         throw::std::runtime_error("Fatal internal error");
@@ -54,8 +55,6 @@ int Server::assingNametoSocket_(int listen_sock, std::string addrip, unsigned in
     }
     return 0;
 }
-
-
 
 
 
@@ -170,30 +169,20 @@ void    Server::run()
                     perror("epoll_ctl: msgsock");
                     continue;
                 }
-                clients_.insert(std::make_pair(client_sock, Client(client_sock, confs_)));
+                clients_.add(client_sock);
                 std::cout << "New connection" << std::endl;
 
 
             }
             else {
-                // Display map of clients from clients_
-                if (clients_.empty()) {
-                    
-                }
-                std::cout << "Current clients:" << std::endl;
-                for (std::map<int, Client>::const_iterator it = clients_.begin(); it != clients_.end(); ++it) {
-                    std::cout << "Client FD: " << it->first << std::endl;
-                }
-
-
                 // Handle the request (persistant connection)
-                clients_.at(event_fd).parseRequest(events[n]);
-                
-                clients_.at(event_fd).respondRequest(events[n], epollfd_);
-                if (!clients_.at(event_fd).connectionAlive()) {
-                    // Close the connection
-                    // close(event_fd);
-                    clients_.erase(event_fd);
+                // clients_.at(event_fd)->parseRequest(events[n]);
+                // clients_.at(event_fd)->respondRequest(events[n], epollfd_);
+
+                clients_.at(event_fd)->handleRequest(events[n], epollfd_);
+
+                if (!clients_.at(event_fd)->connectionAlive()) {
+                    clients_.remove(event_fd);
                 }
             }
         }

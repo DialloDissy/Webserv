@@ -1,8 +1,11 @@
 #ifndef SERVER_HPP
 # define SERVER_HPP
-# include <iostream>
+
+# include "ClientManager.hpp"
 # include "Client.hpp"
 # include "ServerConf.hpp"
+
+# include <iostream>
 # include <vector>
 # include <map>
 # include <set>
@@ -33,7 +36,7 @@ class Server
         std::set<int> web_sockets_;
         int epollfd_;
         const ServerConf::List &confs_;
-        std::map<int,Client>    clients_;
+        ClientManager   clients_;
         
         bool    init_();
         int assingNametoSocket_(int listen_sock, std::string addrip, unsigned int  port);
