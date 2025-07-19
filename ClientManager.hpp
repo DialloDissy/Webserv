@@ -15,6 +15,7 @@ class ClientManager
         void    add(int socket_fd);
         void    remove(int socket_fd);
         Client* at(int socket_fd);
+        void    closeOnTimeout();
         
         
     private:

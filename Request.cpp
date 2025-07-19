@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/19 04:23:24 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/07/19 04:44:32 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -679,12 +679,24 @@ bool Request::parse(struct epoll_event ev)
         return false;
     }
     if(bytes_read < 0) {
-        // input update
+        client_state_.connection_alive = false;
         return(false);
     }
     buffer_ += std::string(buff, bytes_read);
 
-    Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << buffer_;
+    // Display buffer_ content with non-printable chars as \0xx
+    std::ostringstream oss;
+    for (size_t i = 0; i < buffer_.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(buffer_[i]);
+        if (isprint(c)) {
+            oss << buffer_[i];
+        } else {
+            char buf[8];
+            snprintf(buf, sizeof(buf), "\\x%02X", c);
+            oss << buf;
+        }
+    }
+    Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << oss.str();
 
     // int j = 0;
     Logger::log(LOG_TRACE) << "buffer size = " << buffer_.size();

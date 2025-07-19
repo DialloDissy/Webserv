@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/06/03 14:16:42 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/19 02:41:56 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/07/19 05:00:50 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -34,7 +34,7 @@ class Client
 
         void    handleRequest(struct epoll_event ev, int epoll_fd );
 
-        // const time_t&  getLastActivity() const { return last_activity_; }
+        const time_t&  getLastActivity() const { return state_.last_activity; }
 
   
     private:

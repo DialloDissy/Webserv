@@ -298,8 +298,9 @@ void Response::fillHeaderField_()
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
     // TODO - /!\ content-type might not exist (POST & DELETE)
+    Logger::log(LOG_TRACE) << "target_path_: " << target_path_; 
     if(!is_cgi)
-        header_fields_["Content-Type"] = getMimeType_(path_);
+        header_fields_["Content-Type"] = getMimeType_(target_path_);
     if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
     std::string connection;
@@ -392,6 +393,11 @@ void Response::responseGeneration_()
     response_ += generateStatusLine(status_code_);
     header_fields_["Date"] = getCurrentHttpDate();
     header_fields_["Server"] = "Webserv";
+    if(isErrorStatus(status_code_)) {
+        message_body_ = generateErrorPage_();
+        header_fields_["Content-Type"] = "text/html";
+        header_fields_["Content-Length"] = message_body_;
+    }
     std::map<std::string, std::string>::iterator it;    
     for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
             response_+= it->first;
@@ -400,8 +406,6 @@ void Response::responseGeneration_()
             response_ += CRLF_;
         }
     response_ += CRLF_;
-    if(isErrorStatus(status_code_))
-        message_body_ = generateErrorPage_();
     response_ += message_body_;
     // std::cout<<response_<<std::endl;
     
@@ -415,6 +419,7 @@ void    Response::updateResponseQueue_()
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() : updating...";
+    Logger::log(LOG_TRACE) << "response: " << response_;
     responses_.push(response_);
     response_.clear();
 }
@@ -471,7 +476,6 @@ void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
     Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
     if (responses_.empty() && !client_state_.connection_alive) {
         Logger::log(LOG_INFO) << "Connection on socket " << client_state_.socket_fd << " is closed.";
-        close(client_state_.socket_fd);
     }
 
 }

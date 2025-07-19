@@ -130,26 +130,14 @@ void    Server::run()
     Logger::log(LOG_INFO) << "Webserv is running...";
     while (true)
     {
+        clients_.closeOnTimeout();
+
         // Polling events for 1 ms
         int nfds = epoll_wait(epollfd_, events, EPOLL_MAX_EVENT_, 1);
         if (nfds == -1) {
             perror("epoll_wait");
             continue ;
         }
-        // Closing timeout connection
-        // for (std::map<int, Client>::iterator it = clients_.begin(); it != clients_.end(); )
-        // {
-        //     if (std::difftime(std::time(0), it->second.getLastActivity()) > SERVER_TIMEOUT_)
-        //     {
-        //         close(it->first);
-        //         std::cout << "mini_webserv: A connection timeout." << std::endl;
-        //         clients_.erase(it++); // Erase and advance
-        //     }
-        //     else
-        //     {
-        //         ++it; // Advance if not erased
-        //     }
-        // }
 
         // Handle all new events
         for (int n = 0; n < nfds; ++n) {
