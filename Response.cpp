@@ -446,7 +446,7 @@ void    Response::updateResponseQueue_()
 void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
-    static const size_t WBUFFER_SIZE = 8096;
+    static const size_t WBUFFER_SIZE = 8096000;
     (void)epoll_ev;
     (void)epoll_fd;
     
