@@ -1,0 +1,18 @@
+POST / HTTP/1.1
+Host: 42.fr
+Content-Type:     multipart/form-data      ; quoted_string="as\ assaas"     ; boundary=----WebKitFormBoundaryAbCdEfGhIj    
+Content-Length: 434
+
+------WebKitFormBoundaryAbCdEfGhIj
+Content-Disposition: form-data; name="file"; filename="..."
+
+<binary image data here>
+------WebKitFormBoundaryAbCdEfGhIj
+Content-Disposition: form-data; name="description"; filename="description"
+
+This is a description for the file.
+------WebKitFormBoundaryAbCdEfGhIj
+Content-Disposition: form-data; name="file2"; filename="hello.txt"
+
+<text file content here>
+------WebKitFormBoundaryAbCdEfGhIj--
