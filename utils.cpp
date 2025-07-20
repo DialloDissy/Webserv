@@ -5,6 +5,7 @@
 #include <sstream>
 #include <ctime>
 #include <fcntl.h>
+#include <cstdio>
 
 static bool isValidUriChar(unsigned char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -498,4 +499,25 @@ bool isValidHTTPHost(const std::string& s) {
     }
     Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
     return true;
+}
+
+static bool epollOperation(int epoll_fd, int socket_fd, uint32_t event_mask, int operation) {
+    struct epoll_event ev;
+    ev.events = event_mask;
+    ev.data.fd = socket_fd;
+    
+    if (epoll_ctl(epoll_fd, operation, socket_fd, &ev) == -1) {
+        const char* op_name = (operation == EPOLL_CTL_ADD) ? "ADD" : "MOD";
+        perror(("epoll_ctl " + std::string(op_name)).c_str());
+        return false;
+    }
+    return true;
+}
+
+bool epollAddEvent(int epoll_fd, int socket_fd, uint32_t event_mask) {
+    return epollOperation(epoll_fd, socket_fd, event_mask, EPOLL_CTL_ADD);
+}
+
+bool epollModifyEvent(int epoll_fd, int socket_fd, uint32_t event_mask) {
+    return epollOperation(epoll_fd, socket_fd, event_mask, EPOLL_CTL_MOD);
 }

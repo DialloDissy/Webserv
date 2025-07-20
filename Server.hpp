@@ -28,7 +28,7 @@ class Server
 
         void    run();
   
-        static const size_t TIMEOUT = 20;
+        static const size_t TIMEOUT;
 
     private:
 
@@ -43,7 +43,7 @@ class Server
         bool    init_();
         int assingNametoSocket_(int listen_sock, std::string addrip, unsigned int  port);
 
-        static const size_t EPOLL_MAX_EVENT_ = 100;
+        static const size_t EPOLL_MAX_EVENT_;
        
 };
 

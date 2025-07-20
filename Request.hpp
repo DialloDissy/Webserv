@@ -133,7 +133,7 @@ class Request
 
         void    reset_();
        
-        static const size_t BUFFER_SIZE_ = 4096; // 4KB
+        static const size_t BUFFER_SIZE_;
 
         static const std::string array_header_fields_[];
         

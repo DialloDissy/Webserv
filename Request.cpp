@@ -15,6 +15,7 @@
 #include "Logger.hpp"
 #include "utils.hpp"
 
+const size_t Request::BUFFER_SIZE_ = 4096; // 4KB
 
 const char  Request::SP_ = ' ';
 const char  Request::CR_ = '\r';

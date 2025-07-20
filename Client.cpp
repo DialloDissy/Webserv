@@ -25,7 +25,7 @@ void    Client::parseRequest(uint32_t event_mask)
     }
 }
 
-bool    isValidStatusCode(unsigned int code)
+static bool    isValidStatusCode(unsigned int code)
 {
     return (code >= 100 && code <= 599);
 }

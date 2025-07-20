@@ -5,6 +5,8 @@
 #include <exception>
 #include <algorithm>
 
+const unsigned int  ServerConf::MAX_BODY_SIZE = 8 * 1024 * 1024; // 8 MB
+
 const char* ServerConf::KEY_INDEX                = "index";
 const char* ServerConf::KEY_LISTEN               = "listen";
 const char* ServerConf::KEY_SERVER_NAME          = "server_name";

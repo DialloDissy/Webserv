@@ -149,7 +149,7 @@ class Response
         static const MimeType               MIMES_TYPES_[];
         static const time_t                 TIMEOUT_SECONDS_;
 
-        static const size_t BUFFER_SIZE_ = 8192; // 8KB
+        static const size_t                 BUFFER_SIZE_;
     };
 
 #endif

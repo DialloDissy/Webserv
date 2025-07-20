@@ -6,6 +6,7 @@
 #include <limits>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/epoll.h>
 
 bool isValidURI(const std::string& uri);
 bool isTCharString(const std::string& s);
@@ -32,6 +33,10 @@ bool caseInsensitiveEquality(std::string s1, std::string s2);
 
 
 bool isValidHTTPHost(const std::string& s);
+
+
+bool epollAddEvent(int epoll_fd, int socket_fd, uint32_t event_mask);
+bool epollModifyEvent(int epoll_fd, int socket_fd, uint32_t event_mask);
 
 typedef enum {
         OTHER_TYPE_,

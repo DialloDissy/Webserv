@@ -1,6 +1,9 @@
 #include "Server.hpp"
 
 
+const size_t Server::TIMEOUT = 20; //seconds
+const size_t Server::EPOLL_MAX_EVENT_ = 100;
+
 Server::Server(const ServerConf::List& confs):
     confs_(confs),
     clients_(confs)
@@ -106,14 +109,9 @@ bool    Server::init_()
             
             Logger::log(LOG_DEBUG) << "ip: " << ip_addr << ", port: " << port;
 
-            struct epoll_event ev;
-            ev.events = EPOLLIN;
-            ev.data.fd = listen_socket;
-            if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, listen_socket, &ev) == -1) {
-                perror("epoll_ctl: listen_sock");
+            if (!epollAddEvent(epollfd_, listen_socket, EPOLLIN)) {
                 return false;
             }
-            
             web_sockets_.insert(listen_socket); //changer listen socket en websocket
             ip_host_pair_added.insert(std::make_pair (ip_addr, port));
 
@@ -150,11 +148,7 @@ void    Server::run()
                     continue;
                 }
                 setNonBlocking(client_sock);
-                struct epoll_event ev;
-                ev.events = EPOLLIN;
-                ev.data.fd = client_sock;
-                if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, client_sock, &ev) == -1) {
-                    perror("epoll_ctl: msgsock");
+                if (!epollAddEvent(epollfd_, client_sock, EPOLLIN)) {
                     continue;
                 }
                 clients_.add(client_sock);

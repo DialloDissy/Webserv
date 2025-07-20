@@ -26,6 +26,7 @@ const char*         Response::CRLF_ = "\r\n";
 
 const time_t        Response::TIMEOUT_SECONDS_ = 10;
 
+const size_t        Response::BUFFER_SIZE_ = 8192; // 8KB
 
 // Static MIME table
 const Response::MimeType Response::MIMES_TYPES_[] = {
@@ -452,9 +453,7 @@ void    Response::updateResponseQueue_()
     reset_();
 }
 
-// TODO - ERROR MANAGEMENT
-void    Response::sendResponse_(int epoll_fd)
-{
+void    Response::sendResponse_(int epoll_fd) {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
 
     if (responses_.empty()) {
@@ -462,41 +461,38 @@ void    Response::sendResponse_(int epoll_fd)
         return ;
     }
     std::string& buffer = responses_.front();
-    ssize_t bytes_written = ::write(client_state_.socket_fd, buffer.c_str(), BUFFER_SIZE_);
+    size_t size = std::min(buffer.size(), BUFFER_SIZE_);
+    ssize_t bytes_written = ::write(client_state_.socket_fd, buffer.c_str(), size);
     if (bytes_written > 0) {
         Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
         buffer.erase(0, bytes_written);
         client_state_.last_activity = std::time(0);
 
         status_code_ = 0;
-        struct epoll_event ev;
-        ev.events = EPOLLIN | EPOLLOUT;
-        ev.data.fd = client_state_.socket_fd;
-        if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, client_state_.socket_fd, &ev) == -1) {
-            perror("epoll_ctl: msgsock");
-            status_code_ = 500;
-            // TODO - HANDLER ERROR
+        if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN | EPOLLOUT)) {
+            Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
+            client_state_.connection_alive = false;
             return ;
         }
-
-
     }
-    if (buffer.empty()) {
+    else {
+        client_state_.connection_alive = false;
+        Logger::log(LOG_ERROR) << "Unusual event happened on the socket. Closing connection for safety";
+        return ;
+    }
+    if (!buffer.empty()) {
+        return ;
+    }
+    Logger::log(LOG_TRACE) << "Buffer consumed completely.";
         responses_.pop();
         if (responses_.empty()) {
-            struct epoll_event ev;
-            ev.events = EPOLLIN;
-            ev.data.fd = client_state_.socket_fd;
-            if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, client_state_.socket_fd, &ev) == -1) {
-                perror("epoll_ctl: msgsock");
-                status_code_ = 500;
-                // TODO - HANDLER ERROR
+        if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN)) {
+            Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
+            client_state_.connection_alive = false;
                 return ;
             }        
         }
 
-        Logger::log(LOG_TRACE) << "Buffer consumed completely.";
-    }
     Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
 }
 
