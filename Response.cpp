@@ -795,6 +795,7 @@ void    Response::applyMethod_()
             std::istringstream  iss(local_redir_location);
             getline(iss, path_, '?');
             getline(iss, query_);
+            header_fields_.erase("Location");
             rerouting_ = true;
         }
         // processCGIResponse_(cgi);
