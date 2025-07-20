@@ -130,7 +130,9 @@ class Request
         int getBodyByContentLength_();
 
         void    reset_();
-        
+       
+        static const size_t BUFFER_SIZE_ = 4096;
+
         static const std::string array_header_fields_[];
         
         static const char SP_;

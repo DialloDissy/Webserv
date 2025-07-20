@@ -15,8 +15,6 @@
 #include "Logger.hpp"
 #include "utils.hpp"
 
-#define BUFFER_SIZE 4096
-
 
 const char  Request::SP_ = ' ';
 const char  Request::CR_ = '\r';
@@ -676,14 +674,14 @@ bool Request::parse(struct epoll_event ev)
     if (parse_status_ == DONE_) {
         parse_status_ = REQUEST_LINE_;
     }
-    char buff[BUFFER_SIZE];
-    memset(buff, '\0', BUFFER_SIZE);
+    char buff[BUFFER_SIZE_];
+    memset(buff, '\0', BUFFER_SIZE_);
     Logger::log(LOG_DEBUG) << "Request::parse() called";
     // if (!(ev.events & EPOLLIN)) {
     //     return false;
     // }
     (void)ev;
-    ssize_t bytes_read = ::read(client_state_.socket_fd, buff,  BUFFER_SIZE);
+    ssize_t bytes_read = ::read(client_state_.socket_fd, buff,  BUFFER_SIZE_);
     Logger::log(LOG_TRACE) << "bytes read: " << bytes_read;
     if (bytes_read == 0) {
         client_state_.connection_alive = false;

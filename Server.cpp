@@ -151,7 +151,7 @@ void    Server::run()
                 }
                 setNonBlocking(client_sock);
                 struct epoll_event ev;
-                ev.events = EPOLLIN | EPOLLET;
+                ev.events = EPOLLIN;
                 ev.data.fd = client_sock;
                 if (epoll_ctl(epollfd_, EPOLL_CTL_ADD, client_sock, &ev) == -1) {
                     perror("epoll_ctl: msgsock");
