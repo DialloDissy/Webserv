@@ -415,19 +415,28 @@ void Response::responseGeneration_()
 
 void    Response::reset_() {
     // Reset all fields that should be cleared between responses
-    message_body_.clear();
-    header_fields_.clear();
-    response_.clear();
-    target_path_.clear();
+    // Request Data
+    method_.clear();
+    host_.clear();
     path_.clear();
     query_.clear();
-    host_.clear();
-    location_field_.clear();
+
+    // Server Conf Data
+    server_index_ = 0;
+    location_ = 0;
+    location_route_.clear();
+    target_path_.clear();
+
+    // Response Data
+    header_fields_.clear();
+    message_body_.clear();
+    request_resource_type_intent_ = REGULAR_FILE_TYPE_;
     location_header_.clear();
-    rerouting_ = false;
+    response_.clear();
     is_cgi = false;
     cgi_msg_status.clear();
-    request_resource_type_intent_ = REGULAR_FILE_TYPE_;
+    location_field_.clear();
+
     // Do not reset status_code_ here, as it is managed by the response flow
 }
 
@@ -863,7 +872,7 @@ void    Response::resourceRetrieval_() {
         if (port_ != 80) {
             oss << ":" << port_;
         }
-        location_header_ = concatenateURL(oss.str(), target_path_)  + "/";
+        location_header_ = concatenateURL(oss.str(), path_)  + "/";
         header_fields_["Location"] = location_header_;
         Logger::log(LOG_WARN) << "Status " << status_code_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
         return ;

@@ -106,8 +106,8 @@ class Response
         std::string                 host_;
         std::string                 path_;
         std::string                 query_;
-        int                         port_;
-        std::string                 ip_address_;
+        int                         port_; // TODO - should be set only once
+        std::string                 ip_address_; // TODO - should be set only once
         
         // Server Conf Data
         int                                 server_index_;
