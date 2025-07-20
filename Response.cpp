@@ -165,6 +165,7 @@ std::string Response::getMimeType_(std::string &path)
     mimeTypes[".css"]  = "text/css";
     mimeTypes[".js"]   = "application/javascript";
     mimeTypes[".json"] = "application/json";
+    mimeTypes[".ico"]  = "image/ico";
     mimeTypes[".jpg"]  = "image/jpeg";
     mimeTypes[".jpeg"] = "image/jpeg";
     mimeTypes[".png"]  = "image/png";
