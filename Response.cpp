@@ -300,7 +300,7 @@ void Response::fillHeaderField_()
     header_fields_["Content-Length"] = oss.str();
     // TODO - /!\ content-type might not exist (POST & DELETE)
     Logger::log(LOG_TRACE) << "target_path_: " << target_path_; 
-    if(!is_cgi)
+    if(!is_cgi && !header_fields_.count("Content-Type"))
         header_fields_["Content-Type"] = getMimeType_(target_path_);
     if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
@@ -974,6 +974,7 @@ void    Response::getDirectoryListing_() {
         << "</html>";
     status_code_ = 200;
     message_body_ = oss.str();
+    header_fields_["Content-Type"] = "text/html";
 }
 
 void    Response::handleGet() {
