@@ -677,10 +677,10 @@ bool Request::parse(struct epoll_event ev)
     char buff[BUFFER_SIZE_];
     memset(buff, '\0', BUFFER_SIZE_);
     Logger::log(LOG_DEBUG) << "Request::parse() called";
-    // if (!(ev.events & EPOLLIN)) {
-    //     return false;
-    // }
-    (void)ev;
+    if (!(ev.events & EPOLLIN)) {
+        return false;
+    }
+    // (void)ev;
     ssize_t bytes_read = ::read(client_state_.socket_fd, buff,  BUFFER_SIZE_);
     Logger::log(LOG_TRACE) << "bytes read: " << bytes_read;
     if (bytes_read == 0) {

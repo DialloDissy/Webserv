@@ -456,9 +456,9 @@ void    Response::updateResponseQueue_()
 void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
-    static const size_t WBUFFER_SIZE = 8096000;
+    static const size_t WBUFFER_SIZE = 100;
     (void)epoll_ev;
-    (void)epoll_fd;
+    // (void)epoll_fd;
     
     // if (responses_.empty() && !(epoll_ev.events & EPOLLOUT)) {
     //     return ;
@@ -477,27 +477,31 @@ void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
         client_state_.last_activity = std::time(0);
 
         status_code_ = 0;
-        // struct epoll_event ev;
-        // ev.events = EPOLLIN | EPOLLOUT;
-        // ev.data.fd = socket_fd;
-        // if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, socket_fd, &ev) == -1) {
-        //     perror("epoll_ctl: msgsock");
-        //     status_code_ = 500;
-        //     // TODO - HANDLER ERROR
-        // }
+        struct epoll_event ev;
+        ev.events = EPOLLIN | EPOLLOUT;
+        ev.data.fd = client_state_.socket_fd;
+        if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, client_state_.socket_fd, &ev) == -1) {
+            perror("epoll_ctl: msgsock");
+            status_code_ = 500;
+            // TODO - HANDLER ERROR
+            return ;
+        }
 
 
     }
     if (buffer.empty()) {
         responses_.pop();
-        // struct epoll_event ev;
-        // ev.events = EPOLLIN;
-        // ev.data.fd = socket_fd;
-        // if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, socket_fd, &ev) == -1) {
-        //     perror("epoll_ctl: msgsock");
-        //     status_code_ = 500;
-        //     // TODO - HANDLER ERROR
-        // }        
+        if (responses_.empty()) {
+            struct epoll_event ev;
+            ev.events = EPOLLIN;
+            ev.data.fd = client_state_.socket_fd;
+            if (epoll_ctl(epoll_fd, EPOLL_CTL_MOD, client_state_.socket_fd, &ev) == -1) {
+                perror("epoll_ctl: msgsock");
+                status_code_ = 500;
+                // TODO - HANDLER ERROR
+                return ;
+            }        
+        }
 
         Logger::log(LOG_TRACE) << "Buffer consumed completely.";
     }
