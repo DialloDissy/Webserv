@@ -30,28 +30,29 @@ class Response
         Response(ClientState& client_state, const Request& request, const ServerConf::List& confs);
         ~Response();
 
-        bool respond(struct epoll_event ev, int epoll_fd);
+        struct MimeType {
+            const char* extension;
+            const char* mime;
+        };
+
+        bool respond(int epoll_fd);
+
+        // Getters
+        std::string getMessageBody(){return message_body_;}
+
+        // Setters
 
         bool    addHeaderField(std::string field_name, const std::string& value);
         void    setMessageBody(std::string &message);
-        std::string getMessageBody(){return message_body_;}
-        void setCgiMsgStatus(std::string &message_status){cgi_msg_status = message_status;}
-    struct MimeType {
-        const char* extension;
-        const char* mime;
-    };
+        void    setCgiMsgStatus(std::string &message_status){cgi_msg_status = message_status;}
+
 
     private:
         Response(const Response &other);
         Response& operator=(const Response & rhs);
         
         typedef std::map<std::string, std::string>  HeaderValueMap;
-        // typedef enum {
-        //     OTHER_TYPE_,
-        //     REGULAR_FILE_TYPE_,
-        //     DIR_TYPE_,
-        //     NB_RESSOURCE_TYPE_
-        // }   ResourceType;
+
         typedef enum {
             PARSE_STRICT_ = 1,
             PARSE_LENIENT_ = 0,
@@ -138,10 +139,8 @@ class Response
         std::string getReasonPhrase(int response_status_);
         std::string generateErrorPage_();
         void    updateResponseQueue_();
-        void    sendResponse_(struct epoll_event ev, int epoll_fd);
+        void    sendResponse_(int epoll_fd);
 
-        
-        
         static const char*                  GET_;
         static const char*                  POST_;
         static const char*                  DELETE_;
@@ -150,6 +149,7 @@ class Response
         static const MimeType               MIMES_TYPES_[];
         static const time_t                 TIMEOUT_SECONDS_;
 
+        static const size_t BUFFER_SIZE_ = 8192; // 8KB
     };
 
 #endif

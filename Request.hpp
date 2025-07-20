@@ -53,6 +53,10 @@ class Request
             DONE_,
         };
         
+        bool parse(uint32_t event_mask);
+
+        // Getters
+
         bool    getHeaderField(const std::string& field_name, std::string& field_value) const {return (header_fields_.count(field_name) ? field_value = header_fields_.at(field_name), true : false); }
         const std::map<std::string,std::string>&   getHeaderFieldMap() const { return header_fields_; };
         const std::string& getMessageBody() const { return message_body_; }
@@ -61,11 +65,9 @@ class Request
         const std::string& getPath() const { return path_; }
         const std::string& getHost() const { return host_; }
         const std::string& getQuery() const { return query_; }
-        
-        bool parse(struct epoll_event ev);
-
         int    getParseStatus() const { return parse_status_; }
         
+        // Public constants
         
         static const char*  TRANSFER_ENCODING_FIELDNAME;
         static const char*  HOST_FIELDNAME;
@@ -131,7 +133,7 @@ class Request
 
         void    reset_();
        
-        static const size_t BUFFER_SIZE_ = 4096;
+        static const size_t BUFFER_SIZE_ = 4096; // 4KB
 
         static const std::string array_header_fields_[];
         
@@ -144,5 +146,4 @@ class Request
         static const char*  CHUNKED_;
 };
     
-    #endif
-    
+#endif

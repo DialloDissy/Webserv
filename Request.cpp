@@ -669,7 +669,7 @@ int Request::getBodyByContentLength_()
     return  parse_status_ = DONE_;
 }
 
-bool Request::parse(struct epoll_event ev)
+bool Request::parse(uint32_t event_mask)
 {
     if (parse_status_ == DONE_) {
         parse_status_ = REQUEST_LINE_;
@@ -677,10 +677,9 @@ bool Request::parse(struct epoll_event ev)
     char buff[BUFFER_SIZE_];
     memset(buff, '\0', BUFFER_SIZE_);
     Logger::log(LOG_DEBUG) << "Request::parse() called";
-    if (!(ev.events & EPOLLIN)) {
+    if (!(event_mask & EPOLLIN)) {
         return false;
     }
-    // (void)ev;
     ssize_t bytes_read = ::read(client_state_.socket_fd, buff,  BUFFER_SIZE_);
     Logger::log(LOG_TRACE) << "bytes read: " << bytes_read;
     if (bytes_read == 0) {

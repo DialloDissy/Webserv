@@ -163,11 +163,12 @@ void    Server::run()
 
             }
             else {
+                uint32_t event_mask = events[n].events;
                 // Handle the request (persistant connection)
                 // clients_.at(event_fd)->parseRequest(events[n]);
                 // clients_.at(event_fd)->respondRequest(events[n], epollfd_);
 
-                clients_.at(event_fd)->handleRequest(events[n], epollfd_);
+                clients_.at(event_fd)->handleRequest(event_mask, epollfd_);
 
                 if (!clients_.at(event_fd)->connectionAlive()) {
                     clients_.remove(event_fd);

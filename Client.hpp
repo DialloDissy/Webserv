@@ -29,10 +29,10 @@ class Client
         ~Client();
         
         bool connectionAlive() const;
-        void parseRequest(struct epoll_event ev); 
-        void respondRequest(struct epoll_event ev, int epoll_fd);
+        void parseRequest(uint32_t event_mask); 
+        void respondRequest(int epoll_fd);
 
-        void    handleRequest(struct epoll_event ev, int epoll_fd );
+        void    handleRequest(uint32_t event_mask, int epoll_fd);
 
         const time_t&  getLastActivity() const { return state_.last_activity; }
 

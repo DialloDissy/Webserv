@@ -453,24 +453,16 @@ void    Response::updateResponseQueue_()
 }
 
 // TODO - ERROR MANAGEMENT
-void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
+void    Response::sendResponse_(int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
-    static const size_t WBUFFER_SIZE = 100;
-    (void)epoll_ev;
-    // (void)epoll_fd;
-    
-    // if (responses_.empty() && !(epoll_ev.events & EPOLLOUT)) {
-    //     return ;
-    // }
+
     if (responses_.empty()) {
         Logger::log(LOG_TRACE) << "Response::sendResponse_() : skiped";
         return ;
     }
     std::string& buffer = responses_.front();
-    size_t  size = std::min(WBUFFER_SIZE, buffer.size());
-    // size_t  size = 100; (void)WBUFFER_SIZE;
-    ssize_t bytes_written = ::write(client_state_.socket_fd, buffer.c_str(), size);
+    ssize_t bytes_written = ::write(client_state_.socket_fd, buffer.c_str(), BUFFER_SIZE_);
     if (bytes_written > 0) {
         Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
         buffer.erase(0, bytes_written);
@@ -508,7 +500,7 @@ void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
     Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
 }
 
-bool  Response::respond(struct epoll_event ev, int epoll_fd)
+bool  Response::respond(int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::respond() called";
 
@@ -527,7 +519,7 @@ bool  Response::respond(struct epoll_event ev, int epoll_fd)
     fillHeaderField_();
     responseGeneration_();
     updateResponseQueue_();
-    sendResponse_(ev, epoll_fd);
+    sendResponse_(epoll_fd);
     
     return false;
 }
