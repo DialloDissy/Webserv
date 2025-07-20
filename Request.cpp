@@ -408,6 +408,8 @@ bool Request::parseRequestLine_()
 
 int Request::parseBody_()
 {
+    Logger::log(LOG_TRACE) << "Content-length header field: " << (header_fields_.count(CONTENT_LENGTH_FIELDNAME) ? "yes" : "no");
+    Logger::log(LOG_TRACE) << "Transfer-Encoding header field: " << (header_fields_.count(TRANSFER_ENCODING_FIELDNAME) ? "yes" : "no");
 	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
         && header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
 		return ERROR_;
@@ -437,12 +439,14 @@ bool    Request::parseBodyChunkReadSize_(int& status)
     getline(iss, token, ';'); // we don't check grammar after the ; since we ignore after it
     if (!std::isalnum(token[0])) {
         // respond 400 Bad Request
+        Logger::log(LOG_WARN) << "Non alpha numerical char in chunk-size line: '" << line << "'";
         return status = ERROR_, false;
     }
         // std::cout << token << std::endl;
     // parse hex; reject on error
     if (!extractHex(token, chunk_size_)) {
         // respond 400 Bad Request
+        Logger::log(LOG_WARN) << "chunk-size line can't be parsed as hex value: '" << line << "'";
         return status = ERROR_, false;
 
     }
@@ -462,12 +466,14 @@ bool    Request::parseBodyChunkData_(int& status)
     
     // extract data
     if (message_body_.length() + chunk_size_ > ServerConf::MAX_BODY_SIZE) {
+        Logger::log(LOG_WARN) << "Payload too large: message_body_ length would exceed MAX_BODY_SIZE";
         // respond  413 Payload Too Large
         return status = ERROR_, false;
     }
     std::string data_chunk = buffer_.substr(0, chunk_size_);
     if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
         // respond 400 Bad Request
+        Logger::log(LOG_WARN) << "Expected CRLF after chunk data but not found";
         return status = ERROR_, false;
     }
 
@@ -575,7 +581,8 @@ bool    Request::parseBodyChunkFinalRoutine_(int& status) {
     //─── STEP 4: Finalize ──────────────────────────────────
     // set Content-Length and clean up TE/Trailer headers
     header_fields_[CONTENT_LENGTH_FIELDNAME] =  nbrToStr(message_body_.length());
-    header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
+    header_fields_.erase(TRANSFER_ENCODING_FIELDNAME);
+    // header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
     // We could check message body integrety by checking if header field listed in Trailer are present
     header_fields_.erase(TRAILER_FIELDNAME);
 
@@ -595,6 +602,7 @@ bool Request::parseTransferEncoding_(int& status) {
         if (token != CHUNKED_) {
             // unsupported transfer-coding
             // respond(501, "Not Implemented");
+            Logger::log(LOG_WARN) << "Unsuported transfer-encoding '" << token << "'";
             return status = ERROR_, false;
         }
 
@@ -602,6 +610,7 @@ bool Request::parseTransferEncoding_(int& status) {
         // If they ever specify chunked more than once, that's a 400
         if (count > 1) {
             // respond(400, "Bad Request");
+            Logger::log(LOG_WARN) << "chunked transfer-encoding can only be applied once";
             return status = ERROR_, false;
         }
     }
@@ -610,6 +619,7 @@ bool Request::parseTransferEncoding_(int& status) {
     if (count == 0) {
         // TE header present but no chunked coding → 400
         // respond(400, "Bad Request");
+        Logger::log(LOG_WARN) << "No chunked transfer-encoding";
         return status = ERROR_, false;
     }
 
@@ -619,6 +629,7 @@ bool Request::parseTransferEncoding_(int& status) {
 
 int Request::getBodyByTransferEncoding_()
 {
+    Logger::log(LOG_TRACE) << "getBodyByTransferEncoding() called";
     static bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
         &Request::parseTransferEncoding_,
         &Request::parseBodyChunkReadSize_,
@@ -742,6 +753,15 @@ bool Request::parse(struct epoll_event ev)
     //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
     //     a++;
     // }
+
+    //    std::cout << std::endl;
+        std::map<std::string,std::string>::iterator it;
+        int a = 0;
+        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        {
+            Logger::log(LOG_TRACE) << "num : "<<a<<" "<< it->first << ": " << it->second;
+            a++;
+        }
     
     if (parse_status_ == BODY_) {
         std::cout<< "body"<<std::endl;  
@@ -774,14 +794,6 @@ bool Request::parse(struct epoll_event ev)
             printf("\\x%02X", c);
         }
     }
-    std::cout << std::endl;
-        std::map<std::string,std::string>::iterator it;
-        int a = 0;
-        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-        {
-            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-            a++;
-        }
     
     if (parse_status_ == DONE_) {
         Logger::log(LOG_TRACE) << "parsing done !";

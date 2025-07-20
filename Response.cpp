@@ -502,10 +502,6 @@ void    Response::sendResponse_(struct epoll_event epoll_ev, int epoll_fd)
         Logger::log(LOG_TRACE) << "Buffer consumed completely.";
     }
     Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
-    if (responses_.empty() && !client_state_.connection_alive) {
-        Logger::log(LOG_INFO) << "Connection on socket " << client_state_.socket_fd << " is closed.";
-    }
-
 }
 
 bool  Response::respond(struct epoll_event ev, int epoll_fd)
