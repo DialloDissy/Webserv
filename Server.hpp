@@ -35,13 +35,12 @@ class Server
         Server(const Server &other);
         Server& operator=(const Server & rhs);
        
-        std::set<int> web_sockets_;
-        int epollfd_;
-        const ServerConf::List &confs_;
-        ClientManager   clients_;
+        std::set<int>           web_sockets_;
+        int                     epollfd_;
+        const ServerConf::List  &confs_;
+        ClientManager           clients_;
         
         bool    init_();
-        int assingNametoSocket_(int listen_sock, std::string addrip, unsigned int  port);
 
         static const size_t EPOLL_MAX_EVENT_;
        

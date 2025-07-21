@@ -14,7 +14,7 @@ static bool loadConfig(CommandParser &parser, ServerConf::List &confs){
 
     std::ifstream   ifs(parser.getConfigPath().c_str());
     if (!ifs.is_open()) {
-        std::cerr << "Erreur: impossible d'ouvrir le fichier " << parser.getConfigPath() << "\n";
+        std::cerr << "Webserv: impossible d'ouvrir le fichier " << parser.getConfigPath() << "\n";
         return false;
     }
     try
@@ -39,32 +39,30 @@ static bool loadConfig(CommandParser &parser, ServerConf::List &confs){
     return(true);
 }
 
-
 int main(int ac, char **av)
 {
-    // COMMAND PARSER TEST
     CommandParser parser;
-
     if (!parser.parse(ac, av)) {
         return 1;
     }
+
     Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
     
     ServerConf::List confs;
-
-    if(!loadConfig(parser,confs))
+    if(!loadConfig(parser,confs)) {
+        Logger::shutdown();
         return(1);
+    }
 
     try  {
         Server  webserv(confs);
         webserv.run();
     } catch(const std::exception& e) {
-        std::cerr << e.what() << '\n';
+        std::cerr << "Webserv: " << e.what() << std::endl;
         Logger::shutdown();
         return 1;
     }
     
-
     Logger::shutdown();
     return (0);
 }

@@ -8,15 +8,11 @@ ClientManager::ClientManager(const ServerConf::List& confs): confs_(confs)
 
 ClientManager::~ClientManager()
 {
-    if (clients_list_.empty()) {
-        return ;
-    }
-
     for (ClientMap::iterator it = clients_list_.begin(); it != clients_list_.end(); ++it) {
         delete it->second;
+        close(it->first);
     }
 }
-
 
 void    ClientManager::add(int socket_fd) {
     clients_list_[socket_fd] = new Client(socket_fd, confs_);

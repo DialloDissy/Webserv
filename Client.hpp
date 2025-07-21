@@ -6,7 +6,7 @@
 /*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/06/03 14:16:42 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/19 05:00:50 by sbandaog         ###   ########.fr       */
+/*   Updated: 2025/07/21 07:49:57 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -42,7 +42,7 @@ class Client
         Client(const Client &other);
         Client& operator=(const Client & rhs);
 
-        ClientState       state_;
+        ClientState state_;
         Request     request_;
         Response    response_;
        

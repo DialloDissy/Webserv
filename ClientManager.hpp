@@ -17,7 +17,6 @@ class ClientManager
         Client* at(int socket_fd);
         void    closeOnTimeout();
         
-        
     private:
         typedef std::map<int, Client*> ClientMap;
 
@@ -25,8 +24,8 @@ class ClientManager
         ClientManager(const ClientManager&other);
         Client& operator=(const Client & rhs);
 
-        const ServerConf::List&   confs_;
-        ClientMap   clients_list_;
+        const ServerConf::List& confs_;
+        ClientMap               clients_list_;
        
 };
 

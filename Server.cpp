@@ -6,10 +6,11 @@ const size_t Server::EPOLL_MAX_EVENT_ = 100;
 
 Server::Server(const ServerConf::List& confs):
     confs_(confs),
-    clients_(confs)
+    clients_(confs),
+    epollfd_(-1)
 {
     if (!init_())
-        throw::std::runtime_error("Fatal internal error");
+        throw::std::runtime_error("Fatal error during server initialization");
 
 }
 
@@ -35,25 +36,22 @@ static int initSocket()
     return (listen_sock);
 }
 
-int Server::assingNametoSocket_(int listen_sock, std::string addrip, unsigned int  port){
+static int assingNametoSocket(int listen_sock, std::string addrip, unsigned int  port){
 
 
     struct sockaddr_in server;
     bzero(&server, sizeof(sockaddr)); // Clear structure
     server.sin_family = AF_INET;
     
-    
     if (inet_pton(AF_INET, addrip.c_str(), &server.sin_addr) <= 0) {
         Logger::log(LOG_ERROR) <<  "Invalid address or address not supported";
         return -1;
     }
     server.sin_port = htons(port);
-;
 
     if (bind(listen_sock, (struct sockaddr *)&server, sizeof(server)) == -1)
     {
-        Logger::log(LOG_ERROR) << "Error bind";
-        perror("bind");
+        Logger::log(LOG_ERROR) << "bind: " << strerror(errno);
         return -1;
     }
     return 0;
@@ -61,7 +59,15 @@ int Server::assingNametoSocket_(int listen_sock, std::string addrip, unsigned in
 
 
 
-Server::~Server(){};
+Server::~Server(){
+    for (std::set<int>::iterator it = web_sockets_.begin(); it != web_sockets_.end(); ++it) {
+        close(*it);
+    }
+    if (epollfd_ != -1) {
+        close(epollfd_);
+    }
+    Logger::log(LOG_INFO) << "Server resources cleaned up";
+}
 
 bool    Server::init_()
 {
@@ -98,8 +104,8 @@ bool    Server::init_()
             
             Logger::log(LOG_DEBUG) << "ip: " << ip_addr << ", port: " << port;
             // Assigning a name to a socket
-            if (assingNametoSocket_(listen_socket, ip_addr, port) != 0)
-            return false;
+            if (assingNametoSocket(listen_socket, ip_addr, port) != 0)
+                return false;
             
             // Start listening
             if (listen(listen_socket, 128) == -1) {
@@ -130,8 +136,8 @@ void    Server::run()
     {
         clients_.closeOnTimeout();
 
-        // Polling events for 1 ms
-        int nfds = epoll_wait(epollfd_, events, EPOLL_MAX_EVENT_, 1);
+        // Polling events for 100 ms
+        int nfds = epoll_wait(epollfd_, events, EPOLL_MAX_EVENT_, 100);
         if (nfds == -1) {
             perror("epoll_wait");
             continue ;
