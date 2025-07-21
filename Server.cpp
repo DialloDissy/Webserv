@@ -1,20 +1,20 @@
 #include "Server.hpp"
+#include <csignal>
 
+volatile sig_atomic_t   g_shutdown_requested;
 
 const size_t Server::TIMEOUT = 20; //seconds
 const size_t Server::EPOLL_MAX_EVENT_ = 100;
 
 Server::Server(const ServerConf::List& confs):
     confs_(confs),
-    clients_(confs),
-    epollfd_(-1)
+    epollfd_(-1),
+    clients_(confs)
 {
     if (!init_())
         throw::std::runtime_error("Fatal error during server initialization");
 
 }
-
-
 
 static int initSocket()
 {
@@ -57,7 +57,16 @@ static int assingNametoSocket(int listen_sock, std::string addrip, unsigned int 
     return 0;
 }
 
+static void    signalHandler(int sig) {
+    (void)sig;
+    g_shutdown_requested = 1;
+}
 
+void    Server::setupSignalHandlers_() {
+    signal(SIGINT, signalHandler);
+    signal(SIGTERM, signalHandler);
+    signal(SIGPIPE, SIG_IGN);
+}
 
 Server::~Server(){
     for (std::set<int>::iterator it = web_sockets_.begin(); it != web_sockets_.end(); ++it) {
@@ -132,19 +141,21 @@ void    Server::run()
     struct epoll_event events[EPOLL_MAX_EVENT_];
 
     Logger::log(LOG_INFO) << "Webserv is running...";
-    while (true)
+    setupSignalHandlers_();
+
+    while (!g_shutdown_requested)
     {
         clients_.closeOnTimeout();
 
         // Polling events for 100 ms
         int nfds = epoll_wait(epollfd_, events, EPOLL_MAX_EVENT_, 100);
         if (nfds == -1) {
-            perror("epoll_wait");
+            Logger::log(LOG_WARN) << "epoll_wait: " << strerror(errno);
             continue ;
         }
 
         // Handle all new events
-        for (int n = 0; n < nfds; ++n) {
+        for (int n = 0; n < nfds && !g_shutdown_requested; ++n) {
             int event_fd = events[n].data.fd;
             if (web_sockets_.count(event_fd)) {
                 // Accept a new connection
@@ -176,5 +187,6 @@ void    Server::run()
             }
         }
     }
+    Logger::log(LOG_INFO) << "Shutdown signal received, cleaning up...";
 
 }
