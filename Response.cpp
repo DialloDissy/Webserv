@@ -77,6 +77,7 @@ Response::Response(ClientState& client_state, const Request& request, const Serv
     client_state_(client_state),
     status_code_(client_state_.status_code),
     request_(request),
+    port_(0),
     server_index_(0),
     confs_(confs),
     location_(0),
@@ -397,8 +398,10 @@ void Response::responseGeneration_()
     header_fields_["Server"] = "Webserv";
     if(isErrorStatus(status_code_)) {
         message_body_ = generateErrorPage_();
+        std::ostringstream oss;
+        oss << message_body_.size();
+        header_fields_["Content-Length"] = oss.str();
         header_fields_["Content-Type"] = "text/html";
-        header_fields_["Content-Length"] = message_body_;
     }
     std::map<std::string, std::string>::iterator it;    
     for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
@@ -477,7 +480,7 @@ void    Response::sendResponse_(int epoll_fd) {
     }
     else {
         client_state_.connection_alive = false;
-        Logger::log(LOG_ERROR) << "Unusual event happened on the socket. Closing connection for safety";
+        Logger::log(LOG_WARN) << "Unusual event happened on the socket. Closing connection for safety";
         return ;
     }
     if (!buffer.empty()) {
@@ -537,17 +540,21 @@ void    Response::routing_()
     Logger::log(LOG_TRACE) << "routing...";
    
     struct sockaddr_in addr;
-    socklen_t addr_len = sizeof(addr);
-    if (getsockname(client_state_.socket_fd, (struct sockaddr*)&addr, &addr_len) == -1) {
-        std::cerr << "getsockname failed" << std::endl;
-        status_code_ = 500;
-        return;
+    if (ip_address_.empty()) {
+
+        socklen_t addr_len = sizeof(addr);
+        if (getsockname(client_state_.socket_fd, (struct sockaddr*)&addr, &addr_len) == -1) {
+            std::cerr << "getsockname failed" << std::endl;
+            status_code_ = 500;
+            return;
+        }
+        char ip_str[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(addr.sin_addr), ip_str, INET_ADDRSTRLEN);
+        ip_address_ = ip_str;
     }
-    char ip_str[INET_ADDRSTRLEN];
-    inet_ntop(AF_INET, &(addr.sin_addr), ip_str, INET_ADDRSTRLEN);
-    
-    port_ = ntohs(addr.sin_port);
-    ip_address_ = ip_str;
+    if (!port_) {
+        port_ = ntohs(addr.sin_port);
+    }    
 
     method_ = request_.getMethod();
     host_ = request_.getHost();
