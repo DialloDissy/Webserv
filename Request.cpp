@@ -795,7 +795,6 @@ bool Request::parse(uint32_t event_mask)
     
     if (parse_status_ == DONE_) {
         Logger::log(LOG_TRACE) << "parsing done !";
-        client_state_.last_activity = std::time(0);
         return false;
     }
     return true;

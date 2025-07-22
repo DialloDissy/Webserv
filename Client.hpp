@@ -34,7 +34,7 @@ class Client
 
         void    handleRequest(uint32_t event_mask, int epoll_fd);
 
-        const time_t&  getLastActivity() const { return state_.last_activity; }
+        const time_t&  getStartTime() const { return start_time_; }
 
   
     private:
@@ -43,6 +43,7 @@ class Client
         Client& operator=(const Client & rhs);
 
         ClientState state_;
+        time_t      start_time_;
         Request     request_;
         Response    response_;
        

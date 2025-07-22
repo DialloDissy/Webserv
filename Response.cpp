@@ -469,7 +469,6 @@ void    Response::sendResponse_(int epoll_fd) {
     if (bytes_written > 0) {
         Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
         buffer.erase(0, bytes_written);
-        client_state_.last_activity = std::time(0);
 
         status_code_ = 0;
         if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN | EPOLLOUT)) {

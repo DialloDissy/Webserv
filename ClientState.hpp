@@ -8,7 +8,6 @@ struct ClientState {
     bool            connection_alive;
     HttpStatusCode  status_code;
     int             socket_fd;
-    time_t          last_activity;
 };
 
 #endif // CLIENT_STATE_HPP

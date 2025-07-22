@@ -32,7 +32,7 @@ Client* ClientManager::at(int socket_fd) {
 void    ClientManager::closeOnTimeout() {
     for (ClientMap::iterator it = clients_list_.begin(); it != clients_list_.end(); )
     {
-        if (std::difftime(std::time(0), it->second->getLastActivity()) > Server::TIMEOUT)
+        if (std::difftime(std::time(0), it->second->getStartTime()) > Server::TIMEOUT)
         {
             Logger::log(LOG_INFO) << it->first << " connection timeout.";
             remove((it++)->first);

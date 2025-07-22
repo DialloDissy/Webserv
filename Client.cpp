@@ -3,13 +3,13 @@
 
 Client::Client(int socket_fd, const ServerConf::List& confs):
     state_(),
+    start_time_(std::time(0)),
     request_(state_),
     response_(state_, request_, confs)
 {
     state_.connection_alive = true;
     state_.socket_fd = socket_fd;
     state_.status_code = 0;
-    state_.last_activity = std::time(0);
 }
 
 Client::~Client() {
