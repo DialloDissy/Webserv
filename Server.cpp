@@ -3,7 +3,7 @@
 
 volatile sig_atomic_t   g_shutdown_requested;
 
-const size_t Server::TIMEOUT = 20; //seconds
+const size_t Server::TIMEOUT = 120; //seconds
 const size_t Server::EPOLL_MAX_EVENT_ = 100;
 
 Server::Server(const ServerConf::List& confs):
