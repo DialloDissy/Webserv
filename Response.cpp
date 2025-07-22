@@ -603,12 +603,10 @@ void    Response::routing_()
         }
     }
 
-    std::cout << "Server blocs indexes: ";
+     Logger::log(LOG_TRACE) << "Server blocs indexes: ";
     for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
-        std::cout << server_blocks_indexes[i] << ", ";
+         Logger::log(LOG_TRACE) << server_blocks_indexes[i] << ", ";
     }
-    std::cout << std::endl;
-
     //     - If there is a unique match: apply the **`server_name` resolution algorithm** to get the server block
     
     //     - if there is multiple matches: same as before
@@ -626,7 +624,7 @@ void    Response::routing_()
     }
 
     // - Load the selected server block
-    std::cout << "server index: " << server_index_ << std::endl;
+     Logger::log(LOG_TRACE) << "server index: " << server_index_;
 
 
 // - Search for the `location` pointed by the `request-target`
@@ -655,21 +653,21 @@ void    Response::routing_()
     }
 
     if (location_) {
-        std::cout << "Selected location:" << std::endl;
-        std::cout << "  route: " << location_route_ << std::endl;
+         Logger::log(LOG_TRACE) << "Selected location:";
+        Logger::log(LOG_TRACE) << "  route: " << location_route_;
         // Display all Location directives except cgi
-        std::cout << "  Location config:" << std::endl;
-        std::cout << "    root: " << location_->root << std::endl;
-        std::cout << "    index: " << location_->index << std::endl;
-        std::cout << "    autoindex: " << location_->autoindex << std::endl;
-        std::cout << "    allowed_methods: " << location_->allowed_methods << std::endl;
-        std::cout << "    redir: " << location_->redir << std::endl;
-        std::cout << "    upload: " << location_->upload << std::endl;
+        Logger::log(LOG_TRACE) << "  Location config:";
+        Logger::log(LOG_TRACE) << "    root: " << location_->root;
+        Logger::log(LOG_TRACE) << "    index: " << location_->index;
+        Logger::log(LOG_TRACE) << "    autoindex: " << location_->autoindex;
+        Logger::log(LOG_TRACE) << "    allowed_methods: " << location_->allowed_methods;
+        Logger::log(LOG_TRACE) << "    redir: " << location_->redir;
+        Logger::log(LOG_TRACE) << "    upload: " << location_->upload;
 
         // Display cgi map
-        std::cout << "    cgi config:" << std::endl;
+         Logger::log(LOG_TRACE) << "    cgi config:" ;
         for (std::map<std::string, std::string>::const_iterator it = location_->cgi.begin(); it != location_->cgi.end(); ++it) {
-            std::cout << "      " << it->first << ": " << it->second << std::endl;
+            Logger::log(LOG_TRACE) << "      " << it->first << ": " << it->second;
         }
     }
     

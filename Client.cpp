@@ -19,7 +19,7 @@ void    Client::parseRequest(uint32_t event_mask)
 {
     Logger::log(LOG_DEBUG) << "Client::parseRequest() called";
     request_.parse(event_mask);
-    std::cout << "nEW message" << std::endl;
+    Logger::log(LOG_TRACE) << "nEW message";
     if (state_.status_code) {
         Logger::log(LOG_WARN) << "HTTP request parsing: error " << state_.status_code;
     }

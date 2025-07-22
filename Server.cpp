@@ -189,7 +189,7 @@ void    Server::run()
                 // clients_.at(event_fd)->respondRequest(events[n], epollfd_);
                 try{
                     clients_.at(event_fd)->handleRequest(event_mask, epollfd_);
-                    std::cout << "New connection" << std::endl;
+                     Logger::log(LOG_TRACE)  << "New connection";
                 }
                 catch (std::bad_alloc &e)
                 {

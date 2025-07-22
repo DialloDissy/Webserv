@@ -202,22 +202,22 @@ bool HandlerCgi::parseTypeCgi_(std::string &line)
 bool HandlerCgi::parseHeaderCgi(std::string &line)
 {
     size_t split = line.find(':');
-    std::cout<<"line = "<<line<<std::endl;
+    Logger::log(LOG_TRACE) <<"line = "<<line;
     if (split == std::string::npos || split == 0 || split == line.size() - 1)
     {
-        std::cout<<"je suis laaaa---"<<std::endl;
+         Logger::log(LOG_TRACE)<<"je suis laaaa---";
         
         return false;
     } 
     std::string key = line.substr(0, split);
     key.erase(0, key.find_first_not_of(" \t"));
     key.erase(key.find_last_not_of(" \t") + 1); 
-    std::cout<<"key = "<<key<<std::endl;
+     Logger::log(LOG_TRACE) <<"key = "<<key;
 
     std::string value = line.substr(split + 1);
     value.erase(0, value.find_first_not_of(" \t"));
     value.erase(value.find_last_not_of(" \t") + 1);
-    std::cout<<"value = "<<value<<std::endl;
+    Logger::log(LOG_TRACE)<<"value = "<<value;
 
 
     if (key.empty())
@@ -260,7 +260,7 @@ void HandlerCgi::parseStdoutCgi_()
             }
         }
         if (caseInsensitiveEquality(key, "Content-Type")){
-            std::cout<<"je suis laaaa-- danc content type-"<<std::endl;
+             Logger::log(LOG_TRACE) << "je suis laaaa-- danc content type-";
                      
             if(!parseTypeCgi_(line)){
                 status_code_ = 500;
@@ -306,7 +306,7 @@ void HandlerCgi::checkTypeResponse(bool &status)
         status_code_ = 200;}
     if(local_redir_response_)
     {
-        std::cout<<"je suis la--- local redir "<<std::endl;
+         Logger::log(LOG_TRACE) <<"je suis la--- local redir ";
         // if(document_response_)
         //     status_code_ = 500;
         // if(status)

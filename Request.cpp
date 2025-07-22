@@ -14,6 +14,7 @@
 #include "Client.hpp"
 #include "Logger.hpp"
 #include "utils.hpp"
+#include <iomanip>
 
 const size_t Request::BUFFER_SIZE_ = 4096; // 4KB
 
@@ -690,8 +691,8 @@ int Request::getBodyByContentLength_()
         }
     }
     buffer_length = buffer_.size();
-    std::cout<<"buffer length :"<<buffer_length<<std::endl;
-    std::cout<<"content length :"<<byte_needed_<<std::endl;
+     Logger::log(LOG_TRACE) <<"buffer length :"<<buffer_length;
+     Logger::log(LOG_TRACE) <<"content length :"<<byte_needed_;
     if(buffer_length < byte_needed_)
     {
         message_body_ += buffer_.substr(0,buffer_length);
@@ -700,8 +701,8 @@ int Request::getBodyByContentLength_()
         
         return(1);
     }
-    std::cout<<"buffer length :"<<buffer_length<<std::endl;
-    std::cout<<"content length :"<<byte_needed_<<std::endl;
+     Logger::log(LOG_TRACE)  <<"buffer length :"<<buffer_length;
+     Logger::log(LOG_TRACE) <<"content length :"<<byte_needed_;
     message_body_ += buffer_.substr(0,byte_needed_);
     buffer_ = buffer_.erase(0,byte_needed_);
     return  parse_status_ = DONE_;
@@ -798,7 +799,7 @@ bool Request::parse(uint32_t event_mask)
         }
     
     if (parse_status_ == BODY_) {
-        std::cout<< "body"<<std::endl;  
+         Logger::log(LOG_TRACE) << "body";  
         if(parseBody_() == ERROR_)
         {
             std::cerr << "Error parsing body" << std::endl;
@@ -814,16 +815,18 @@ bool Request::parse(uint32_t event_mask)
         
     Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
 
-    std::cout<<"----------BUFFER-------------"<<std::endl;
-    std::cout<<buffer_<<std::endl;
+    Logger::log(LOG_TRACE) <<"----------BUFFER-------------";
+    Logger::log(LOG_TRACE) <<buffer_;
         
-    std::cout << "message body: ";
+    Logger::log(LOG_TRACE)  << "message body: ";
     for (size_t i = 0; i < message_body_.size(); ++i) {
         unsigned char c = static_cast<unsigned char>(message_body_[i]);
         if (isprint(c)) {
-            std::cout << message_body_[i];
+             Logger::log(LOG_TRACE) << message_body_[i];
         } else {
-            printf("\\x%02X", c);
+            std::ostringstream hex_stream;
+            hex_stream << "\\x" << std::uppercase << std::setfill('0') << std::setw(2) << std::hex << static_cast<int>(c);
+            Logger::log(LOG_TRACE) << hex_stream.str();
         }
     }
     
