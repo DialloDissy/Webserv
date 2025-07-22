@@ -318,7 +318,8 @@ void Response::fillHeaderField_()
         std::istringstream iss(connection);
         std::string value;
         header_fields_["Connection"] = "keep-alive";
-        while (iss >> value) {
+        while (getline(iss, value, ',')) {
+            trim(value, OWS_);
             if (caseInsensitiveEquality(value, "close")) {
                 header_fields_["Connection"] = "close";
                 client_state_.connection_alive = false;
@@ -1037,7 +1038,7 @@ bool    Response::parseContentType_(HeaderValueMap&  content_type, const std::st
     content_type["type"] = token;
 
     getline(iss, token, ';');
-    token = trim(token, OWS_);
+    token = gettrim(token, OWS_);
     if (!isTCharString(token)) {
         Logger::log(LOG_WARN) << "Non token char inside 'subtype'";
         return false;
@@ -1054,7 +1055,7 @@ bool    Response::parseContentDisposition_(HeaderValueMap&  content_disposition,
     iss >> std::ws;
     std::string token;
     getline(iss, token, ';');
-    token = trim(token, OWS_);
+    token = gettrim(token, OWS_);
     if (!isTCharString(token)) {
         Logger::log(LOG_WARN) << "Non token char inside 'disposition-type'";
         return false;
@@ -1080,7 +1081,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
             return false;
         }
         if (parse_strictness == PARSE_LENIENT_) {
-            param_key = trim(param_key, OWS_);
+            param_key = gettrim(param_key, OWS_);
         }
         if (!isTCharString(param_key)) {
             Logger::log(LOG_WARN) << "Non token char inside 'param_key'";
@@ -1095,7 +1096,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
             Logger::log(LOG_WARN) << "Invalid 'param_valid': leading spaces or empty";
             return false;
         }
-        param_value = trim(param_value, OWS_);
+        param_value = gettrim(param_value, OWS_);
         if (param_value[0] == '\"') {
             if (!evaluateQuotedString(param_value)) {
                 Logger::log(LOG_WARN) << "Invalid quoted string";

@@ -26,16 +26,37 @@ bool isValidURI(const std::string& uri) {
     return true;
 }
 
-std::string trim(const std::string& s, const char* charset) {
+std::string gettrim(const std::string& s, const char* charset) {
     std::string::size_type start = s.find_first_not_of(charset);
     std::string::size_type end = s.find_last_not_of(charset);
     return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
 }
 
-std::string trim(const std::string& s, const std::string& charset) {
+std::string gettrim(const std::string& s, const std::string& charset) {
     std::string::size_type start = s.find_first_not_of(charset);
     std::string::size_type end = s.find_last_not_of(charset);
     return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
+}
+
+// In-place trim functions
+void trim(std::string& s, const char* charset) {
+    std::string::size_type start = s.find_first_not_of(charset);
+    std::string::size_type end = s.find_last_not_of(charset);
+    if (start == std::string::npos) {
+        s.clear();
+    } else {
+        s = s.substr(start, end - start + 1);
+    }
+}
+
+void trim(std::string& s, const std::string& charset) {
+    std::string::size_type start = s.find_first_not_of(charset);
+    std::string::size_type end = s.find_last_not_of(charset);
+    if (start == std::string::npos) {
+        s.clear();
+    } else {
+        s = s.substr(start, end - start + 1);
+    }
 }
 
 std::string getLowerStr(const std::string& s)

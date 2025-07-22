@@ -208,7 +208,7 @@ bool Request::parseHeaderFields_()
         else
         {
             if (header_fields_.count(HOST_FIELDNAME) && host_.empty()) {
-                std::string value = trim(header_fields_[HOST_FIELDNAME], OWS_);
+                std::string value = gettrim(header_fields_[HOST_FIELDNAME], OWS_);
                 size_t  end_host = value.find(':');
                 host_ = value.substr(0, end_host);
             }
@@ -626,7 +626,7 @@ bool Request::parseTransferEncoding_(int& status) {
     int count = 0;
 
     while (std::getline(iss, token, ',')) {
-        token = getLowerStr(trim(token, OWS_));  // drop OWS and downcase
+        token = getLowerStr(gettrim(token, OWS_));  // drop OWS and downcase
 
         // If it's not exactly "chunked", we don't support it
         if (token != CHUNKED_) {
