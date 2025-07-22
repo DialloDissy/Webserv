@@ -272,6 +272,7 @@ static bool changeConnectionType(unsigned int status_code)
     connectionCloseStatusCodes[413] = true; // Payload Too Large
     connectionCloseStatusCodes[414] = true; // URI Too Long
     connectionCloseStatusCodes[415] = true; // Unsupported Media type
+    connectionCloseStatusCodes[431] = true; // Request Header Fields Too Large
     connectionCloseStatusCodes[500] = true; // Internal Server Error
     connectionCloseStatusCodes[501] = true; // Not Implemented
     connectionCloseStatusCodes[502] = true; // Bad Gateway
@@ -314,13 +315,16 @@ void Response::fillHeaderField_()
         header_fields_["Connection"] = "close";
     }
     else if (request_.getHeaderField("connection", connection)) {
-        connection = trim(connection, " ");
-        if (caseInsensitiveEquality(connection, "close")) {
-            header_fields_["Connection"] = "close";
-            client_state_.connection_alive = false;
+        std::istringstream iss(connection);
+        std::string value;
+        header_fields_["Connection"] = "keep-alive";
+        while (iss >> value) {
+            if (caseInsensitiveEquality(value, "close")) {
+                header_fields_["Connection"] = "close";
+                client_state_.connection_alive = false;
+                break;
+            }
         }
-        else
-            header_fields_["Connection"] = "keep-alive";
     }
     else 
          header_fields_["Connection"] = "keep-alive";
