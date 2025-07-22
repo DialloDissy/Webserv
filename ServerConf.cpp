@@ -249,7 +249,7 @@ bool ServerConf::isValidLocationDirective_(const std::string& keyword) {
 }
 
 const char* ServerConf::ParsingConfException::what() const throw() {
-    return "webserv: parsing conf error";
+    return "parsing conf error";
 }
 
 

@@ -25,6 +25,14 @@ void    ClientManager::remove(int socket_fd) {
     Logger::log(LOG_DEBUG) << "Connection on socket " << socket_fd  << " closed.";
 }
 
+void    ClientManager::clear() {
+    Logger::log(LOG_TRACE) << "clearing client list...";
+    for (ClientMap::iterator it = clients_list_.begin(); it != clients_list_.end(); ) {
+        Logger::log(LOG_TRACE) << "removing client socket #" << it->first;
+        this->remove((it++)->first);
+    }
+}
+
 Client* ClientManager::at(int socket_fd) {
     return clients_list_.at(socket_fd);
 }

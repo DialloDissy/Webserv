@@ -32,7 +32,7 @@ static bool loadConfig(CommandParser &parser, ServerConf::List &confs){
         }
     }
     catch(std::exception &e){
-        std::cerr << e.what() << std::endl;
+        std::cerr << "Webserv: " << e.what() << std::endl;
         return (false);
     }
     ifs.close();

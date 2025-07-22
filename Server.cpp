@@ -168,8 +168,17 @@ void    Server::run()
                 if (!epollAddEvent(epollfd_, client_sock, EPOLLIN)) {
                     continue;
                 }
-                clients_.add(client_sock);
-                std::cout << "New connection" << std::endl;
+                
+                try{
+                    Logger::log(LOG_DEBUG) << "New connection on socket " << client_sock;
+                    clients_.add(client_sock);
+                }
+                catch (std::bad_alloc &e)
+                {
+                    Logger::log(LOG_WARN) << "Bad alloc";
+                    clients_.clear();
+                    break;
+                }       
 
 
             }
@@ -178,8 +187,15 @@ void    Server::run()
                 // Handle the request (persistant connection)
                 // clients_.at(event_fd)->parseRequest(events[n]);
                 // clients_.at(event_fd)->respondRequest(events[n], epollfd_);
-
-                clients_.at(event_fd)->handleRequest(event_mask, epollfd_);
+                try{
+                    clients_.at(event_fd)->handleRequest(event_mask, epollfd_);
+                    std::cout << "New connection" << std::endl;
+                }
+                catch (std::bad_alloc &e)
+                {
+                    clients_.clear();
+                    break;
+                }       
 
                 if (!clients_.at(event_fd)->connectionAlive()) {
                     clients_.remove(event_fd);
