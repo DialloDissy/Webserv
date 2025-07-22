@@ -7,24 +7,15 @@
 #include "Client.hpp"
 #include "CommandParser.hpp"
 #include "Logger.hpp"
+#include "Server.hpp"
 
 
-int main(int ac, char **av, char **env)
-{
-    // COMMAND PARSER TEST
-    (void)env;
-    CommandParser parser;
-    if (!parser.parse(ac, av)) {
-        return 1;
-    }
-    Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
+static bool loadConfig(CommandParser &parser, ServerConf::List &confs){
 
-    ServerConf::List confs;
-    
     std::ifstream   ifs(parser.getConfigPath().c_str());
     if (!ifs.is_open()) {
-        std::cerr << "Erreur: impossible d'ouvrir le fichier " << parser.getConfigPath() << "\n";
-        return 1;
+        std::cerr << "Webserv: impossible d'ouvrir le fichier " << parser.getConfigPath() << "\n";
+        return false;
     }
     try
     {
@@ -37,26 +28,41 @@ int main(int ac, char **av, char **env)
         while (!ifs.eof()) {
             ServerConf server_conf(ifs);
             confs.push_back(server_conf);
-            std::cout << "-----------------------------" << std::endl;
+            Logger::log(LOG_TRACE) << "-----------------------------";
         }
     }
     catch(std::exception &e){
-        std::cerr << e.what() << std::endl;
-        return (1);
+        std::cerr << "Webserv: " << e.what() << std::endl;
+        return (false);
     }
     ifs.close();
-    int socket_fd = ::open(av[2],O_NONBLOCK , O_RDONLY );
-    if(socket_fd < 0)
-        return(false);
+    return(true);
+}
 
-    Client  client(socket_fd, confs);
-
-    while (client.connectionAlive())
-    {
-        client.parseRequest();
-        client.respondRequest();
+int main(int ac, char **av)
+{
+    CommandParser parser;
+    if (!parser.parse(ac, av)) {
+        return 1;
     }
 
+    Logger::init(parser.getLogLevel(), parser.getLogFile(), parser.isQuiet());
+    
+    ServerConf::List confs;
+    if(!loadConfig(parser,confs)) {
+        Logger::shutdown();
+        return(1);
+    }
+
+    try  {
+        Server  webserv(confs);
+        webserv.run();
+    } catch(const std::exception& e) {
+        std::cerr << "Webserv: " << e.what() << std::endl;
+        Logger::shutdown();
+        return 1;
+    }
+    
     Logger::shutdown();
     return (0);
 }

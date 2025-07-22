@@ -1,4 +1,5 @@
 #include "Response.hpp"
+#include "Client.hpp"
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -14,16 +15,18 @@
 #include <dirent.h>
 #include <time.h>
 #include <iomanip>
+#include <sys/epoll.h>
 
 const char*         Response::GET_ = "GET";
 const char*         Response::POST_ = "POST";
 const char*         Response::DELETE_ = "DELETE";
 
 const char*         Response::OWS_ = " \t";
-const char*         Response::CRLF_ = "^\n";
+const char*         Response::CRLF_ = "\r\n";
 
 const time_t        Response::TIMEOUT_SECONDS_ = 10;
 
+const size_t        Response::BUFFER_SIZE_ = 8192; // 8KB
 
 // Static MIME table
 const Response::MimeType Response::MIMES_TYPES_[] = {
@@ -70,47 +73,22 @@ const Response::MimeType Response::MIMES_TYPES_[] = {
 };
 
 
-Response::Response(Request& request, HttpStatusCode& status_code, const ServerConf::List& confs):
-    status_code_(status_code),
+Response::Response(ClientState& client_state, const Request& request, const ServerConf::List& confs):
+    client_state_(client_state),
+    status_code_(client_state_.status_code),
     request_(request),
-    method_(request_.getMethod()),
+    port_(0),
     server_index_(0),
     confs_(confs),
     location_(0),
     request_resource_type_intent_(REGULAR_FILE_TYPE_),
-    is_cgi(false)
+    is_cgi(false),
+    currently_registered_for_epollout_(false)
 { 
 }
 
-Response::~Response(){};
+Response::~Response(){}
 
-Response::Response(const Response &other)
-    : status_code_(other.status_code_),
-      request_(other.request_),
-      method_(other.method_),
-      host_(other.host_),
-      path_(other.path_),
-      query_(other.query_),
-      server_index_(other.server_index_),
-      confs_(other.confs_),
-      location_(other.location_),
-      location_route_(other.location_route_),
-      target_path_(other.target_path_),
-      header_fields_(other.header_fields_),
-      message_body_(other.message_body_),
-      request_resource_type_intent_(other.request_resource_type_intent_),
-      location_header_(other.location_header_)
-{
-}
-
-// Response &Response::operator=(const Response &rhs)
-// {
-//     if(this != &rhs)
-//     {
-
-//     }
-//     return(*this);
-// }
 
 static void normalizeFieldName(std::string& name)
 {
@@ -190,6 +168,7 @@ std::string Response::getMimeType_(std::string &path)
     mimeTypes[".css"]  = "text/css";
     mimeTypes[".js"]   = "application/javascript";
     mimeTypes[".json"] = "application/json";
+    mimeTypes[".ico"]  = "image/ico";
     mimeTypes[".jpg"]  = "image/jpeg";
     mimeTypes[".jpeg"] = "image/jpeg";
     mimeTypes[".png"]  = "image/png";
@@ -293,6 +272,7 @@ static bool changeConnectionType(unsigned int status_code)
     connectionCloseStatusCodes[413] = true; // Payload Too Large
     connectionCloseStatusCodes[414] = true; // URI Too Long
     connectionCloseStatusCodes[415] = true; // Unsupported Media type
+    connectionCloseStatusCodes[431] = true; // Request Header Fields Too Large
     connectionCloseStatusCodes[500] = true; // Internal Server Error
     connectionCloseStatusCodes[501] = true; // Not Implemented
     connectionCloseStatusCodes[502] = true; // Bad Gateway
@@ -312,24 +292,41 @@ void    Response::setMessageBody(std::string &message)
 
 void Response::fillHeaderField_()
 {
-    if (isErrorStatus(status_code_)) {
+    Logger::log(LOG_TRACE) << "Response::fillHeaderield_() called";
+    if (!isErrorStatus(status_code_) && request_.getParseStatus() != Request::DONE_) {
         return ;
     }
-    if (request_.getParseStatus() != Request::DONE_) {
-        return ;
-    }
+    Logger::log(LOG_TRACE) << "Response::fillHeaderield_(): filling header...";
     // std::string 
     // message_body_ = read_file(path_);
     std::ostringstream oss;
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
     // TODO - /!\ content-type might not exist (POST & DELETE)
-    if(!is_cgi)
-        header_fields_["Content-Type"] = getMimeType_(path_);
+    Logger::log(LOG_TRACE) << "target_path_: " << target_path_; 
+    if(!is_cgi && !header_fields_.count("Content-Type"))
+        header_fields_["Content-Type"] = getMimeType_(target_path_);
     if(status_code_ == 405)
         header_fields_["Allow"] = getAllowedMethod_();
-    if(changeConnectionType(status_code_))
-         header_fields_["Connection"] = "close";
+    std::string connection;
+    if(!client_state_.connection_alive || changeConnectionType(status_code_)) {
+        Logger::log(LOG_TRACE) << "change to connection close";
+        client_state_.connection_alive = false;
+        header_fields_["Connection"] = "close";
+    }
+    else if (request_.getHeaderField("connection", connection)) {
+        std::istringstream iss(connection);
+        std::string value;
+        header_fields_["Connection"] = "keep-alive";
+        while (getline(iss, value, ',')) {
+            trim(value, OWS_);
+            if (caseInsensitiveEquality(value, "close")) {
+                header_fields_["Connection"] = "close";
+                client_state_.connection_alive = false;
+                break;
+            }
+        }
+    }
     else 
          header_fields_["Connection"] = "keep-alive";
 
@@ -360,10 +357,10 @@ std::string Response::generateStatusLine(int code)
 {
     std::ostringstream oss;
     if(is_cgi && !cgi_msg_status.empty()){
-    oss << "HTTP/1.1 " << code << " " << cgi_msg_status << "\r\n";
+    oss << "HTTP/1.1 " << code << " " << cgi_msg_status << CRLF_;
     }
     else{
-        oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << "\r\n";
+        oss << "HTTP/1.1 " << code << " " << ServerConf::getStatusReason(code) << CRLF_;
     }
     return oss.str();
 }
@@ -394,63 +391,134 @@ std::string Response::generateErrorPage_()
 
 void Response::responseGeneration_()
 {
-    if (request_.getParseStatus() != Request::DONE_) {
+    Logger::log(LOG_TRACE) << "Response::responseGeneration_() called";
+    if (!isErrorStatus(status_code_) && request_.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "Response::responseGeneration_() : generating...";
     if (is_cgi) {
         header_fields_.erase("Status");
     }
     response_ += generateStatusLine(status_code_);
     header_fields_["Date"] = getCurrentHttpDate();
     header_fields_["Server"] = "Webserv";
+    if(isErrorStatus(status_code_)) {
+        message_body_ = generateErrorPage_();
+        std::ostringstream oss;
+        oss << message_body_.size();
+        header_fields_["Content-Length"] = oss.str();
+        header_fields_["Content-Type"] = "text/html";
+    }
     std::map<std::string, std::string>::iterator it;    
     for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
             response_+= it->first;
             response_+= ": ";
             response_ += it->second;
-            response_ += "\r\n";
+            response_ += CRLF_;
         }
-    response_ += "\r\n";
-    if(status_code_ >= 400 && status_code_ <=599)
-        message_body_ = generateErrorPage_();
+    response_ += CRLF_;
     response_ += message_body_;
     // std::cout<<response_<<std::endl;
+    
 
+}
 
+void    Response::reset_() {
+    // Reset all fields that should be cleared between responses
+    // Request Data
+    method_.clear();
+    host_.clear();
+    path_.clear();
+    query_.clear();
+
+    // Server Conf Data
+    server_index_ = 0;
+    location_ = 0;
+    location_route_.clear();
+    target_path_.clear();
+
+    // Response Data
+    header_fields_.clear();
+    message_body_.clear();
+    request_resource_type_intent_ = REGULAR_FILE_TYPE_;
+    location_header_.clear();
+    response_.clear();
+    is_cgi = false;
+    cgi_msg_status.clear();
+    location_field_.clear();
+
+    // Do not reset status_code_ here, as it is managed by the response flow
 }
 
 void    Response::updateResponseQueue_()
 {
-    if (request_.getParseStatus() != Request::DONE_) {
+    Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() called";
+    if (!isErrorStatus(status_code_) && request_.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "Response::updateResponseQueue_() : updating...";
+    Logger::log(LOG_TRACE) << "response: " << response_;
     responses_.push(response_);
-    response_.clear();
+    reset_();
 }
 
-void    Response::sendResponse_(int socket_fd)
-{
-    static const size_t WBUFFER_SIZE = 8096;
+void    Response::sendResponse_(uint32_t event_mask, int epoll_fd) {
+    Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
 
-    
+    if (responses_.empty()) {
+        Logger::log(LOG_TRACE) << "Response::sendResponse_() : skiped";
+        return ;
+    }
+    if (currently_registered_for_epollout_ && !(event_mask & EPOLLOUT)) {
+        Logger::log(LOG_TRACE) << "Response::sendResponse_() : expected data to write but nothing. skipping.";
+        return ;
+    }
     std::string& buffer = responses_.front();
-    size_t  size = std::min(WBUFFER_SIZE, buffer.size());
-    // size_t  size = 100; (void)WBUFFER_SIZE;
-    ssize_t bytes_written = ::write(socket_fd, buffer.c_str(), size);
+    size_t size = std::min(buffer.size(), BUFFER_SIZE_);
+    ssize_t bytes_written = ::write(client_state_.socket_fd, buffer.c_str(), size);
     if (bytes_written > 0) {
         Logger::log(LOG_TRACE) << "bytes_written: " << bytes_written;
         buffer.erase(0, bytes_written);
-    }
-    if (buffer.empty()) {
-        responses_.pop();
-    }
 
+        status_code_ = 0;
+        if (buffer.empty()) {
+            Logger::log(LOG_TRACE) << "Buffer consumed completely.";
+            responses_.pop();
+        }
+
+        if (!buffer.empty() || responses_.size() > 1) {
+            if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN | EPOLLOUT)) {
+                Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
+                client_state_.connection_alive = false;
+                return ;
+            }
+            currently_registered_for_epollout_ = true;
+        }
+        else if (responses_.empty())
+        {
+            if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN)) {
+                Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
+                client_state_.connection_alive = false;
+                return ;
+            }
+            currently_registered_for_epollout_ = false;
+        }
+    }
+    else if (bytes_written == 0) {
+        Logger::log(LOG_WARN) << "Connection closed by peer. Closing...";
+        client_state_.connection_alive = false;
+        return ;
+    }
+    else {
+        Logger::log(LOG_WARN) << "Failed to write into the socket. Retrying.";
+        currently_registered_for_epollout_ = true;
+        return ;
+    }
 }
 
-bool  Response::respond(int socket_fd,bool &connection_alive)
+bool  Response::respond(uint32_t event_mask, int epoll_fd)
 {
-    (void)socket_fd;
-    connection_alive = false;
+    Logger::log(LOG_TRACE) << "Response::respond() called";
 
     time_t start_time = time(NULL);
     do {
@@ -460,45 +528,52 @@ bool  Response::respond(int socket_fd,bool &connection_alive)
             Logger::log(LOG_ERROR) << "rerouting timeout (infinite redir?) after " << TIMEOUT_SECONDS_ << " seconds";
             break;
          }
-        routing_(socket_fd);
+        routing_();
         applyMethod_();
     } while (rerouting_);
     Logger::log(LOG_DEBUG) << "Status: " << status_code_; 
     fillHeaderField_();
     responseGeneration_();
     updateResponseQueue_();
-    sendResponse_(1);
-
+    sendResponse_(event_mask, epoll_fd);
+    Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
     return false;
 }
 
-void    Response::routing_(int socket_fd)
+void    Response::routing_()
 {
+    Logger::log(LOG_TRACE) << "Response::routing() called";
+    Logger::log(LOG_TRACE) << "status code: " << status_code_;
+    Logger::log(LOG_TRACE) << "parse status: " << request_.getParseStatus();
+    Logger::log(LOG_TRACE) << (request_.getHeaderFieldMap().empty() ? "header field empty" : "header field non empty");
+
+
     if (isErrorStatus(status_code_)) {
         return ;
     }
-    if (request_.getParseStatus() < Request::HEADER_FIELDS_) {
+    if (request_.getParseStatus() <= Request::HEADER_FIELDS_) {
         return ;
     }
-    // TODO - Implemenent extraction of ip adress and port on socket
-    //     - Extract IP address & port from socket
-    // struct sockaddr_in addr;
-    // socklen_t addr_len = sizeof(addr);
-    // if (getsockname(socket_fd, (struct sockaddr*)&addr, &addr_len) == -1) {
-    //     std::cerr << "getsockname failed" << std::endl;
-    //     // handle error
-    //     return;
-    // }
-    // char ip_str[INET_ADDRSTRLEN];
-    // inet_ntop(AF_INET, &(addr.sin_addr), ip_str, INET_ADDRSTRLEN);
-    // int port = ntohs(addr.sin_port);
+    Logger::log(LOG_TRACE) << "routing...";
+   
+    struct sockaddr_in addr;
+    if (ip_address_.empty()) {
 
-    // std::cout << "IP: " << ip_str << ", Port: " << port << std::endl;
-    port_ = 80;
-    // char    ip_str[INET6_ADDRSTRLEN] = "127.0.0.1";
-    ip_address_ = "127.0.0.1";
-    (void)socket_fd;
+        socklen_t addr_len = sizeof(addr);
+        if (getsockname(client_state_.socket_fd, (struct sockaddr*)&addr, &addr_len) == -1) {
+            std::cerr << "getsockname failed" << std::endl;
+            status_code_ = 500;
+            return;
+        }
+        char ip_str[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(addr.sin_addr), ip_str, INET_ADDRSTRLEN);
+        ip_address_ = ip_str;
+    }
+    if (!port_) {
+        port_ = ntohs(addr.sin_port);
+    }    
 
+    method_ = request_.getMethod();
     host_ = request_.getHost();
     if (containsNonASCIIChar(host_)) {
         status_code_ = 500;
@@ -528,12 +603,10 @@ void    Response::routing_(int socket_fd)
         }
     }
 
-    std::cout << "Server blocs indexes: ";
+     Logger::log(LOG_TRACE) << "Server blocs indexes: ";
     for (size_t i = 0; i < server_blocks_indexes.size(); ++i) {
-        std::cout << server_blocks_indexes[i] << ", ";
+         Logger::log(LOG_TRACE) << server_blocks_indexes[i] << ", ";
     }
-    std::cout << std::endl;
-
     //     - If there is a unique match: apply the **`server_name` resolution algorithm** to get the server block
     
     //     - if there is multiple matches: same as before
@@ -551,7 +624,7 @@ void    Response::routing_(int socket_fd)
     }
 
     // - Load the selected server block
-    std::cout << "server index: " << server_index_ << std::endl;
+     Logger::log(LOG_TRACE) << "server index: " << server_index_;
 
 
 // - Search for the `location` pointed by the `request-target`
@@ -580,21 +653,21 @@ void    Response::routing_(int socket_fd)
     }
 
     if (location_) {
-        std::cout << "Selected location:" << std::endl;
-        std::cout << "  route: " << location_route_ << std::endl;
+         Logger::log(LOG_TRACE) << "Selected location:";
+        Logger::log(LOG_TRACE) << "  route: " << location_route_;
         // Display all Location directives except cgi
-        std::cout << "  Location config:" << std::endl;
-        std::cout << "    root: " << location_->root << std::endl;
-        std::cout << "    index: " << location_->index << std::endl;
-        std::cout << "    autoindex: " << location_->autoindex << std::endl;
-        std::cout << "    allowed_methods: " << location_->allowed_methods << std::endl;
-        std::cout << "    redir: " << location_->redir << std::endl;
-        std::cout << "    upload: " << location_->upload << std::endl;
+        Logger::log(LOG_TRACE) << "  Location config:";
+        Logger::log(LOG_TRACE) << "    root: " << location_->root;
+        Logger::log(LOG_TRACE) << "    index: " << location_->index;
+        Logger::log(LOG_TRACE) << "    autoindex: " << location_->autoindex;
+        Logger::log(LOG_TRACE) << "    allowed_methods: " << location_->allowed_methods;
+        Logger::log(LOG_TRACE) << "    redir: " << location_->redir;
+        Logger::log(LOG_TRACE) << "    upload: " << location_->upload;
 
         // Display cgi map
-        std::cout << "    cgi config:" << std::endl;
+         Logger::log(LOG_TRACE) << "    cgi config:" ;
         for (std::map<std::string, std::string>::const_iterator it = location_->cgi.begin(); it != location_->cgi.end(); ++it) {
-            std::cout << "      " << it->first << ": " << it->second << std::endl;
+            Logger::log(LOG_TRACE) << "      " << it->first << ": " << it->second;
         }
     }
     
@@ -679,6 +752,7 @@ void    Response::applyMethod_()
     if (request_.getParseStatus() != Request::DONE_) {
         return ;
     }
+    Logger::log(LOG_TRACE) << "applyMethod(): applying method...";
     //  - Check for `allowed_methods` field
     //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
     //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
@@ -731,6 +805,7 @@ void    Response::applyMethod_()
             std::istringstream  iss(local_redir_location);
             getline(iss, path_, '?');
             getline(iss, query_);
+            header_fields_.erase("Location");
             rerouting_ = true;
         }
         // processCGIResponse_(cgi);
@@ -808,7 +883,7 @@ void    Response::resourceRetrieval_() {
         if (port_ != 80) {
             oss << ":" << port_;
         }
-        location_header_ = concatenateURL(oss.str(), target_path_)  + "/";
+        location_header_ = concatenateURL(oss.str(), path_)  + "/";
         header_fields_["Location"] = location_header_;
         Logger::log(LOG_WARN) << "Status " << status_code_ << ": " << target_path_ << " moved permantly. New location: " << location_header_;
         return ;
@@ -913,6 +988,7 @@ void    Response::getDirectoryListing_() {
         << "</html>";
     status_code_ = 200;
     message_body_ = oss.str();
+    header_fields_["Content-Type"] = "text/html";
 }
 
 void    Response::handleGet() {
@@ -960,7 +1036,7 @@ bool    Response::parseContentType_(HeaderValueMap&  content_type, const std::st
     content_type["type"] = token;
 
     getline(iss, token, ';');
-    token = trim(token, OWS_);
+    token = gettrim(token, OWS_);
     if (!isTCharString(token)) {
         Logger::log(LOG_WARN) << "Non token char inside 'subtype'";
         return false;
@@ -977,7 +1053,7 @@ bool    Response::parseContentDisposition_(HeaderValueMap&  content_disposition,
     iss >> std::ws;
     std::string token;
     getline(iss, token, ';');
-    token = trim(token, OWS_);
+    token = gettrim(token, OWS_);
     if (!isTCharString(token)) {
         Logger::log(LOG_WARN) << "Non token char inside 'disposition-type'";
         return false;
@@ -1003,7 +1079,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
             return false;
         }
         if (parse_strictness == PARSE_LENIENT_) {
-            param_key = trim(param_key, OWS_);
+            param_key = gettrim(param_key, OWS_);
         }
         if (!isTCharString(param_key)) {
             Logger::log(LOG_WARN) << "Non token char inside 'param_key'";
@@ -1018,7 +1094,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
             Logger::log(LOG_WARN) << "Invalid 'param_valid': leading spaces or empty";
             return false;
         }
-        param_value = trim(param_value, OWS_);
+        param_value = gettrim(param_value, OWS_);
         if (param_value[0] == '\"') {
             if (!evaluateQuotedString(param_value)) {
                 Logger::log(LOG_WARN) << "Invalid quoted string";
@@ -1038,7 +1114,7 @@ bool    Response::parseHeaderValueParameters_(HeaderValueMap&  header_value, std
     return true;
 }
 
-void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
+void    Response::singleFilePostRoutine_(const std::string& message_body, HeaderValueMap& content_type) {
     const std::string mime_type = content_type["type"] + "/" + content_type["subtype"];
 
     if (!isKnownMimeType_(mime_type)) {
@@ -1078,7 +1154,7 @@ void    Response::singleFilePostRoutine_(HeaderValueMap& content_type) {
         return ;
     }
 
-    if (saveFile_(filename, request_.getMessageBody())) {
+    if (saveFile_(filename, message_body)) {
         status_code_ = 204;
     }
 }
@@ -1158,7 +1234,7 @@ bool Response::parseHeaderFieldsMultipartFormData(const std::string& line, Heade
     return true;
 }
  
-void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
+void    Response::multipartFormDataRoutine_(const std::string& message_body, HeaderValueMap& content_type) {
 //     - parse `boundary` form `Content-type`
 // - for each file, from the `message_body`
 //     - retrieve the filename from `Content-Disposition`
@@ -1178,7 +1254,6 @@ void    Response::multipartFormDataRoutine_(HeaderValueMap& content_type) {
         return ;
     }
     const std::string  boundary = "--" + content_type["boundary"];
-    const std::string&  message_body = request_.getMessageBody();
     std::map<std::string, std::string>  files_to_post;
     size_t start = 0;
     while (start < message_body.size()) {
@@ -1323,10 +1398,7 @@ void    Response::handlePost() {
 //     - if it is `text/plain` → generate a generic file name with the date as id and apply **post file algorithm** with message_body & filename as arguments
 //     - if it is `application/x-www-form-urlencoded` → setup `202` Accepted response
     Logger::log(LOG_TRACE) << "handle POST() called ";
-    if (0) { // cgi check
-        // cgi execution
-        return ;
-    }
+
     if (!location_->hasDirective(ServerConf::KEY_UPLOAD)) {
         status_code_ = 403;
         Logger::log(LOG_WARN) << "[Error 403] Attempt to upload in a forbidden location";
@@ -1347,9 +1419,10 @@ void    Response::handlePost() {
     for (std::map<std::string, std::string>::const_iterator it = content_type.begin(); it != content_type.end(); ++it) {
         Logger::log(LOG_TRACE) << "'" << it->first << "'" << ": '" << it->second << "'";
     }
+    const std::string&   message_body = request_.getMessageBody();
     if (!content_type.empty()) {
         if (content_type["type"] == "multipart" && content_type["subtype"] == "form-data") {
-            multipartFormDataRoutine_(content_type);
+            multipartFormDataRoutine_(message_body, content_type);
             return ;
         }
         else if (content_type["type"] == "application" && content_type["subtype"] == "x-www-form-urlencoded") {
@@ -1358,11 +1431,11 @@ void    Response::handlePost() {
             return ;
         }
         else {
-            singleFilePostRoutine_(content_type);
+            singleFilePostRoutine_(message_body, content_type);
             return ;
         }
     }
-    singleFilePostRoutine_(content_type);
+    singleFilePostRoutine_(message_body, content_type);
 }
 
 bool    Response::deleteFile_(const std::string& filepath) {

@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   HandlerCgi.hpp                                     :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/07/08 14:54:18 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/16 10:17:10 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/19 02:48:07 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,11 +15,11 @@
 
 # include <iostream>
 # include <map>
-#include "Request.hpp"
+# include "Request.hpp"
 # include "defs.hpp"
-#include <unistd.h>
-#include <sys/wait.h>
-#include <ctime>
+# include <unistd.h>
+# include <sys/wait.h>
+# include <ctime>
 
 class Response;
 

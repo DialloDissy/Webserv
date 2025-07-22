@@ -5,6 +5,7 @@
 #include <sstream>
 #include <ctime>
 #include <fcntl.h>
+#include <cstdio>
 
 static bool isValidUriChar(unsigned char c) {
     return (std::isalnum(static_cast<unsigned char>(c)) ||
@@ -25,16 +26,37 @@ bool isValidURI(const std::string& uri) {
     return true;
 }
 
-std::string trim(const std::string& s, const char* charset) {
+std::string gettrim(const std::string& s, const char* charset) {
     std::string::size_type start = s.find_first_not_of(charset);
     std::string::size_type end = s.find_last_not_of(charset);
     return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
 }
 
-std::string trim(const std::string& s, const std::string& charset) {
+std::string gettrim(const std::string& s, const std::string& charset) {
     std::string::size_type start = s.find_first_not_of(charset);
     std::string::size_type end = s.find_last_not_of(charset);
     return (start == std::string::npos) ? "" : s.substr(start, end - start + 1);
+}
+
+// In-place trim functions
+void trim(std::string& s, const char* charset) {
+    std::string::size_type start = s.find_first_not_of(charset);
+    std::string::size_type end = s.find_last_not_of(charset);
+    if (start == std::string::npos) {
+        s.clear();
+    } else {
+        s = s.substr(start, end - start + 1);
+    }
+}
+
+void trim(std::string& s, const std::string& charset) {
+    std::string::size_type start = s.find_first_not_of(charset);
+    std::string::size_type end = s.find_last_not_of(charset);
+    if (start == std::string::npos) {
+        s.clear();
+    } else {
+        s = s.substr(start, end - start + 1);
+    }
 }
 
 std::string getLowerStr(const std::string& s)
@@ -433,7 +455,7 @@ ResourceType getResourceType_(const std::string &path)
 
 void    setNonBlocking(int fd)
 {
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    fcntl(fd, F_SETFL , O_NONBLOCK | FD_CLOEXEC);
 }
 
 bool caseInsensitiveEquality(std::string s1, std::string s2)
@@ -498,4 +520,25 @@ bool isValidHTTPHost(const std::string& s) {
     }
     Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
     return true;
+}
+
+static bool epollOperation(int epoll_fd, int socket_fd, uint32_t event_mask, int operation) {
+    struct epoll_event ev;
+    ev.events = event_mask;
+    ev.data.fd = socket_fd;
+    
+    if (epoll_ctl(epoll_fd, operation, socket_fd, &ev) == -1) {
+        const char* op_name = (operation == EPOLL_CTL_ADD) ? "ADD" : "MOD";
+        perror(("epoll_ctl " + std::string(op_name)).c_str());
+        return false;
+    }
+    return true;
+}
+
+bool epollAddEvent(int epoll_fd, int socket_fd, uint32_t event_mask) {
+    return epollOperation(epoll_fd, socket_fd, event_mask, EPOLL_CTL_ADD);
+}
+
+bool epollModifyEvent(int epoll_fd, int socket_fd, uint32_t event_mask) {
+    return epollOperation(epoll_fd, socket_fd, event_mask, EPOLL_CTL_MOD);
 }

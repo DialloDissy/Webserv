@@ -3,10 +3,10 @@
 /*                                                        :::      ::::::::   */
 /*   Client.hpp                                         :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/06/03 14:16:42 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/06/23 21:34:27 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/21 07:49:57 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,39 +16,36 @@
 # include "Request.hpp"
 # include "Response.hpp"
 # include <vector>
+# include <ctime>
 # include "ServerConf.hpp"
 # include "defs.hpp"
+# include <sys/epoll.h>
+# include "ClientState.hpp"
 
 class Client
 {
     public:
-        Client(const ServerConf::List& confs);
         Client(int socket_fd, const ServerConf::List& confs);
         ~Client();
         
         bool connectionAlive() const;
-        void parseRequest(); 
-        void respondRequest();
-        // static std::string    getStatusReason_(int status); // do function get
+        void parseRequest(uint32_t event_mask); 
+        void respondRequest(uint32_t event_mask, int epoll_fd);
+
+        void    handleRequest(uint32_t event_mask, int epoll_fd);
+
+        const time_t&  getStartTime() const { return start_time_; }
 
   
     private:
-        HttpStatusCode status_code_;
-        bool is_parsing_request_;
-        int  socket_fd_;
-        bool connection_alive_;
-        Request client_request_;
-        Response client_response_;
-
+        Client();
         Client(const Client &other);
         Client& operator=(const Client & rhs);
-       
-       typedef struct {
-        int status;
-        const std::string reason;
-       } HttpStatus;
-       static const  HttpStatus    HTTP_STATUS_CODES_[];
-       
+
+        ClientState state_;
+        time_t      start_time_;
+        Request     request_;
+        Response    response_;
        
 };
 

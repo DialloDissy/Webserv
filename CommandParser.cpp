@@ -29,17 +29,12 @@ LogLevel CommandParser::strToLogLevel_(const std::string& str) const
 
 bool    CommandParser::parse(int ac, char** av)
 {
-    // if (ac < 2) {
-    if (ac < 3 ) {
-        // TODO - remove http_request as file argument
-        // std::cerr << "Usage: webserv <config> [--log-level LEVEL] [--file FILE] [--quiet]" << std::endl;
-        std::cerr << "Usage: webserv <config> <http_request> [--log-level LEVEL] [--file FILE] [--quiet]" << std::endl;
+    if (ac < 2) {
+        std::cerr << "Usage: webserv <config> [--log-level LEVEL] [--file FILE] [--quiet]" << std::endl;
         return false;
     }
     config_path_ = av[1];
-    http_request_ = av[2]; // TODO -remove this when no more need
-    // for (int i = 2; i < ac; ++i) {
-    for (int i = 3; i < ac; ++i) {
+    for (int i = 2; i < ac; ++i) {
         std::string arg = av[i];
         if (arg == "--log-level") {
             if (i + 1 == ac) {

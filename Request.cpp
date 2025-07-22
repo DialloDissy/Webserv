@@ -3,27 +3,26 @@
 /*                                                        :::      ::::::::   */
 /*   Request.cpp                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: sidiallo <sidiallo@student.42.fr>          +#+  +:+       +#+        */
+/*   By: sbandaog <sbandaog@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/05/07 15:29:46 by sidiallo          #+#    #+#             */
-/*   Updated: 2025/07/10 21:07:20 by sidiallo         ###   ########.fr       */
+/*   Updated: 2025/07/19 04:44:32 by sbandaog         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Request.hpp"
-#include "ServerConf.hpp"
+#include "Client.hpp"
 #include "Logger.hpp"
 #include "utils.hpp"
+#include <iomanip>
 
-#define BUFFER_SIZE 1000
-
+const size_t Request::BUFFER_SIZE_ = 4096; // 4KB
 
 const char  Request::SP_ = ' ';
-// const char  Request::CR_ = '\r';
-const char  Request::CR_ = '^';
+const char  Request::CR_ = '\r';
 const char  Request::LF_ = '\n';
 const char*  Request::OWS_ = " \t";
-const char*  Request::CRLF_ = "^\n";
+const char*  Request::CRLF_ = "\r\n";
 const char* Request::TRANSFER_ENCODING_FIELDNAME = "transfer-encoding";
 const char* Request::HOST_FIELDNAME = "host";
 const char* Request::CONTENT_LENGTH_FIELDNAME = "content-length";
@@ -56,9 +55,9 @@ const std::string Request::array_header_fields_[] =
 };
 
 
-Request::Request(HttpStatusCode& status_code): 
-    status_code_(status_code),
-    connection_closed_(false),
+Request::Request(ClientState& client_state):
+    client_state_(client_state),
+    status_code_(client_state_.status_code),
     parse_status_(REQUEST_LINE_),
     decode_state_(READ_ENCODING_),
     chunk_size_(0),
@@ -68,66 +67,20 @@ Request::Request(HttpStatusCode& status_code):
 
 Request::~Request(){};
 
-Request::Request(const Request &other):
-    status_code_(other.status_code_),
-    connection_closed_(false),
-    header_fields_(other.header_fields_),
-    message_body_(other.message_body_),
-    method_(other.method_),
-    path_(other.path_),
-    host_(other.host_),
-    query_(other.query_),
-    http_version_(other.http_version_),
-    parse_status_(other.parse_status_),
-    decode_state_(other.decode_state_),
-    chunk_size_(other.chunk_size_),
-    byte_needed_(other.byte_needed_),
-    line_(other.line_),
-    buffer_(other.buffer_)
-{
+void    Request::reset_() {
+    method_.clear();
+    path_.clear();
+    host_.clear();
+    query_.clear();
+    http_version_.clear();
+    header_fields_.clear();
+    message_body_.clear();
+    header_block_size_ = 0;
+    parse_status_ = REQUEST_LINE_;
+    decode_state_ = READ_ENCODING_;
+    chunk_size_ = 0;
+    byte_needed_ = 0;
 }
-
-// Request &Request::operator=(const Request &rhs)
-// {
-//     if(this != &rhs)
-//     {
-//         header_fields_ = rhs.header_fields_;
-//         message_body_ = rhs.message_body_;
-//         method_ = rhs.method_;
-//         path_ = rhs.path_;
-//         host_ = rhs.host_;
-//         query_ = rhs.query_;
-//         http_version_ = rhs.http_version_;
-//     }
-//     return(*this);
-// }
-
-// WARN - percentage encoded not accepted because no UTF8 handling
-// static bool isValidHTTPHost(const std::string& s) {
-//     static const std::string unreserved_non_alnum  = "-._~";
-//     static const std::string hex_digit = "0123456789ABCDEFabcdef";
-//     static const std::string sub_delims = "!$&'()*+,;=";
-
-//     if (s.empty()) {
-//         return false;
-//     }
-
-//     Logger::log(LOG_TRACE) << "[function call] isValidHTTPHost()";
-//     Logger::log(LOG_TRACE) << "s: " << s;
-//     for (size_t i = 0; i < s.size(); ++i) {
-//         char c = s[i];
-//         if (
-//             !std::isalnum(c) && unreserved_non_alnum.find(c) == std::string::npos &&
-//             sub_delims.find(c) == std::string::npos
-//         ) {
-//             Logger::log(LOG_TRACE) << "returned false on index " << i;
-//             Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
-//             return false;
-//         }
-//     }
-//     Logger::log(LOG_TRACE) << "[end function] isValidHTTPHost()";
-//     return true;
-// }
 
 static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
@@ -241,18 +194,27 @@ bool Request::parseHeaderFields_()
     int pos_separator = 0;
     size_t size = sizeof(Request::array_header_fields_) / sizeof(std::string);
     int flag = false;
+    header_block_size_ += line_.size() + strlen(CRLF_);
+    if (header_block_size_ > ServerConf::MAX_HEADER_SIZE) {
+        status_code_ = 431;
+        return false;
+    }
     if(line_.empty())
     {
         if(header_fields_.empty())
+        {
+            status_code_ = 400;
             return(false);
+        }
         else
         {
             if (header_fields_.count(HOST_FIELDNAME) && host_.empty()) {
-                std::string value = trim(header_fields_[HOST_FIELDNAME], OWS_);
+                std::string value = gettrim(header_fields_[HOST_FIELDNAME], OWS_);
                 size_t  end_host = value.find(':');
                 host_ = value.substr(0, end_host);
             }
             if (!header_fields_.count(HOST_FIELDNAME) || !isValidHTTPHost(host_)) {
+                status_code_ = 400;
                 return false;
             }
             parse_status_ = BODY_;
@@ -260,11 +222,20 @@ bool Request::parseHeaderFields_()
         }
     }
     if(!one_seperator_and_pos(line_,pos_separator))
-    return(false);
+    {
+        status_code_ = 400;
+        return(false);
+    }
     if(!parseFirstString( first_string ,line_,pos_separator))
-    return(false);
+    {
+        status_code_ = 400;
+        return(false);
+    }
     if(!parseSecondString(second_string,first_string,pos_separator,line_,array_header_fields_,size))
-    return(false);
+    {
+        status_code_ = 400;
+        return(false);
+    }
     if(header_fields_.count(first_string) > 0)
     {
         for (size_t i = 0; i < size; ++i)
@@ -281,7 +252,10 @@ bool Request::parseHeaderFields_()
             }
         }
         if(flag == false)
+        {
+            status_code_ = 400;
             return(false);
+        }
     }
     else if (is_non_whitespace_string(second_string))
         header_fields_[first_string] = second_string;
@@ -302,24 +276,6 @@ static bool is_all_uppercase(const std::string& str) {
     return true;
 }
 
-//  static bool isTChar(char c) {
-//     return (std::isalnum(static_cast<unsigned char>(c)) ||  // ALPHA / DIGIT
-//             c == '!' || c == '#' || c == '$' || c == '%' ||
-//             c == '&' || c == '\'' || c == '*' || c == '+' ||
-//             c == '-' || c == '.' || c == '^' || c == '_' ||
-//             c == '`' || c == '|' || c == '~');
-// }
-
-// static bool isTCharString(const std::string& s) {
-//     for (std::string::const_iterator it = s.begin(); it != s.end(); ++it) {
-//         if (!isTChar(*it))
-//             return false;
-//     }
-//     return true;
-// }
-
-
-
 static bool isValidURIScheme(const std::string& s) {
     //   scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )
     if (!::isalpha(s[0])) {
@@ -333,88 +289,6 @@ static bool isValidURIScheme(const std::string& s) {
     }
     return true;
 }
-
-// static bool isValidAbsoluteFormURI(const std::string& s) {
-//     Logger::log(LOG_TRACE) << "[function call] isValidAbsoluteFormURI()";
-//     // 1. Check if URI contains ":" — if not, error 400
-//     // 2. Check that after ":" is "//" — if not, error 400
-//     size_t  start = s.find("://");
-//     Logger::log(LOG_TRACE) << "start: " << start;
-//     if (start == std::string::npos) {
-//         Logger::log(LOG_TRACE) << "[parsing error] no '://' in URI absolute-form";
-//         return false;
-//     }
-//     // check if scheme is valid
-//     if (!isValidURIScheme(s.substr(0, start))) {
-//         Logger::log(LOG_TRACE) << "[parsing error] invalid uri scheme in URI absolute-form";
-//         return false;
-
-//     }
-//     // 3. Extract everything between "//" and next "/" or end → authority
-//     start += 3;
-//     size_t end;
-//     // TODO - you should search up to the first ?, if no occurences up to the first #, if no occurences, it would take the whole string
-//     {
-//         size_t htag_pos = s.find('#', start);
-//         size_t question_mark_pos = s.find('?', start);
-//         end = (htag_pos < question_mark_pos) ? htag_pos : question_mark_pos;
-
-//     }
-//     Logger::log(LOG_TRACE) << "start: " << start;
-//     Logger::log(LOG_TRACE) << "end: " << end;
-//     std::string hier_part = s.substr(start, end - start);
-//     Logger::log(LOG_TRACE) << "hier part: " << hier_part;
-//     std::string authority, path_abs_empty;
-//     {
-//         size_t  auth_end = hier_part.find('/');
-//         authority = hier_part.substr(0, auth_end);
-//         path_abs_empty = (auth_end < hier_part.size() ? hier_part.substr(auth_end) : "");
-//     }
-//     Logger::log(LOG_TRACE) << "authority: " << authority;
-//     Logger::log(LOG_TRACE) << "path abs_empty: " << path_abs_empty;
-//     // b. Else → IPv4 or domain
-//     //     - Split at ":" if present → host and port
-//     std::string host, port;
-//     {
-//         std::istringstream  iss(authority);
-//         getline(iss, host, ':');
-//         Logger::log(LOG_TRACE) << "host: " << host;
-//         getline(iss, port);
-//         Logger::log(LOG_TRACE) << "port: " << port;
-//         // 4. Validate:
-//         // - Port (if any) is numeric and in [1, 65535]
-//         // - Host is not empty, no userinfo, valid chars
-//         if (!port.empty()) {
-//             char *end_str;
-//             long port_int = strtol(port.c_str(), &end_str, 10);
-//             Logger::log(LOG_TRACE) << "port_int: " << port_int;
-        
-//             if (iss.fail() || !iss.eof() || !(checkIntPort(port_int) && end_str[0] == '\0')) {
-//               return false;
-//             }
-    
-//         }
-//     }
-//     if (host.empty() || !isValidHTTPHost(host)) {
-//         return false;
-//     }
-//     // 5. Parse path:
-//     // - Everything after host[:port]
-//     std::string query;
-//     if (end < s.size()) {
-//         size_t start_query = end;
-//         size_t end_query = s.find('#');
-//         query = s.substr(start_query, end_query - start_query);
-//     }
-//     // - Validate that it uses only valid URI characters
-//     Logger::log(LOG_TRACE) << "query: " << query;
-//     if (!isValidURI(path_abs_empty) || !isValidURI(query)) {
-//         return false;
-//     }
-//     // - Reject unescaped spaces or bad %
-//     // ... todo maybe 
-//     return true;
-// }
 
 static bool    parseAbsoluteFormURI(const std::string& request_target, std::string& path, std::string& host, std::string& query) {
     size_t start_hier;
@@ -494,10 +368,17 @@ static bool    parseOriginFormURI(const std::string& request_target, std::string
 
 bool Request::parseRequestLine_()
 {
+    Logger::log(LOG_TRACE) << "parseRequestLine_() called";
 
     // Skipping CRLF
     if (line_.empty())
         return true;
+
+    if (line_.size() > ServerConf::MAX_REQUEST_LINE_SIZE) {
+        Logger::log(LOG_WARN) << "request line is too large (> 8 kb limit)";
+        status_code_ = 414;
+        return false;
+    }
 
     std::string token;
     std::istringstream iss(line_);
@@ -555,8 +436,11 @@ bool Request::parseRequestLine_()
 
 int Request::parseBody_()
 {
+    Logger::log(LOG_TRACE) << "Content-length header field: " << (header_fields_.count(CONTENT_LENGTH_FIELDNAME) ? "yes" : "no");
+    Logger::log(LOG_TRACE) << "Transfer-Encoding header field: " << (header_fields_.count(TRANSFER_ENCODING_FIELDNAME) ? "yes" : "no");
 	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
         && header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
+        status_code_ = 400;
 		return ERROR_;
 	}
 	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)) {
@@ -584,12 +468,16 @@ bool    Request::parseBodyChunkReadSize_(int& status)
     getline(iss, token, ';'); // we don't check grammar after the ; since we ignore after it
     if (!std::isalnum(token[0])) {
         // respond 400 Bad Request
+        Logger::log(LOG_WARN) << "Non alpha numerical char in chunk-size line: '" << line << "'";
+        status_code_ = 400;
         return status = ERROR_, false;
     }
         // std::cout << token << std::endl;
     // parse hex; reject on error
     if (!extractHex(token, chunk_size_)) {
         // respond 400 Bad Request
+        Logger::log(LOG_WARN) << "chunk-size line can't be parsed as hex value: '" << line << "'";
+        status_code_ = 400;
         return status = ERROR_, false;
 
     }
@@ -609,12 +497,14 @@ bool    Request::parseBodyChunkData_(int& status)
     
     // extract data
     if (message_body_.length() + chunk_size_ > ServerConf::MAX_BODY_SIZE) {
-        // respond  413 Payload Too Large
+        Logger::log(LOG_WARN) << "Payload too large: message_body_ length would exceed MAX_BODY_SIZE";
+        status_code_ = 413;
         return status = ERROR_, false;
     }
     std::string data_chunk = buffer_.substr(0, chunk_size_);
     if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
-        // respond 400 Bad Request
+        Logger::log(LOG_WARN) << "Expected CRLF after chunk data but not found";
+        status_code_ = 400;
         return status = ERROR_, false;
     }
 
@@ -702,14 +592,14 @@ bool    Request::parseBodyChunkTrailer_(int& status)
         return false;
     }
     if (isForbiddenHeaderFieldChar(line)) {
-        // respond 400 Bad Request
+        status_code_ = 400;
         return status = ERROR_, false;
     }
     
     if (isAllowedTrailerHeader_(line)) {
         line_ = line;
         if (!parseHeaderFields_()) {
-            // respond 400 Bad Request
+            status_code_ = 400;
             return status = ERROR_, false;
         }
     }
@@ -722,7 +612,8 @@ bool    Request::parseBodyChunkFinalRoutine_(int& status) {
     //─── STEP 4: Finalize ──────────────────────────────────
     // set Content-Length and clean up TE/Trailer headers
     header_fields_[CONTENT_LENGTH_FIELDNAME] =  nbrToStr(message_body_.length());
-    header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
+    header_fields_.erase(TRANSFER_ENCODING_FIELDNAME);
+    // header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
     // We could check message body integrety by checking if header field listed in Trailer are present
     header_fields_.erase(TRAILER_FIELDNAME);
 
@@ -736,12 +627,14 @@ bool Request::parseTransferEncoding_(int& status) {
     int count = 0;
 
     while (std::getline(iss, token, ',')) {
-        token = getLowerStr(trim(token, OWS_));  // drop OWS and downcase
+        token = getLowerStr(gettrim(token, OWS_));  // drop OWS and downcase
 
         // If it's not exactly "chunked", we don't support it
         if (token != CHUNKED_) {
             // unsupported transfer-coding
             // respond(501, "Not Implemented");
+            Logger::log(LOG_WARN) << "Unsuported transfer-encoding '" << token << "'";
+            status_code_ = 400;
             return status = ERROR_, false;
         }
 
@@ -749,6 +642,8 @@ bool Request::parseTransferEncoding_(int& status) {
         // If they ever specify chunked more than once, that's a 400
         if (count > 1) {
             // respond(400, "Bad Request");
+            Logger::log(LOG_WARN) << "chunked transfer-encoding can only be applied once";
+            status_code_ = 400;
             return status = ERROR_, false;
         }
     }
@@ -757,6 +652,8 @@ bool Request::parseTransferEncoding_(int& status) {
     if (count == 0) {
         // TE header present but no chunked coding → 400
         // respond(400, "Bad Request");
+        Logger::log(LOG_WARN) << "No chunked transfer-encoding";
+        status_code_ = 400;
         return status = ERROR_, false;
     }
 
@@ -766,6 +663,7 @@ bool Request::parseTransferEncoding_(int& status) {
 
 int Request::getBodyByTransferEncoding_()
 {
+    Logger::log(LOG_TRACE) << "getBodyByTransferEncoding() called";
     static bool (Request::*decode_routine[NB_DECODE_STATE_])(int&) = {
         &Request::parseTransferEncoding_,
         &Request::parseBodyChunkReadSize_,
@@ -787,11 +685,14 @@ int Request::getBodyByContentLength_()
     {
         byte_needed_ = stringToInt(header_fields_[CONTENT_LENGTH_FIELDNAME]);
         if(byte_needed_ < 0 || byte_needed_ > ServerConf::MAX_BODY_SIZE)
+        {
+            status_code_ = 413;
             return(0);
+        }
     }
     buffer_length = buffer_.size();
-    std::cout<<"buffer length :"<<buffer_length<<std::endl;
-    std::cout<<"content length :"<<byte_needed_<<std::endl;
+     Logger::log(LOG_TRACE) <<"buffer length :"<<buffer_length;
+     Logger::log(LOG_TRACE) <<"content length :"<<byte_needed_;
     if(buffer_length < byte_needed_)
     {
         message_body_ += buffer_.substr(0,buffer_length);
@@ -800,47 +701,75 @@ int Request::getBodyByContentLength_()
         
         return(1);
     }
-    std::cout<<"buffer length :"<<buffer_length<<std::endl;
-    std::cout<<"content length :"<<byte_needed_<<std::endl;
+     Logger::log(LOG_TRACE)  <<"buffer length :"<<buffer_length;
+     Logger::log(LOG_TRACE) <<"content length :"<<byte_needed_;
     message_body_ += buffer_.substr(0,byte_needed_);
     buffer_ = buffer_.erase(0,byte_needed_);
     return  parse_status_ = DONE_;
 }
 
-bool Request::testRequest(int socket_fd)
+bool Request::parse(uint32_t event_mask)
 {
     if (parse_status_ == DONE_) {
         parse_status_ = REQUEST_LINE_;
     }
-    char buff[BUFFER_SIZE];
-
-    ssize_t bytes_read = ::read(socket_fd,buff, BUFFER_SIZE);
-    if (bytes_read == 0) {
-        connection_closed_ = true;
+    char buff[BUFFER_SIZE_];
+    memset(buff, '\0', BUFFER_SIZE_);
+    Logger::log(LOG_DEBUG) << "Request::parse() called";
+    if (!(event_mask & EPOLLIN)) {
         return false;
     }
-    if(bytes_read < 0)
-        return(status_code_ = 500, false);
+    ssize_t bytes_read = ::read(client_state_.socket_fd, buff,  BUFFER_SIZE_);
+    Logger::log(LOG_TRACE) << "bytes read: " << bytes_read;
+    if (bytes_read == 0) {
+        client_state_.connection_alive = false;
+        return false;
+    }
+    if(bytes_read < 0) {
+        client_state_.connection_alive = false;
+        return(false);
+    }
     buffer_ += std::string(buff, bytes_read);
 
-    
+    // Display buffer_ content with non-printable chars as \0xx
+    std::ostringstream oss;
+    for (size_t i = 0; i < buffer_.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(buffer_[i]);
+        if (isprint(c)) {
+            oss << buffer_[i];
+        } else {
+            char buf[8];
+            snprintf(buf, sizeof(buf), "\\x%02X", c);
+            oss << buf;
+        }
+    }
+    Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << oss.str();
+
     // int j = 0;
+    Logger::log(LOG_TRACE) << "buffer size = " << buffer_.size();
+
     while (parse_status_ < BODY_ && getLineCRLF_()) 
     {
+        Logger::log(LOG_TRACE) << "line = " << line_;
         if(isForbiddenHeaderFieldChar(line_))
             return(status_code_ = 400,false);
         switch (parse_status_)
         {
             // std::cout<< "-----je suis la------"<<std::endl;
             case REQUEST_LINE_:
-                if(!parseRequestLine_())
+                reset_();
+                if(!parseRequestLine_()) {
+                    // input update
                     return(false);
+                }
                 break;
             case HEADER_FIELDS_:
             {
                 // std::cout<<"----------------"<< line_<<std::endl;
-                if(!parseHeaderFields_())
-                    return(status_code_ = 400,false);
+                if(!parseHeaderFields_()) {
+                    // input update
+                    return(false);
+                }
             }
             default:
                 break;
@@ -850,6 +779,8 @@ bool Request::testRequest(int socket_fd)
         line_.clear();
 
     }
+
+    Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
     // std::map<std::string,std::string>::iterator it;
     // int a = 0;
     // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
@@ -857,13 +788,22 @@ bool Request::testRequest(int socket_fd)
     //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
     //     a++;
     // }
+
+    //    std::cout << std::endl;
+        std::map<std::string,std::string>::iterator it;
+        int a = 0;
+        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
+        {
+            Logger::log(LOG_TRACE) << "num : "<<a<<" "<< it->first << ": " << it->second;
+            a++;
+        }
     
     if (parse_status_ == BODY_) {
-        std::cout<< "body"<<std::endl;  
+         Logger::log(LOG_TRACE) << "body";  
         if(parseBody_() == ERROR_)
         {
             std::cerr << "Error parsing body" << std::endl;
-            return(status_code_ = 400,false);
+            return(false);
         }
     }
     
@@ -873,30 +813,27 @@ bool Request::testRequest(int socket_fd)
         //     std::cout << line2 << std::endl;
         // }
         
-    
-    std::cout<<"----------BUFFER-------------"<<std::endl;
-    std::cout<<buffer_<<std::endl;
+    Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
+
+    Logger::log(LOG_TRACE) <<"----------BUFFER-------------";
+    Logger::log(LOG_TRACE) <<buffer_;
         
-    std::cout << "message body: ";
+    Logger::log(LOG_TRACE)  << "message body: ";
     for (size_t i = 0; i < message_body_.size(); ++i) {
         unsigned char c = static_cast<unsigned char>(message_body_[i]);
         if (isprint(c)) {
-            std::cout << message_body_[i];
+             Logger::log(LOG_TRACE) << message_body_[i];
         } else {
-            printf("\\x%02X", c);
+            std::ostringstream hex_stream;
+            hex_stream << "\\x" << std::uppercase << std::setfill('0') << std::setw(2) << std::hex << static_cast<int>(c);
+            Logger::log(LOG_TRACE) << hex_stream.str();
         }
     }
-    std::cout << std::endl;
-        std::map<std::string,std::string>::iterator it;
-        int a = 0;
-        for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-        {
-            std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-            a++;
-        }
     
-    if (parse_status_ == DONE_)
+    if (parse_status_ == DONE_) {
+        Logger::log(LOG_TRACE) << "parsing done !";
         return false;
+    }
     return true;
 }
 
@@ -919,7 +856,7 @@ int Request::getLineCRLF_()
             // }
             // iss_.clear();
             
-    size_t pos = buffer_.find("^\n"); //changer ^ par /r
+    size_t pos = buffer_.find(CRLF_); //changer ^ par /r
     if (pos == std::string::npos) {
         return 0;  // No complete line yet
     }

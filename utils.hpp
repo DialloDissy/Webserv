@@ -6,11 +6,14 @@
 #include <limits>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/epoll.h>
 
 bool isValidURI(const std::string& uri);
 bool isTCharString(const std::string& s);
-std::string trim(const std::string& s, const char* charset);
-std::string trim(const std::string& s, const std::string& charset);
+std::string gettrim(const std::string& s, const char* charset);
+std::string gettrim(const std::string& s, const std::string& charset);
+void    trim(std::string& s, const char* charset);
+void    trim(std::string& s, const std::string& charset);
 void        lowerStr(std::string& s);
 void        upperStr(std::string& s);
 std::string getLowerStr(const std::string& s);
@@ -32,6 +35,10 @@ bool caseInsensitiveEquality(std::string s1, std::string s2);
 
 
 bool isValidHTTPHost(const std::string& s);
+
+
+bool epollAddEvent(int epoll_fd, int socket_fd, uint32_t event_mask);
+bool epollModifyEvent(int epoll_fd, int socket_fd, uint32_t event_mask);
 
 typedef enum {
         OTHER_TYPE_,

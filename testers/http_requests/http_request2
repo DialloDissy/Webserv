@@ -1,8 +1,8 @@
-POST /cgi/post.php?filename=page2.html HTTP/1.1^
-Host: localhost:lol^
-Content-Type: text/html^
-Content-Length:  119^
-^
+POST /cgi/post.php?filename=page22.html HTTP/1.1
+Host: localhost:lol
+Content-Type: text/html
+Content-Length:  119
+
 <!DOCTYPE html>
 <html>
 <head>

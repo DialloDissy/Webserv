@@ -34,6 +34,8 @@ SRCS		:= \
 	Logger.cpp \
 	LogStream.cpp \
 	HandlerCgi.cpp \
+	Server.cpp \
+	ClientManager.cpp \
 
 SRCS            := $(SRCS:%=$(SRC_DIR)/%)
 OBJS            := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)

@@ -46,7 +46,9 @@ class ServerConf
                 virtual const char*	what() const throw();
         };
         
-        static const int  MAX_BODY_SIZE = 8 * 1024 * 1024; // 8 MB
+        static const unsigned int  MAX_REQUEST_LINE_SIZE;
+        static const unsigned int  MAX_HEADER_SIZE;
+        static const unsigned int  MAX_BODY_SIZE;
         
         
         // Keywords
@@ -64,7 +66,6 @@ class ServerConf
         static const char* KEY_CGI;
         static const char* KEY_UPLOAD;
 
-        static std::string  getStatusReason(int status);
         
         // Access to keyword dictionary
         // static const std::map<std::string, bool>& getValidKeys();
@@ -79,20 +80,26 @@ class ServerConf
             std::string                         redir;
             std::string                         upload;
             std::map<std::string, std::string>  cgi;
-
+            
             bool                hasDirective(const std::string& key) const;
             void                setDirective(const std::string& key, const std::string& value);
             // const std::string&  getDirective(const std::string& key) const;
         };
         
         typedef std::map<std::string, Location> LocationMap;
+        typedef std::map<HttpStatusCode, std::string> ErrorPagesMap;
+        typedef std::multimap<std::string, unsigned int> ListenMap;
+        
+        static std::string  getStatusReason(int status);
+        static bool         listenPairExists(const ListenMap& listen_map, const std::string& ip_addr, unsigned int port);
+        
         
         std::vector<unsigned int>   getPortByIPAdress(const std::string& ip_addr) const;
         const std::string&          getServerNames() const { return server_name_; }
         const std::string&          getAllowedMethode() const { return allowed_methods_; }
+        const ListenMap&            getListenMap() const { return listen_; }
 
         
-        typedef std::map<HttpStatusCode, std::string> ErrorPagesMap;
         const ErrorPagesMap&    getErrorPagesMap() const { return error_pages_; }
         
         const LocationMap&  getLocations() const { return location_; }; 
@@ -100,7 +107,7 @@ class ServerConf
         bool                isWithinUploadLocations(const std::string& path) const;
         
         private:
-            std::multimap<std::string,unsigned int> listen_; // TODO: attention overflow int
+            ListenMap listen_; // TODO: attention overflow int
             // TODO: peut-etre gerer la limite port TCP dans le parsing
             std::string autoindex_;
             bool    parse_status_;
@@ -109,7 +116,7 @@ class ServerConf
             std::string allowed_methods_;
             std::string root_;
             std::string index_;
-            std::map<unsigned int, std::string> error_pages_;
+            ErrorPagesMap error_pages_;
             std::set<std::string> upload_locations_;
             LocationMap location_;
                 int     parse_state_;
@@ -145,9 +152,9 @@ class ServerConf
             std::string handleUpload_(const std::string& value);
             std::string handleCGI_(const std::string& value);
 
-            typedef struct {
-        int status;
-        const std::string reason;
+        typedef struct {
+            int status;
+            const std::string reason;
        } HttpStatus;
        static const  HttpStatus    HTTP_STATUS_CODES_[];
        
