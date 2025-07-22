@@ -35,7 +35,7 @@ class Response
             const char* mime;
         };
 
-        bool respond(int epoll_fd);
+        bool respond(uint32_t event_mask, int epoll_fd);
 
         // Getters
         std::string getMessageBody(){return message_body_;}
@@ -58,6 +58,58 @@ class Response
             PARSE_LENIENT_ = 0,
             PARSE_DEFAULT_ = PARSE_STRICT_
         } ParseStrictness;
+
+        // Internal constants
+
+        static const char*                  GET_;
+        static const char*                  POST_;
+        static const char*                  DELETE_;
+        static const char*                  OWS_;
+        static const char*                  CRLF_;
+        static const MimeType               MIMES_TYPES_[];
+        static const time_t                 TIMEOUT_SECONDS_;
+
+        static const size_t                 BUFFER_SIZE_;
+
+
+       // Client Data
+       ClientState&   client_state_;
+        HttpStatusCode& status_code_;
+        
+        
+        // Request Data
+        
+        const Request&              request_;
+        std::string                 method_;
+        std::string                 host_;
+        std::string                 path_;
+        std::string                 query_;
+        int                         port_;
+        std::string                 ip_address_;
+        
+        // Server Conf Data
+        int                                 server_index_;
+        const ServerConf::List&             confs_;
+        const ServerConf::Location*         location_;
+        std::string                         location_route_;
+        std::string                         target_path_;
+
+        // Response Dataext
+        std::map<std::string, std::string>  header_fields_;
+        std::string                         message_body_;
+        ResourceType                        request_resource_type_intent_;
+        std::string                         location_header_;
+
+        std::string                         response_;
+        std::queue<std::string>             responses_;
+
+        bool                                is_cgi;
+        std::string                         cgi_msg_status;
+        bool                                rerouting_;
+        bool                                currently_registered_for_epollout_;
+        
+        std::string                         location_field_;
+        
 
         void    routing_();
         void    parseAbsoluteFormURI_(const std::string& request_target);
@@ -89,49 +141,12 @@ class Response
         const char* getMimeType2_(const std::string& ext);
         const char* getMimeExtension_(const std::string& mime_type);
 
-        void    reset_();
-        // ResourceType    getResourceType_(const std::string& path) const;
-
-
-       // Client Data
-       ClientState&   client_state_;
-        HttpStatusCode& status_code_;
-        
         void    redirection();
-        
-        // Request Data
+
         void    fillHeaderField_();
-        
-        const Request&              request_;
-        std::string                 method_;
-        std::string                 host_;
-        std::string                 path_;
-        std::string                 query_;
-        int                         port_;
-        std::string                 ip_address_;
-        
-        // Server Conf Data
-        int                                 server_index_;
-        const ServerConf::List&             confs_;
-        const ServerConf::Location*         location_;
-        std::string                         location_route_;
-        std::string                         target_path_;
+        void    reset_();
 
-        // Response Dataext
-        std::map<std::string, std::string>  header_fields_;
-        std::string                         message_body_;
-        ResourceType                        request_resource_type_intent_;
-        std::string                         location_header_;
 
-        std::string                         response_;
-        std::queue<std::string>             responses_;
-
-        bool                                is_cgi;
-        std::string                         cgi_msg_status;
-        bool                                rerouting_;
-        
-        std::string                         location_field_;
-        
         void    responseGeneration_();
         std::string getMimeType_(std::string &path);
         std::string getAllowedMethod_();
@@ -139,17 +154,8 @@ class Response
         std::string getReasonPhrase(int response_status_);
         std::string generateErrorPage_();
         void    updateResponseQueue_();
-        void    sendResponse_(int epoll_fd);
+        void    sendResponse_(uint32_t event_mask, int epoll_fd);
 
-        static const char*                  GET_;
-        static const char*                  POST_;
-        static const char*                  DELETE_;
-        static const char*                  OWS_;
-        static const char*                  CRLF_;
-        static const MimeType               MIMES_TYPES_[];
-        static const time_t                 TIMEOUT_SECONDS_;
-
-        static const size_t                 BUFFER_SIZE_;
     };
 
 #endif

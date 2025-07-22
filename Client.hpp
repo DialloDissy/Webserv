@@ -30,7 +30,7 @@ class Client
         
         bool connectionAlive() const;
         void parseRequest(uint32_t event_mask); 
-        void respondRequest(int epoll_fd);
+        void respondRequest(uint32_t event_mask, int epoll_fd);
 
         void    handleRequest(uint32_t event_mask, int epoll_fd);
 

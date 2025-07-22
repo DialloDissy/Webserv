@@ -82,7 +82,8 @@ Response::Response(ClientState& client_state, const Request& request, const Serv
     confs_(confs),
     location_(0),
     request_resource_type_intent_(REGULAR_FILE_TYPE_),
-    is_cgi(false)
+    is_cgi(false),
+    currently_registered_for_epollout_(false)
 { 
 }
 
@@ -456,11 +457,15 @@ void    Response::updateResponseQueue_()
     reset_();
 }
 
-void    Response::sendResponse_(int epoll_fd) {
+void    Response::sendResponse_(uint32_t event_mask, int epoll_fd) {
     Logger::log(LOG_TRACE) << "Response::sendResponse_() : sending response...";
 
     if (responses_.empty()) {
         Logger::log(LOG_TRACE) << "Response::sendResponse_() : skiped";
+        return ;
+    }
+    if (currently_registered_for_epollout_ && !(event_mask & EPOLLOUT)) {
+        Logger::log(LOG_TRACE) << "Response::sendResponse_() : expected data to write but nothing. skipping.";
         return ;
     }
     std::string& buffer = responses_.front();
@@ -471,34 +476,42 @@ void    Response::sendResponse_(int epoll_fd) {
         buffer.erase(0, bytes_written);
 
         status_code_ = 0;
-        if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN | EPOLLOUT)) {
-            Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
-            client_state_.connection_alive = false;
-            return ;
+        if (buffer.empty()) {
+            Logger::log(LOG_TRACE) << "Buffer consumed completely.";
+            responses_.pop();
         }
+
+        if (!buffer.empty() || responses_.size() > 1) {
+            if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN | EPOLLOUT)) {
+                Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
+                client_state_.connection_alive = false;
+                return ;
+            }
+            currently_registered_for_epollout_ = true;
+        }
+        else if (responses_.empty())
+        {
+            if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN)) {
+                Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
+                client_state_.connection_alive = false;
+                return ;
+            }
+            currently_registered_for_epollout_ = false;
+        }
+    }
+    else if (bytes_written == 0) {
+        Logger::log(LOG_WARN) << "Connection closed by peer. Closing...";
+        client_state_.connection_alive = false;
+        return ;
     }
     else {
-        client_state_.connection_alive = false;
-        Logger::log(LOG_WARN) << "Unusual event happened on the socket. Closing connection for safety";
+        Logger::log(LOG_WARN) << "Failed to write into the socket. Retrying.";
+        currently_registered_for_epollout_ = true;
         return ;
     }
-    if (!buffer.empty()) {
-        return ;
-    }
-    Logger::log(LOG_TRACE) << "Buffer consumed completely.";
-        responses_.pop();
-        if (responses_.empty()) {
-        if (!epollModifyEvent(epoll_fd, client_state_.socket_fd, EPOLLIN)) {
-            Logger::log(LOG_ERROR) << "Failed to modify epoll events, closing connection fd=" << client_state_.socket_fd;
-            client_state_.connection_alive = false;
-                return ;
-            }        
-        }
-
-    Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
 }
 
-bool  Response::respond(int epoll_fd)
+bool  Response::respond(uint32_t event_mask, int epoll_fd)
 {
     Logger::log(LOG_TRACE) << "Response::respond() called";
 
@@ -517,8 +530,8 @@ bool  Response::respond(int epoll_fd)
     fillHeaderField_();
     responseGeneration_();
     updateResponseQueue_();
-    sendResponse_(epoll_fd);
-    
+    sendResponse_(event_mask, epoll_fd);
+    Logger::log(LOG_TRACE) << "connection alive: " << client_state_.connection_alive;
     return false;
 }
 

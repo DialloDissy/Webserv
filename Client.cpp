@@ -30,18 +30,18 @@ static bool    isValidStatusCode(unsigned int code)
     return (code >= 100 && code <= 599);
 }
 
-void    Client::respondRequest(int epoll_fd)
+void    Client::respondRequest(uint32_t event_mask, int epoll_fd)
 {
     if (state_.status_code && !isValidStatusCode(state_.status_code))
        state_.status_code = 500;
     
     // responsee...
-    response_.respond(epoll_fd);
+    response_.respond(event_mask, epoll_fd);
 }
 
 void    Client::handleRequest(uint32_t event_mask, int epoll_fd ) {
     request_.parse(event_mask);
-    response_.respond(epoll_fd);
+    response_.respond(event_mask, epoll_fd);
 }
 
 bool Client::connectionAlive() const
