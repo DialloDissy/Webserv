@@ -5,6 +5,8 @@
 #include <exception>
 #include <algorithm>
 
+const unsigned int  ServerConf::MAX_REQUEST_LINE_SIZE = 8192; // 8 KB
+const unsigned int  ServerConf::MAX_HEADER_SIZE = 8192; // 8 KB
 const unsigned int  ServerConf::MAX_BODY_SIZE = 8 * 1024 * 1024; // 8 MB
 
 const char* ServerConf::KEY_INDEX                = "index";
@@ -54,6 +56,7 @@ const ServerConf::HttpStatus ServerConf::HTTP_STATUS_CODES_[] = {
     {415, "Unsupported Media Type"},
     {417, "Expectation Failed"},
     {426, "Upgrade Required"},
+    {431, "Request Header Fields Too Large"},
     {500, "Internal Server Error"},
     {501, "Not Implemented"},
     {502, "Bad Gateway"},

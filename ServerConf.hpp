@@ -46,6 +46,8 @@ class ServerConf
                 virtual const char*	what() const throw();
         };
         
+        static const unsigned int  MAX_REQUEST_LINE_SIZE;
+        static const unsigned int  MAX_HEADER_SIZE;
         static const unsigned int  MAX_BODY_SIZE;
         
         
@@ -150,9 +152,9 @@ class ServerConf
             std::string handleUpload_(const std::string& value);
             std::string handleCGI_(const std::string& value);
 
-            typedef struct {
-        int status;
-        const std::string reason;
+        typedef struct {
+            int status;
+            const std::string reason;
        } HttpStatus;
        static const  HttpStatus    HTTP_STATUS_CODES_[];
        

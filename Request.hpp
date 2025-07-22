@@ -113,6 +113,7 @@ class Request
             NB_DECODE_STATE_
         };
         
+        size_t  header_block_size_;
         int parse_status_;
         int decode_state_;
         unsigned int chunk_size_;

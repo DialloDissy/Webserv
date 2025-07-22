@@ -74,6 +74,7 @@ void    Request::reset_() {
     http_version_.clear();
     header_fields_.clear();
     message_body_.clear();
+    header_block_size_ = 0;
     parse_status_ = REQUEST_LINE_;
     decode_state_ = READ_ENCODING_;
     chunk_size_ = 0;
@@ -192,10 +193,18 @@ bool Request::parseHeaderFields_()
     int pos_separator = 0;
     size_t size = sizeof(Request::array_header_fields_) / sizeof(std::string);
     int flag = false;
+    header_block_size_ += line_.size() + strlen(CRLF_);
+    if (header_block_size_ > ServerConf::MAX_HEADER_SIZE) {
+        status_code_ = 431;
+        return false;
+    }
     if(line_.empty())
     {
         if(header_fields_.empty())
+        {
+            status_code_ = 400;
             return(false);
+        }
         else
         {
             if (header_fields_.count(HOST_FIELDNAME) && host_.empty()) {
@@ -204,6 +213,7 @@ bool Request::parseHeaderFields_()
                 host_ = value.substr(0, end_host);
             }
             if (!header_fields_.count(HOST_FIELDNAME) || !isValidHTTPHost(host_)) {
+                status_code_ = 400;
                 return false;
             }
             parse_status_ = BODY_;
@@ -211,11 +221,20 @@ bool Request::parseHeaderFields_()
         }
     }
     if(!one_seperator_and_pos(line_,pos_separator))
-    return(false);
+    {
+        status_code_ = 400;
+        return(false);
+    }
     if(!parseFirstString( first_string ,line_,pos_separator))
-    return(false);
+    {
+        status_code_ = 400;
+        return(false);
+    }
     if(!parseSecondString(second_string,first_string,pos_separator,line_,array_header_fields_,size))
-    return(false);
+    {
+        status_code_ = 400;
+        return(false);
+    }
     if(header_fields_.count(first_string) > 0)
     {
         for (size_t i = 0; i < size; ++i)
@@ -232,7 +251,10 @@ bool Request::parseHeaderFields_()
             }
         }
         if(flag == false)
+        {
+            status_code_ = 400;
             return(false);
+        }
     }
     else if (is_non_whitespace_string(second_string))
         header_fields_[first_string] = second_string;
@@ -351,6 +373,12 @@ bool Request::parseRequestLine_()
     if (line_.empty())
         return true;
 
+    if (line_.size() > ServerConf::MAX_REQUEST_LINE_SIZE) {
+        Logger::log(LOG_WARN) << "request line is too large (> 8 kb limit)";
+        status_code_ = 414;
+        return false;
+    }
+
     std::string token;
     std::istringstream iss(line_);
 
@@ -411,6 +439,7 @@ int Request::parseBody_()
     Logger::log(LOG_TRACE) << "Transfer-Encoding header field: " << (header_fields_.count(TRANSFER_ENCODING_FIELDNAME) ? "yes" : "no");
 	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)
         && header_fields_.count(CONTENT_LENGTH_FIELDNAME)) {
+        status_code_ = 400;
 		return ERROR_;
 	}
 	if (header_fields_.count(TRANSFER_ENCODING_FIELDNAME)) {
@@ -439,6 +468,7 @@ bool    Request::parseBodyChunkReadSize_(int& status)
     if (!std::isalnum(token[0])) {
         // respond 400 Bad Request
         Logger::log(LOG_WARN) << "Non alpha numerical char in chunk-size line: '" << line << "'";
+        status_code_ = 400;
         return status = ERROR_, false;
     }
         // std::cout << token << std::endl;
@@ -446,6 +476,7 @@ bool    Request::parseBodyChunkReadSize_(int& status)
     if (!extractHex(token, chunk_size_)) {
         // respond 400 Bad Request
         Logger::log(LOG_WARN) << "chunk-size line can't be parsed as hex value: '" << line << "'";
+        status_code_ = 400;
         return status = ERROR_, false;
 
     }
@@ -466,13 +497,13 @@ bool    Request::parseBodyChunkData_(int& status)
     // extract data
     if (message_body_.length() + chunk_size_ > ServerConf::MAX_BODY_SIZE) {
         Logger::log(LOG_WARN) << "Payload too large: message_body_ length would exceed MAX_BODY_SIZE";
-        // respond  413 Payload Too Large
+        status_code_ = 413;
         return status = ERROR_, false;
     }
     std::string data_chunk = buffer_.substr(0, chunk_size_);
     if (buffer_.compare(chunk_size_, 2, CRLF_) != 0) {
-        // respond 400 Bad Request
         Logger::log(LOG_WARN) << "Expected CRLF after chunk data but not found";
+        status_code_ = 400;
         return status = ERROR_, false;
     }
 
@@ -560,14 +591,14 @@ bool    Request::parseBodyChunkTrailer_(int& status)
         return false;
     }
     if (isForbiddenHeaderFieldChar(line)) {
-        // respond 400 Bad Request
+        status_code_ = 400;
         return status = ERROR_, false;
     }
     
     if (isAllowedTrailerHeader_(line)) {
         line_ = line;
         if (!parseHeaderFields_()) {
-            // respond 400 Bad Request
+            status_code_ = 400;
             return status = ERROR_, false;
         }
     }
@@ -602,6 +633,7 @@ bool Request::parseTransferEncoding_(int& status) {
             // unsupported transfer-coding
             // respond(501, "Not Implemented");
             Logger::log(LOG_WARN) << "Unsuported transfer-encoding '" << token << "'";
+            status_code_ = 400;
             return status = ERROR_, false;
         }
 
@@ -610,6 +642,7 @@ bool Request::parseTransferEncoding_(int& status) {
         if (count > 1) {
             // respond(400, "Bad Request");
             Logger::log(LOG_WARN) << "chunked transfer-encoding can only be applied once";
+            status_code_ = 400;
             return status = ERROR_, false;
         }
     }
@@ -619,6 +652,7 @@ bool Request::parseTransferEncoding_(int& status) {
         // TE header present but no chunked coding → 400
         // respond(400, "Bad Request");
         Logger::log(LOG_WARN) << "No chunked transfer-encoding";
+        status_code_ = 400;
         return status = ERROR_, false;
     }
 
@@ -650,7 +684,10 @@ int Request::getBodyByContentLength_()
     {
         byte_needed_ = stringToInt(header_fields_[CONTENT_LENGTH_FIELDNAME]);
         if(byte_needed_ < 0 || byte_needed_ > ServerConf::MAX_BODY_SIZE)
+        {
+            status_code_ = 413;
             return(0);
+        }
     }
     buffer_length = buffer_.size();
     std::cout<<"buffer length :"<<buffer_length<<std::endl;
@@ -729,7 +766,6 @@ bool Request::parse(uint32_t event_mask)
             {
                 // std::cout<<"----------------"<< line_<<std::endl;
                 if(!parseHeaderFields_()) {
-                    client_state_.status_code = 400;
                     // input update
                     return(false);
                 }
@@ -766,8 +802,6 @@ bool Request::parse(uint32_t event_mask)
         if(parseBody_() == ERROR_)
         {
             std::cerr << "Error parsing body" << std::endl;
-            // input update
-            client_state_.status_code = 400;
             return(false);
         }
     }
