@@ -49,6 +49,7 @@ void HandlerCgi::initEnvCgi_()
         std::string value;
         request_.getHeaderField(Request::CONTENT_TYPE_FIELDNAME, value);
         env_cgi_["CONTENT_TYPE"] = value;
+        env_cgi_["CONTENT_LENGTH"] = intToString(request_.getMessageBody().size());
     }
 
     // GATEWAY_INTERFACE: Always
