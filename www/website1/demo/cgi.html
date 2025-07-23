@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CGI Demo - Webserv</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-pattern"></div>
+    
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">⚙️</div>
+                <h1>CGI Demo</h1>
+            </div>
+            <p class="subtitle">Test server-side script execution and dynamic content generation</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="intro">
+            <h2>Test CGI Script Execution</h2>
+            <p>Explore server-side scripting capabilities with Python and PHP</p>
+        </section>
+
+        <section class="demo-list">
+            <a href="/cgi/python_demo.py" class="demo-list-item">
+                <div class="list-item-icon">🐍</div>
+                <div class="list-item-content">
+                    <h3 class="list-item-title">
+                        Python CGI Script
+                        <span class="list-item-badge" style="background: rgba(255, 193, 7, 0.1); color: #856404;">PYTHON</span>
+                    </h3>
+                    <p class="list-item-description">
+                        Execute a Python script via CGI. Demonstrates server-side Python execution and dynamic HTML generation.
+                    </p>
+                    <code class="list-item-url">GET /cgi/python_demo.py</code>
+                </div>
+            </a>
+
+            <a href="/cgi/php_demo.php" class="demo-list-item">
+                <div class="list-item-icon">🌐</div>
+                <div class="list-item-content">
+                    <h3 class="list-item-title">
+                        PHP CGI Script
+                        <span class="list-item-badge" style="background: rgba(102, 51, 153, 0.1); color: #663399;">PHP</span>
+                    </h3>
+                    <p class="list-item-description">
+                        Execute a PHP script via CGI. Shows server-side PHP processing and dynamic content creation.
+                    </p>
+                    <code class="list-item-url">GET /cgi/php_demo.php</code>
+                </div>
+            </a>
+        </section>
+
+        <section class="features">
+            <h3>CGI Features</h3>
+            <div class="feature-list">
+                <div class="feature-item">
+                    <span class="feature-icon">🐍</span>
+                    <span>Python Script Execution</span>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">🌐</span>
+                    <span>PHP Script Processing</span>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">⚡</span>
+                    <span>Dynamic Content Generation</span>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">🔄</span>
+                    <span>Environment Variables</span>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">📊</span>
+                    <span>Server Information</span>
+                </div>
+                <div class="feature-item">
+                    <span class="feature-icon">🛠️</span>
+                    <span>Request Processing</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="back-navigation" style="text-align: center;">
+            <a href="/" class="back-button">
+                <span class="back-button-icon">⬅️</span>
+                <span>Back to Main Demo</span>
+            </a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2025 Webserv Project. Testing CGI script execution.</p>
+            <div class="footer-links">
+                <a href="/">Main Demo</a>
+                <a href="/uploads/">View Uploads</a>
+                <a href="/status">Server Status</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Request Builder - Webserv</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-pattern"></div>
+    
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">⚙️</div>
+                <h1>Custom Request Builder</h1>
+            </div>
+            <p class="subtitle">Build your own POST request with custom parameters</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="intro">
+            <h2>Create Custom POST Request</h2>
+            <p>Full control over filename, content-type, and request body</p>
+        </section>
+
+        <section style="max-width: 700px; margin: 0 auto;">
+            <form action="/uploads/" method="post" style="background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);">
+                <div style="margin-bottom: 25px;">
+                    <label for="filename" style="display: block; font-weight: 600; margin-bottom: 8px; color: #333;">Filename:</label>
+                    <input 
+                        type="text" 
+                        id="filename" 
+                        name="filename" 
+                        placeholder="e.g., myfile.txt, data.json, script.js"
+                        required
+                        style="width: 100%; padding: 12px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 16px; transition: border-color 0.3s ease;"
+                        onfocus="this.style.borderColor='#667eea'"
+                        onblur="this.style.borderColor='#e9ecef'"
+                    >
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <label for="content_type" style="display: block; font-weight: 600; margin-bottom: 8px; color: #333;">Content-Type:</label>
+                    <select 
+                        id="content_type" 
+                        name="content_type"
+                        style="width: 100%; padding: 12px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 16px; transition: border-color 0.3s ease;"
+                        onfocus="this.style.borderColor='#667eea'"
+                        onblur="this.style.borderColor='#e9ecef'"
+                    >
+                        <option value="text/plain">text/plain</option>
+                        <option value="text/html">text/html</option>
+                        <option value="application/json">application/json</option>
+                        <option value="application/xml">application/xml</option>
+                        <option value="text/css">text/css</option>
+                        <option value="application/javascript">application/javascript</option>
+                        <option value="text/csv">text/csv</option>
+                        <option value="application/octet-stream">application/octet-stream</option>
+                    </select>
+                </div>
+
+                <div style="margin-bottom: 30px;">
+                    <label for="body" style="display: block; font-weight: 600; margin-bottom: 8px; color: #333;">Request Body:</label>
+                    <textarea 
+                        id="body" 
+                        name="body" 
+                        rows="12" 
+                        placeholder="Enter your custom content here..."
+                        required
+                        style="width: 100%; padding: 15px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 16px; font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace; resize: vertical; transition: border-color 0.3s ease;"
+                        onfocus="this.style.borderColor='#667eea'"
+                        onblur="this.style.borderColor='#e9ecef'"
+                    ></textarea>
+                    <small style="color: #6c757d; font-size: 14px;">Tip: Content will be processed according to the selected content-type</small>
+                </div>
+
+                <button type="submit" style="width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: transform 0.2s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+                    Send Custom Request
+                </button>
+            </form>
+        </section>
+
+        <section class="back-navigation" style="text-align: center; margin-top: 40px;">
+            <a href="/demo/post.html" class="back-button">
+                <span class="back-button-icon">⬅️</span>
+                <span>Back to POST Demo</span>
+            </a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2025 Webserv Project. Custom request builder.</p>
+        </div>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basic POST Form - Webserv</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-pattern"></div>
+    
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">📋</div>
+                <h1>Basic POST Form</h1>
+            </div>
+            <p class="subtitle">Simple form submission with text/plain content</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="intro">
+            <h2>Test Basic POST Request</h2>
+            <p>Submit text data using a simple POST form with text/plain content type</p>
+        </section>
+
+        <section style="max-width: 600px; margin: 0 auto;">
+            <form action="/uploads/" method="post" enctype="text/plain" style="background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);">
+                <div style="margin-bottom: 25px;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #333;">Content-Type:</label>
+                    <select disabled style="width: 100%; padding: 12px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 16px; background: #f8f9fa; color: #6c757d;">
+                        <option>text/plain</option>
+                    </select>
+                    <small style="color: #6c757d; font-size: 14px;">Fixed content type for this demo</small>
+                </div>
+
+                <div style="margin-bottom: 30px;">
+                    <label for="body" style="display: block; font-weight: 600; margin-bottom: 8px; color: #333;">Request Body:</label>
+                    <textarea 
+                        id="body" 
+                        name="body" 
+                        rows="10" 
+                        placeholder="Enter your message here..."
+                        required
+                        style="width: 100%; padding: 15px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 16px; font-family: inherit; resize: vertical; transition: border-color 0.3s ease;"
+                        onfocus="this.style.borderColor='#667eea'"
+                        onblur="this.style.borderColor='#e9ecef'"
+                    ></textarea>
+                </div>
+
+                <button type="submit" style="width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: transform 0.2s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+                    Send POST Request
+                </button>
+            </form>
+        </section>
+
+        <section class="back-navigation" style="text-align: center; margin-top: 40px;">
+            <a href="/demo/post.html" class="back-button">
+                <span class="back-button-icon">⬅️</span>
+                <span>Back to POST Demo</span>
+            </a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2025 Webserv Project. Basic POST form test.</p>
+        </div>
+    </footer>
+</body>
+</html>
