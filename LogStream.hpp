@@ -8,7 +8,7 @@
 class LogStream
 {
     public:
-        LogStream(const LogLevel min_level, const LogLevel level, const bool quiet, std::ofstream* log_file);
+        LogStream(const LogLevel min_level, const LogLevel level, const bool quiet, std::ofstream* log_file, std::ostream* out_stream);
         LogStream(const LogStream& copy);
         ~LogStream();
 
@@ -28,6 +28,7 @@ class LogStream
         std::ostringstream  oss_;
         const LogLevel      level_;
         // Terminal logging
+        std::ostream* out_stream_;
         const bool          quiet_;
         // File logging
         std::ofstream*      log_file_;
