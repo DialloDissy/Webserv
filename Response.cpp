@@ -416,6 +416,9 @@ void Response::responseGeneration_()
             response_ += it->second;
             response_ += CRLF_;
         }
+    for (size_t i = 0; i < cookies_.size(); ++i) {
+        response_ += "Set-Cookie: " + cookies_[i] + CRLF_;
+    }
     response_ += CRLF_;
     response_ += message_body_;
     // std::cout<<response_<<std::endl;
@@ -446,6 +449,7 @@ void    Response::reset_() {
     is_cgi = false;
     cgi_msg_status.clear();
     location_field_.clear();
+    cookies_.clear();
 
     // Do not reset status_code_ here, as it is managed by the response flow
 }

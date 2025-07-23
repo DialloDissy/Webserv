@@ -223,7 +223,12 @@ bool HandlerCgi::parseHeaderCgi(std::string &line)
     if (key.empty())
         return false;
 
-    response_.addHeaderField(key, value);
+    if (caseInsensitiveEquality(key, "set-cookie")) {
+        response_.addCookie(value);
+    }
+    else {
+        response_.addHeaderField(key, value);
+    }
     return true;
 
 }
