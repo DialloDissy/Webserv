@@ -104,7 +104,7 @@ void HandlerCgi::initEnvCgi_()
 
         if (excluded_header_field.find(key) == std::string::npos) {
             key = "HTTP_" + getUpperStr(key);
-            key.replace(key.begin(), key.end(), '-', '_');
+            std::replace(key.begin(), key.end(), '-', '_');
             env_cgi_[key] = value;
         }
     }
