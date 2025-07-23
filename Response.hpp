@@ -45,7 +45,7 @@ class Response
         bool    addHeaderField(std::string field_name, const std::string& value);
         void    setMessageBody(std::string &message);
         void    setCgiMsgStatus(std::string &message_status){cgi_msg_status = message_status;}
-
+        void    addCookie(const std::string& cookie) { cookies_.push_back(cookie); }
 
     private:
         Response(const Response &other);
@@ -107,6 +107,7 @@ class Response
         std::string                         cgi_msg_status;
         bool                                rerouting_;
         bool                                currently_registered_for_epollout_;
+        std::vector<std::string>            cookies_;
         
         std::string                         location_field_;
         

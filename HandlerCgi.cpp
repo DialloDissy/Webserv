@@ -104,7 +104,7 @@ void HandlerCgi::initEnvCgi_()
 
         if (excluded_header_field.find(key) == std::string::npos) {
             key = "HTTP_" + getUpperStr(key);
-            key.replace(key.begin(), key.end(), '-', '_');
+            std::replace(key.begin(), key.end(), '-', '_');
             env_cgi_[key] = value;
         }
     }
@@ -223,7 +223,12 @@ bool HandlerCgi::parseHeaderCgi(std::string &line)
     if (key.empty())
         return false;
 
-    response_.addHeaderField(key, value);
+    if (caseInsensitiveEquality(key, "set-cookie")) {
+        response_.addCookie(value);
+    }
+    else {
+        response_.addHeaderField(key, value);
+    }
     return true;
 
 }
@@ -362,9 +367,9 @@ void    HandlerCgi::childProcess_()
         ++i;
     }
     env[size_map] = NULL;
-    std::cerr << "query string [env_cgi]: " << env_cgi_["QUERY_STRING"] << std::endl;
+    Logger::log(LOG_TRACE, std::cerr) << "query string [env_cgi]: " << env_cgi_["QUERY_STRING"];
     for (size_t j = 0; j < size_map; ++j) {
-        std::cerr << "env[" << j << "]: " << env[j] << std::endl;
+        Logger::log(LOG_TRACE, std::cerr) << "env[" << j << "]: " << env[j];
     }
     execle(cgi_data_.cgi_bin.c_str(), cgi_data_.cgi_bin.c_str(), script_filename_.c_str(),(char *)NULL,env);
     for (size_t i = 0; i < size_map; ++i){

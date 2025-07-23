@@ -7,10 +7,12 @@ LogStream::LogStream(
     const LogLevel min_level,
     const LogLevel level,
     const bool quiet,
-    std::ofstream* log_file
+    std::ofstream* log_file,
+    std::ostream* out_stream
 ):
     is_log_to_display_(level < LOG_UNKNOWN && level >= min_level),
     level_(level),
+    out_stream_(out_stream),
     quiet_(quiet),
     log_file_(log_file)
 {
@@ -26,7 +28,7 @@ LogStream::~LogStream()
     std::string level_str = getUpperStr(levelToString_(level_));
 
     if (!quiet_) {
-        std::cout << ANSI_GRAY << "[" << timestamp << "]"
+        *out_stream_ << ANSI_GRAY << "[" << timestamp << "]"
                   << ANSI_RESET
                   << getLogColor_(level_) << "[" << level_str << "]"
                   << ANSI_RESET << " " << oss_.str() << std::endl;

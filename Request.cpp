@@ -731,19 +731,21 @@ bool Request::parse(uint32_t event_mask)
     }
     buffer_ += std::string(buff, bytes_read);
 
-    // Display buffer_ content with non-printable chars as \0xx
-    std::ostringstream oss;
-    for (size_t i = 0; i < buffer_.size(); ++i) {
-        unsigned char c = static_cast<unsigned char>(buffer_[i]);
-        if (isprint(c)) {
-            oss << buffer_[i];
-        } else {
-            char buf[8];
-            snprintf(buf, sizeof(buf), "\\x%02X", c);
-            oss << buf;
+    if (Logger::isEnabledLevel(LOG_TRACE)) {
+        // Display buffer_ content with non-printable chars as \0xx
+        std::ostringstream oss;
+        for (size_t i = 0; i < buffer_.size(); ++i) {
+            unsigned char c = static_cast<unsigned char>(buffer_[i]);
+            if (isprint(c)) {
+                oss << buffer_[i];
+            } else {
+                char buf[8];
+                snprintf(buf, sizeof(buf), "\\x%02X", c);
+                oss << buf;
+            }
         }
+        Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << oss.str();
     }
-    Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << oss.str();
 
     // int j = 0;
     Logger::log(LOG_TRACE) << "buffer size = " << buffer_.size();
@@ -817,17 +819,22 @@ bool Request::parse(uint32_t event_mask)
 
     Logger::log(LOG_TRACE) <<"----------BUFFER-------------";
     Logger::log(LOG_TRACE) <<buffer_;
-        
-    Logger::log(LOG_TRACE)  << "message body: ";
-    for (size_t i = 0; i < message_body_.size(); ++i) {
-        unsigned char c = static_cast<unsigned char>(message_body_[i]);
-        if (isprint(c)) {
-             Logger::log(LOG_TRACE) << message_body_[i];
-        } else {
-            std::ostringstream hex_stream;
-            hex_stream << "\\x" << std::uppercase << std::setfill('0') << std::setw(2) << std::hex << static_cast<int>(c);
-            Logger::log(LOG_TRACE) << hex_stream.str();
+    
+    if (Logger::isEnabledLevel(LOG_TRACE)) {
+        Logger::log(LOG_TRACE)  << "message body: ";
+        // Display buffer_ content with non-printable chars as \0xx
+        std::ostringstream oss;
+        for (size_t i = 0; i < buffer_.size(); ++i) {
+            unsigned char c = static_cast<unsigned char>(buffer_[i]);
+            if (isprint(c)) {
+                oss << buffer_[i];
+            } else {
+                char buf[8];
+                snprintf(buf, sizeof(buf), "\\x%02X", c);
+                oss << buf;
+            }
         }
+        Logger::log(LOG_TRACE) << oss.str();
     }
     
     if (parse_status_ == DONE_) {

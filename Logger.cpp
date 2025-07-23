@@ -24,13 +24,18 @@ void    Logger::init(LogLevel min_level, const std::string& log_file_path, bool 
 }
 
 
-LogStream    Logger::log(LogLevel log_level)
+LogStream    Logger::log(LogLevel log_level, std::ostream& out_stream)
 {
     if (!is_init_) {
-        return LogStream(min_level_, LOG_UNKNOWN, quiet_, 0);
+        return LogStream(min_level_, LOG_UNKNOWN, quiet_, 0, &out_stream);
     }
-    return LogStream(min_level_, log_level, quiet_, &ofs_log_);       
+    return LogStream(min_level_, log_level, quiet_, &ofs_log_, &out_stream);       
 }
+
+bool Logger::isEnabledLevel(LogLevel level) {
+    return is_init_ && level >= min_level_ && level < LOG_UNKNOWN;
+}
+
 
 void    Logger::shutdown() {
     if (is_init_ && ofs_log_.is_open()) {
