@@ -69,6 +69,9 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 debug:
 	$(MAKE) DEBUG=1
 
+www:
+	git clone https://github.com/s-t-e-v/webserv_demo www
+
 # Valgrind runs
 v: debug
 	valgrind --leak-check=full ./$(NAME_DEBUG) $(ARGS)
