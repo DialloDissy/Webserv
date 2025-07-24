@@ -824,10 +824,10 @@ bool Request::parse(uint32_t event_mask)
         Logger::log(LOG_TRACE)  << "message body: ";
         // Display buffer_ content with non-printable chars as \0xx
         std::ostringstream oss;
-        for (size_t i = 0; i < buffer_.size(); ++i) {
-            unsigned char c = static_cast<unsigned char>(buffer_[i]);
+        for (size_t i = 0; i < message_body_.size(); ++i) {
+            unsigned char c = static_cast<unsigned char>(message_body_[i]);
             if (isprint(c)) {
-                oss << buffer_[i];
+                oss << message_body_[i];
             } else {
                 char buf[8];
                 snprintf(buf, sizeof(buf), "\\x%02X", c);

@@ -55,6 +55,102 @@
             color: #666;
             font-size: 14px;
         }
+        .file-actions {
+            display: flex;
+            gap: 10px;
+            margin-left: auto;
+        }
+        .remove-file {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 15px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+        .remove-file:hover {
+            background: #c82333;
+        }
+        .status-message {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-weight: 500;
+        }
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .upload-progress {
+            display: none;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: #e9ecef;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 6px;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        .action-btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #0056b3;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
     </style>
 </head>
 <body>
@@ -66,18 +162,18 @@
                 <div class="logo-icon">📄</div>
                 <h1>Single File Upload</h1>
             </div>
-            <p class="subtitle">Upload a single file using multipart/form-data</p>
+            <p class="subtitle">Upload a single file with async feedback</p>
         </div>
     </header>
 
     <main class="container">
         <section class="intro">
-            <h2>Upload Single File via POST</h2>
-            <p>Test single file upload functionality with drag & drop support</p>
+            <h2>Upload Single File via POST with JavaScript</h2>
+            <p>Test single file upload functionality with drag & drop and real-time feedback</p>
         </section>
 
         <section style="max-width: 600px; margin: 0 auto;">
-            <form action="/uploads/" method="post" enctype="multipart/form-data" style="background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);">
+            <form id="uploadForm" style="background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);">
 
                 <div class="upload-zone" id="uploadZone">
                     <div style="pointer-events: none;">
@@ -97,12 +193,37 @@
                                 <span id="fileSize"></span> • <span id="fileType"></span>
                             </div>
                         </div>
+                        <div class="file-actions">
+                            <button type="button" class="remove-file" onclick="removeFile()">Remove</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="upload-progress" id="uploadProgress">
+                    <div class="progress-header">
+                        <span id="progressFileName">Uploading...</span>
+                        <span id="progressStatus">⏳ Preparing</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
                     </div>
                 </div>
 
                 <button type="submit" id="submitBtn" disabled style="width: 100%; padding: 15px; background: #ccc; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: not-allowed; transition: all 0.3s ease; margin-top: 30px;">
                     Select a file to upload
                 </button>
+
+                <div id="statusMessage"></div>
+                <div id="fileActions" style="display: none;">
+                    <div class="action-buttons">
+                        <a href="/uploads/" class="action-btn btn-primary" target="_blank">
+                            📁 View Uploads Directory
+                        </a>
+                        <button type="button" onclick="resetForm()" class="action-btn btn-secondary">
+                            🔄 Upload Another File
+                        </button>
+                    </div>
+                </div>
             </form>
         </section>
 
@@ -116,7 +237,11 @@
 
     <footer>
         <div class="footer-content">
-            <p>&copy; 2025 Webserv Project. Single file upload test.</p>
+            <p>&copy; 2025 Webserv Project. Single file upload with async feedback.</p>
+            <div class="footer-links">
+                <a href="/">Main Demo</a>
+                <a href="/uploads/">View Uploads</a>
+            </div>
         </div>
     </footer>
 
@@ -128,11 +253,20 @@
         const fileSize = document.getElementById('fileSize');
         const fileType = document.getElementById('fileType');
         const submitBtn = document.getElementById('submitBtn');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const progressFileName = document.getElementById('progressFileName');
+        const progressStatus = document.getElementById('progressStatus');
+        const progressFill = document.getElementById('progressFill');
+        const statusMessage = document.getElementById('statusMessage');
+        const fileActions = document.getElementById('fileActions');
+        
+        let selectedFile = null;
 
         // File input change handler
         fileInput.addEventListener('change', function() {
             if (this.files.length > 0) {
-                displayFile(this.files[0]);
+                selectedFile = this.files[0];
+                displayFile(selectedFile);
             }
         });
 
@@ -152,8 +286,84 @@
             this.classList.remove('dragover');
             
             if (e.dataTransfer.files.length > 0) {
-                fileInput.files = e.dataTransfer.files;
-                displayFile(e.dataTransfer.files[0]);
+                selectedFile = e.dataTransfer.files[0];
+                
+                // Update file input
+                const dt = new DataTransfer();
+                dt.items.add(selectedFile);
+                fileInput.files = dt.files;
+                
+                displayFile(selectedFile);
+            }
+        });
+
+        // Form submission with async upload
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!selectedFile) {
+                showStatus('Please select a file to upload.', 'error');
+                return;
+            }
+            
+            // Show progress and hide other elements
+            uploadProgress.style.display = 'block';
+            fileActions.style.display = 'none';
+            statusMessage.innerHTML = '';
+            
+            // Update UI
+            progressFileName.textContent = `Uploading: ${selectedFile.name}`;
+            progressStatus.textContent = '⏳ Preparing';
+            progressFill.style.width = '0%';
+            
+            // Disable submit button
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '⏳ Uploading...';
+            submitBtn.style.background = '#ccc';
+            
+            try {
+                // Update progress
+                progressStatus.textContent = '📤 Uploading';
+                progressFill.style.width = '50%';
+                
+                // Create FormData for multipart upload
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                
+                const response = await fetch('/uploads/', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                // Complete progress
+                progressFill.style.width = '100%';
+                
+                if (response.ok) {
+                    progressStatus.textContent = '✅ Success';
+                    showStatus(`✅ File "${selectedFile.name}" uploaded successfully!`, 'success');
+                    fileActions.style.display = 'block';
+                    
+                    // Hide file preview after successful upload
+                    setTimeout(() => {
+                        filePreview.style.display = 'none';
+                        uploadProgress.style.display = 'none';
+                    }, 2000);
+                    
+                } else {
+                    progressStatus.textContent = `❌ Failed (${response.status})`;
+                    progressFill.style.background = '#dc3545';
+                    showStatus(`❌ Upload failed: HTTP ${response.status} - ${response.statusText}`, 'error');
+                }
+                
+            } catch (error) {
+                progressStatus.textContent = '❌ Network Error';
+                progressFill.style.background = '#dc3545';
+                showStatus(`❌ Network error: ${error.message}`, 'error');
+            } finally {
+                // Reset submit button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '📤 Upload File';
+                submitBtn.style.background = 'linear-gradient(135deg, #667eea, #764ba2)';
             }
         });
 
@@ -163,10 +373,36 @@
             fileType.textContent = file.type || 'Unknown type';
             
             filePreview.style.display = 'block';
+            uploadProgress.style.display = 'none';
+            fileActions.style.display = 'none';
+            statusMessage.innerHTML = '';
+            
             submitBtn.disabled = false;
             submitBtn.style.background = 'linear-gradient(135deg, #667eea, #764ba2)';
             submitBtn.style.cursor = 'pointer';
             submitBtn.textContent = 'Upload File';
+        }
+
+        function removeFile() {
+            selectedFile = null;
+            fileInput.value = '';
+            filePreview.style.display = 'none';
+            uploadProgress.style.display = 'none';
+            fileActions.style.display = 'none';
+            statusMessage.innerHTML = '';
+            
+            submitBtn.disabled = true;
+            submitBtn.style.background = '#ccc';
+            submitBtn.style.cursor = 'not-allowed';
+            submitBtn.textContent = 'Select a file to upload';
+        }
+
+        function showStatus(message, type) {
+            statusMessage.innerHTML = `<div class="status-message status-${type}">${message}</div>`;
+        }
+        
+        function resetForm() {
+            removeFile();
         }
     </script>
 </body>
