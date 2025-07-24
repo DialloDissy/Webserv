@@ -6,9 +6,27 @@ import sys
 import urllib.parse
 import uuid
 import datetime
+import json
 
-# Simple session storage (in production, use database or file system)
-sessions = {}
+SESSION_FILE = '/tmp/webserv_sessions.json'
+
+def load_sessions():
+    """Load sessions from file"""
+    try:
+        if os.path.exists(SESSION_FILE):
+            with open(SESSION_FILE, 'r') as f:
+                return json.load(f)
+    except:
+        pass
+    return {}
+
+def save_sessions(sessions):
+    """Save sessions to file"""
+    try:
+        with open(SESSION_FILE, 'w') as f:
+            json.dump(sessions, f)
+    except:
+        pass
 
 def get_session_from_cookie():
     """Extract session ID from cookies"""
@@ -28,12 +46,18 @@ def handle_post():
         
         username = parsed_data.get('username', [''])[0]
         if username:
+            # Load existing sessions
+            sessions = load_sessions()
+            
             # Create session
             session_id = str(uuid.uuid4())
             sessions[session_id] = {
                 'user': username,
-                'created': datetime.datetime.now()
+                'created': datetime.datetime.now().isoformat()
             }
+            
+            # Save sessions
+            save_sessions(sessions)
             
             # Set cookie and redirect
             print(f"Set-Cookie: session_id={session_id}; Path=/; HttpOnly")
@@ -195,6 +219,7 @@ if request_method == 'POST':
         sys.exit(0)
 
 # Check if already logged in
+sessions = load_sessions()
 session_id = get_session_from_cookie()
 if session_id and session_id in sessions:
     print("Location: secret.py")

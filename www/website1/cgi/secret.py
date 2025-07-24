@@ -3,9 +3,19 @@
 
 import os
 import datetime
+import json
 
-# Simple session storage (should match login.py)
-sessions = {}
+SESSION_FILE = '/tmp/webserv_sessions.json'
+
+def load_sessions():
+    """Load sessions from file"""
+    try:
+        if os.path.exists(SESSION_FILE):
+            with open(SESSION_FILE, 'r') as f:
+                return json.load(f)
+    except:
+        pass
+    return {}
 
 def get_session_from_cookie():
     """Extract session ID from cookies"""
@@ -18,6 +28,7 @@ def get_session_from_cookie():
 
 def get_user_from_session():
     """Get username from session"""
+    sessions = load_sessions()
     session_id = get_session_from_cookie()
     if session_id and session_id in sessions:
         return sessions[session_id]['user']
