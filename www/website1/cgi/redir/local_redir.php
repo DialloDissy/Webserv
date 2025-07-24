@@ -1,4 +1,4 @@
 <?php
-header("Location: /redir/redir.html");
+header("Location: /redir_fallback/local_cgi_redir.html");
 exit;
 ?>
