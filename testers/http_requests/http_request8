@@ -1,3 +1,0 @@
-GET /cgi/local_redir_with_quey.php?name=Steven&age=29&hobby=programing&height=202 HTTP/1.1^
-Host: sbandaog.42.fr^
-^
