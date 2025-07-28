@@ -71,6 +71,7 @@ debug:
 
 www:
 	git clone https://github.com/s-t-e-v/webserv_demo www
+	mkdir -p www/website1/uploads
 
 # Valgrind runs
 v: debug
