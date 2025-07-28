@@ -106,8 +106,6 @@ bool    Server::init_()
             int listen_socket = initSocket();
             if (listen_socket < 0)
                 return false;
-
-                
                 // Set the socket into non-blocking mode
             setNonBlocking(listen_socket);
             
@@ -180,13 +178,9 @@ void    Server::run()
                     break;
                 }       
 
-
             }
             else {
                 uint32_t event_mask = events[n].events;
-                // Handle the request (persistant connection)
-                // clients_.at(event_fd)->parseRequest(events[n]);
-                // clients_.at(event_fd)->respondRequest(events[n], epollfd_);
                 try{
                     clients_.at(event_fd)->handleRequest(event_mask, epollfd_);
                      Logger::log(LOG_TRACE)  << "New connection";

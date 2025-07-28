@@ -29,9 +29,6 @@ class Client
         ~Client();
         
         bool connectionAlive() const;
-        void parseRequest(uint32_t event_mask); 
-        void respondRequest(uint32_t event_mask, int epoll_fd);
-
         void    handleRequest(uint32_t event_mask, int epoll_fd);
 
         const time_t&  getStartTime() const { return start_time_; }

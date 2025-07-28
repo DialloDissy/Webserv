@@ -84,8 +84,6 @@ void    Request::reset_() {
 
 static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
 {
-    // recuperer excatement la cle 
-    // int count_separator = 0;
     
     for(unsigned long i = 0;i<line_.size() ;i++)
     {
@@ -95,8 +93,6 @@ static bool one_seperator_and_pos(std::string &line_,int &pos_separator )
                 return(true);
         }
     }
-    // if(count_separator != 1)
-    //     return(false);
     return(false);  
 }
 static int countWords(const std::string& line) {
@@ -122,8 +118,6 @@ static bool handleComma(std::string &second_string)
 {
     std::istringstream iss(second_string);
     std::string line;
-    // if(word == 0)
-    //     return(true);
     while(getline(iss,line,','))
     {
         if(!is_non_whitespace_string(line))
@@ -163,27 +157,9 @@ static bool parseSecondString(std::string &second_string,std::string &first_stri
 
 static bool parseFirstString(std::string &first_string,std::string line,int pos_separator)
 {
-    // int word = 0;
-    // int i = 0;
-    // int last_occ = 0;
-    // int first_occ = 0;
     first_string = getLowerStr(line.substr(0,pos_separator));
     if (!isTCharString(first_string))
         return false;
-    // word = countWords(first_string);
-    // if(word != 1)
-    //     return false;
-    // while(isspace(first_string[i]))
-    //     i++;
-    // first_occ = i;
-    // while(first_string[i])
-    // {
-    //     if(!isspace(first_string[i]))
-    //         last_occ++;
-    //     i++;
-    // }
-    // first_string = getLowerStr(line.substr(first_occ,last_occ));
-    
     return(true);
 }
 
@@ -259,9 +235,6 @@ bool Request::parseHeaderFields_()
     }
     else if (is_non_whitespace_string(second_string))
         header_fields_[first_string] = second_string;
-    // else
-    //     header_fields_[first_string];
-    
 
     return(true);
 }
@@ -467,21 +440,16 @@ bool    Request::parseBodyChunkReadSize_(int& status)
     std::string token;
     getline(iss, token, ';'); // we don't check grammar after the ; since we ignore after it
     if (!std::isalnum(token[0])) {
-        // respond 400 Bad Request
         Logger::log(LOG_WARN) << "Non alpha numerical char in chunk-size line: '" << line << "'";
         status_code_ = 400;
         return status = ERROR_, false;
     }
-        // std::cout << token << std::endl;
-    // parse hex; reject on error
     if (!extractHex(token, chunk_size_)) {
-        // respond 400 Bad Request
         Logger::log(LOG_WARN) << "chunk-size line can't be parsed as hex value: '" << line << "'";
         status_code_ = 400;
         return status = ERROR_, false;
 
     }
-        // std::cout << "chunk size: " << chunk_size_ << std::endl;
     // decide next state
     decode_state_ = (chunk_size_ > 0 ? READ_DATA_ : READ_TRAILER_);
     return true;
@@ -509,10 +477,7 @@ bool    Request::parseBodyChunkData_(int& status)
     }
 
     // append and accumulate length
-        // std::cout << "data chunk: " << data_chunk << std::endl;
     message_body_.append(data_chunk.data(), chunk_size_);
-        // std::cout << "message body length: " << message_body_.length() << std::endl;
-        // std::cout << "message body: " << message_body_ << std::endl;
      
     // remove consumed bytes
     buffer_.erase(0, chunk_size_ + 2);
@@ -613,7 +578,6 @@ bool    Request::parseBodyChunkFinalRoutine_(int& status) {
     // set Content-Length and clean up TE/Trailer headers
     header_fields_[CONTENT_LENGTH_FIELDNAME] =  nbrToStr(message_body_.length());
     header_fields_.erase(TRANSFER_ENCODING_FIELDNAME);
-    // header_fields_[TRANSFER_ENCODING_FIELDNAME].clear();
     // We could check message body integrety by checking if header field listed in Trailer are present
     header_fields_.erase(TRAILER_FIELDNAME);
 
@@ -632,7 +596,6 @@ bool Request::parseTransferEncoding_(int& status) {
         // If it's not exactly "chunked", we don't support it
         if (token != CHUNKED_) {
             // unsupported transfer-coding
-            // respond(501, "Not Implemented");
             Logger::log(LOG_WARN) << "Unsuported transfer-encoding '" << token << "'";
             status_code_ = 400;
             return status = ERROR_, false;
@@ -641,7 +604,6 @@ bool Request::parseTransferEncoding_(int& status) {
         count++;
         // If they ever specify chunked more than once, that's a 400
         if (count > 1) {
-            // respond(400, "Bad Request");
             Logger::log(LOG_WARN) << "chunked transfer-encoding can only be applied once";
             status_code_ = 400;
             return status = ERROR_, false;
@@ -651,7 +613,6 @@ bool Request::parseTransferEncoding_(int& status) {
     // Must have exactly one "chunked"
     if (count == 0) {
         // TE header present but no chunked coding → 400
-        // respond(400, "Bad Request");
         Logger::log(LOG_WARN) << "No chunked transfer-encoding";
         status_code_ = 400;
         return status = ERROR_, false;
@@ -747,7 +708,6 @@ bool Request::parse(uint32_t event_mask)
         Logger::log(LOG_TRACE) << "Request::parse(): buffer: " << oss.str();
     }
 
-    // int j = 0;
     Logger::log(LOG_TRACE) << "buffer size = " << buffer_.size();
 
     while (parse_status_ < BODY_ && getLineCRLF_()) 
@@ -757,19 +717,15 @@ bool Request::parse(uint32_t event_mask)
             return(status_code_ = 400,false);
         switch (parse_status_)
         {
-            // std::cout<< "-----je suis la------"<<std::endl;
             case REQUEST_LINE_:
                 reset_();
                 if(!parseRequestLine_()) {
-                    // input update
                     return(false);
                 }
                 break;
             case HEADER_FIELDS_:
             {
-                // std::cout<<"----------------"<< line_<<std::endl;
                 if(!parseHeaderFields_()) {
-                    // input update
                     return(false);
                 }
             }
@@ -777,21 +733,11 @@ bool Request::parse(uint32_t event_mask)
                 break;
             
         }
-        // std::cout<< "line " << j++ << ":" << line_ <<std::endl; 
         line_.clear();
 
     }
 
     Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
-    // std::map<std::string,std::string>::iterator it;
-    // int a = 0;
-    // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
-    // {
-    //     std::cout << "num : "<<a<<" "<< it->first << ": " << it->second << std::endl;
-    //     a++;
-    // }
-
-    //    std::cout << std::endl;
         std::map<std::string,std::string>::iterator it;
         int a = 0;
         for (it = header_fields_.begin(); it != header_fields_.end(); ++it) 
@@ -809,12 +755,6 @@ bool Request::parse(uint32_t event_mask)
         }
     }
     
-    
-    // std::string line2;
-    // while (getline(iss_, line2))  {
-        //     std::cout << line2 << std::endl;
-        // }
-        
     Logger::log(LOG_TRACE) << "parse status: " << parse_status_;
 
     Logger::log(LOG_TRACE) <<"----------BUFFER-------------";
@@ -846,24 +786,9 @@ bool Request::parse(uint32_t event_mask)
 
 int Request::getLineCRLF_()
 {
-    // if (iss_.str().empty()) {
-        //     iss_.str(buffer_);
-        // }
-        
-        // std::string chunk;
-        // while (getline(iss_, chunk, '\n')) {
-            //     line_ += chunk;
-            //     char last = chunk[chunk.length() - 1];
-            //     if(last == '^' && !iss_.eof()) { // CRLF reached
-            //         line_.erase(line_.length()-1);
-            //         return 1;
-            //     }
-            //     if(!iss_.eof())
-            //         line_ += '\n';
-            // }
-            // iss_.clear();
+
             
-    size_t pos = buffer_.find(CRLF_); //changer ^ par /r
+    size_t pos = buffer_.find(CRLF_);
     if (pos == std::string::npos) {
         return 0;  // No complete line yet
     }

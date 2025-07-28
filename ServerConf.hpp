@@ -67,9 +67,7 @@ class ServerConf
         static const char* KEY_UPLOAD;
 
         
-        // Access to keyword dictionary
-        // static const std::map<std::string, bool>& getValidKeys();
-        
+        // Access to keyword dictionary        
         typedef std::vector<ServerConf> List;
         struct Location
         {
@@ -83,7 +81,6 @@ class ServerConf
             
             bool                hasDirective(const std::string& key) const;
             void                setDirective(const std::string& key, const std::string& value);
-            // const std::string&  getDirective(const std::string& key) const;
         };
         
         typedef std::map<std::string, Location> LocationMap;
@@ -107,8 +104,7 @@ class ServerConf
         bool                isWithinUploadLocations(const std::string& path) const;
         
         private:
-            ListenMap listen_; // TODO: attention overflow int
-            // TODO: peut-etre gerer la limite port TCP dans le parsing
+            ListenMap listen_;
             std::string autoindex_;
             bool    parse_status_;
             std::string server_name_;
@@ -135,9 +131,6 @@ class ServerConf
         void handleListen_(std::string line);
         bool  intType(const std::string &port);
         void clientBodySize(std::string line);
-        // std::string handleIndex_(std::string line);        
-        // std::string handleRoot(std::string line);        
-        // std::string handleMethods_(std::string line);
         void handleErrorPage_(std::string line);            void        parseLocationEntry_(const std::string& line);
             std::string startNewLocation_(std::stringstream& ss);
             bool        isValidLocationDirective_(const std::string& keyword);

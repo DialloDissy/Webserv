@@ -291,12 +291,10 @@ void Response::fillHeaderField_()
         return ;
     }
     Logger::log(LOG_TRACE) << "Response::fillHeaderield_(): filling header...";
-    // std::string 
-    // message_body_ = read_file(path_);
+
     std::ostringstream oss;
     oss << message_body_.size();
     header_fields_["Content-Length"] = oss.str();
-    // TODO - /!\ content-type might not exist (POST & DELETE)
     Logger::log(LOG_TRACE) << "target_path_: " << target_path_; 
     if(!is_cgi && !header_fields_.count("Content-Type"))
         header_fields_["Content-Type"] = getMimeType_(target_path_);
@@ -324,28 +322,7 @@ void Response::fillHeaderField_()
     else 
          header_fields_["Connection"] = "keep-alive";
 
-
-    // std::cout<<message_body_<<std::endl;
-
-    // std::map<std::string, std::string>::iterator it;    
-    // for (it = header_fields_.begin(); it != header_fields_.end(); ++it) {
-    //     Logger::log(LOG_DEBUG) << it->first << ": " << it->second;
-// }
-    
 }
-
-// std::string  Response::getReasonPhrase(int response_status_)
-// {
-    
-    
-//     const size_t HTTP_STATUS_COUNT = sizeof(Client::HTTP_STATUS_CODES_) / sizeof(Client::HTTP_STATUS_CODES_[0]);
-//     for (size_t i = 0; i < HTTP_STATUS_COUNT; ++i)
-//     {
-//         if (Client::HTTP_STATUS_CODES_[i].code == response_status_)
-//             return std::string(Client::HTTP_STATUS_CODES_[i].reason);
-//     }
-//     return "Unknown Status";
-// }
 
 std::string Response::generateStatusLine(int code)
 {
@@ -415,7 +392,6 @@ void Response::responseGeneration_()
     }
     response_ += CRLF_;
     response_ += message_body_;
-    // std::cout<<response_<<std::endl;
     
 
 }
@@ -676,9 +652,6 @@ bool Response::hasCgiExtension_(std::string &extra_path,std::string &script_path
     size_t  pos;
     size_t end;
     
-    // path_ = /uploads/php/index.py/app/index.php
-    
-    // path = root + /uploads + /php + /index.php
     pos = path_.rfind('.');
     while(pos++ != std::string::npos)
     {
@@ -739,10 +712,8 @@ void    Response::redirection() {
    
 }
 
-// NOTE - Be cautious of .. in the request_tart + don't forget to normalize the URL
 void    Response::applyMethod_()
 {
-    // std::string index_loc = normalizeURL("////a///b////c/..");
     Logger::log(LOG_TRACE) << "applyMethod(): status code : " << status_code_;
     if (isErrorStatus(status_code_)) {
         return ;
@@ -751,9 +722,7 @@ void    Response::applyMethod_()
         return ;
     }
     Logger::log(LOG_TRACE) << "applyMethod(): applying method...";
-    //  - Check for `allowed_methods` field
-    //      - if the method doesn’t match one of the allowed method → setup (prepare Allow field, etc.) response `405` Not Allowed
-    //      - if `allowed_methods` doesn’t exist, assume POST & DELETE is not allowed → setup `405`
+
     if (location_->hasDirective(ServerConf::KEY_ALLOWED_METHODS)) {
         std::string allowed_methods = location_->allowed_methods;
         Logger::log(LOG_TRACE) << "allowed methods: " << allowed_methods;
@@ -769,20 +738,13 @@ void    Response::applyMethod_()
         return ;
     }
 
-    // - Check for `return` field
-    // TODO - make a call to a redirection algo (maybe method dependant)
-    //     - if it exist → perform the redirection
     if (!location_->redir.empty()) {
         redirection();
         return ;
     }
-    // - Check for `root` field
-    //     - if no root field → we get the default `root` (defined at the root of the server block)
-    //     - else we can use root dir
+
     std::string root = (location_->hasDirective(ServerConf::KEY_ROOT)) ? location_->root : confs_[server_index_].getRoot();
     
-    // - Build the *target_path* rom `request-target` & `root`
-    // path_abs_empty_ = "/main.cpp";
     target_path_ = concatenateURL(root, path_);
     if (target_path_[target_path_.size() - 1] == '/') {
         request_resource_type_intent_ = DIR_TYPE_;
@@ -806,18 +768,12 @@ void    Response::applyMethod_()
             header_fields_.erase("Location");
             rerouting_ = true;
         }
-        // processCGIResponse_(cgi);
         Logger::log(LOG_TRACE) << "script path: " << script_path;
         Logger::log(LOG_TRACE) << "extra path: " << extra_path;
 
 
         return ;
 }
-
-    // - run the appropriate method
-    //     - if `method`  == GET → apply **get handler**
-    //     - if `method`  == POST → apply **post handler**
-    //     - if `method`  == DELETE → apply **delete handler**
     if (method_ == GET_) {
         Logger::log(LOG_TRACE) << "GET method applied";
         handleGet();
@@ -849,17 +805,6 @@ std::string getCreationDate(const std::string& filename) {
     }
     return std::string(buf);
 }
-
-// Response::ResourceType Response::getResourceType_(const std::string &path) const
-// {
-//     struct stat path_stat;
-//     stat(path.c_str(), &path_stat);
-//     if (S_ISREG(path_stat.st_mode))
-//         return REGULAR_FILE_TYPE_;
-//     else if (S_ISDIR(path_stat.st_mode))
-//         return DIR_TYPE_;
-//     return OTHER_TYPE_;
-// }
 
 void    Response::resourceRetrieval_() {
     Logger::log(LOG_TRACE) << "Ressource retrieval...";
@@ -992,10 +937,6 @@ void    Response::getDirectoryListing_() {
 
 void    Response::handleGet() {
     Logger::log(LOG_TRACE) << "handle GET() called ";
-    if (0) { // cgi check
-        // cgi execution
-        return ;
-    }
     if (request_resource_type_intent_ == REGULAR_FILE_TYPE_) {
         resourceRetrieval_();
         return ;
@@ -1234,19 +1175,6 @@ bool Response::parseHeaderFieldsMultipartFormData(const std::string& line, Heade
 }
  
 void    Response::multipartFormDataRoutine_(const std::string& message_body, HeaderValueMap& content_type) {
-//     - parse `boundary` form `Content-type`
-// - for each file, from the `message_body`
-//     - retrieve the filename from `Content-Disposition`
-//     - strip bad char like "/": "/" -> "_"
-//     - retrieve its content up to the `boundary`  into a file_content string
-//     - apply the **post file algorithm** by transmitting file_content string and filename
-// - set up response `201` if everything was fine, or other fitting status :
-//     - `200`
-    
-//     *if anything serious happens*
-    
-//     - `4XX`  if the request is malformed (e.g., missing boundary, bad headers).
-//     - `5XX Internal Server Error` if writing fails on server side.
     if (!content_type.count("boundary")) {
         status_code_ = 400;
         Logger::log(LOG_WARN) << "No boundary for multipart/form-data type";
@@ -1384,18 +1312,7 @@ void    Response::multipartFormDataRoutine_(const std::string& message_body, Hea
 }
 
 void    Response::handlePost() {
-// - Check *target_path*
-//     - if it is a file & CGI is applicable → apply **cgi execution algorithm**
-//     - if it is a just a regular file → ~~setup `4XX` response~~ **Find a way to gracefully handle request like that**
-    
-//     *target_path is now necessarily a directory*
-    
-// - Check for `upload` directive
-//     - if it doesn’t exist → setup  `403` or `4XX` response
-// - Check `Content-type`
-//     - if it is `multipart/form-data` → apply **multipart form-data post algorithm**
-//     - if it is `text/plain` → generate a generic file name with the date as id and apply **post file algorithm** with message_body & filename as arguments
-//     - if it is `application/x-www-form-urlencoded` → setup `202` Accepted response
+
     Logger::log(LOG_TRACE) << "handle POST() called ";
 
     if (!location_->hasDirective(ServerConf::KEY_UPLOAD)) {
@@ -1442,20 +1359,6 @@ bool    Response::deleteFile_(const std::string& filepath) {
 }
 
 void    Response::handleDelete() {
-// - Check *target_path*
-//     - if it is a directory →  set up `403` response (or `501`)
-
-// *target_path is now necessarily a directory*
-
-// - if target_path is not within `upload_locations` → set up `403` response
-// - apply **deletion routine**
-
-// **deletion routine:**
-
-// - check `request_target`
-//     - if non-writable → set up response `403`
-// - rm the file
-// - setup response `204`  if everything was fine, else setup response `5XX`
     if (request_resource_type_intent_ == DIR_TYPE_) {
         status_code_ = 403;
         Logger::log(LOG_WARN) << "DELETE: Attempt to delete a directory is forbidden";

@@ -166,28 +166,6 @@ std::vector<unsigned int> ServerConf::getPortByIPAdress(const std::string& ip_ad
     return ports;
 }
 
-// const std::map<std::string, bool>& ServerConf::getValidKeys() {
-//     static std::map<std::string, bool> keys;
-//     if (keys.empty()) {
-//         keys[KEY_INDEX]                = true;
-//         keys[KEY_LISTEN]               = true;
-//         keys[KEY_SERVER_NAME]          = true;
-//         keys[KEY_CLIENT_MAX_BODY_SIZE] = true;
-//         keys[KEY_ALLOWED_METHODS]      = true;
-//         keys[KEY_ROOT]                 = true;
-//         keys[KEY_ERROR_PAGE]           = true;
-//         keys[KEY_AUTOINDEX]            = true;
-//         keys[KEY_RETURN]               = true;
-//         keys[KEY_LOCATION]             = true;
-//         keys[KEY_CGI]                  = true;
-//     }
-//     return keys;
-// }
-
-// bool ServerConf::isValidKeyword_(const std::string& keyword) {
-//     return getValidKeys().count(keyword) > 0;
-// }
-
 static bool isValidPath(const std::string& path) {
     std::istringstream iss(path);
 
@@ -330,137 +308,16 @@ void ServerConf::handleErrorPage_(std::string line)
         parse_status_= false;
 }
 
-
-// std::string ServerConf::handleMethods_(std::string line)
-// {
-//     std::istringstream iss(line);
-//     std::string chunk;
-//     std::string sub_chunk;
-//     int i = 0;
-//     int countword = 0;
-//     while(getline(iss,chunk,':'))
-//     {
-//         i++;
-//         if( i > 2)
-//         {
-//             parse_status_ = false;
-//             break;
-//         }
-//         if(i == 2)
-//         {
-//             std::istringstream iss_chunk(chunk);
-//             while(iss_chunk>>sub_chunk)
-//             {
-//                 countword ++;
-//                 if(sub_chunk != "GET" && sub_chunk != "POST" && sub_chunk != "DELETE")
-//                 {
-//                     parse_status_ = false;
-//                     return(NULL);
-//                 }    
-//                 if(countword > 3)
-//                 {
-//                     parse_status_ = false;
-//                     return(NULL);    
-//                 }
-//             }
-//             return(chunk);
-//         }
-//     }
-//     if(i <=1)
-//         parse_status_= false;
-//     return(NULL);
-// }
-
-
-// std::string ServerConf::handleRoot(std::string line)
-// {
-//     std::istringstream iss(line);
-//     std::string chunk;
-//     int i = 0;
-//     int countword = 0;
-//     while(getline(iss,chunk,':'))
-//     {
-//         i++;
-//         if( i > 2)
-//         {
-//             parse_status_ = false;
-//             break;
-//         }
-//         if(i == 2)
-//         {
-//             std::istringstream iss_chunk(chunk);
-//             while(iss_chunk>>chunk)
-//             countword ++;
-//             if(countword == 1)
-//             {
-//                 return(chunk);
-//             }
-//             else if(countword > 1)
-//             {
-//                 parse_status_ = false;
-//                 return(NULL);    
-//             }
-//         }
-//     }
-//     if(i <=1)
-//         parse_status_= false;
-//     return(NULL);
-
-// }
-
-
-
 static bool has_exact_key(const std::string& line, const std::string& key)
 {
     std::string::size_type pos = line.find(key);
     if (pos == std::string::npos)
         return false;
-
-    // check que ce n'est pas une sous-partie d'un mot
     if (pos != 0 && !std::isspace(line[pos - 1]))
         return false;
 
     return true;
 }
-
-
-// std::string ServerConf::handleIndex_(std::string line)
-// {
-//     std::istringstream iss(line);
-//     std::string chunk;
-//     int i = 0;
-//     int countword = 0;
-//     while(getline(iss,chunk,':'))
-//     {
-//         i++;
-//         if( i > 2)
-//         {
-//             parse_status_ = false;
-//             break;
-//         }
-//         if(i == 2)
-//         {
-//             std::istringstream iss_chunk(chunk);
-//             while(iss_chunk>>chunk)
-//             countword ++;
-//             if(countword == 1)
-//             {
-//                 return(chunk);
-//             }
-//             else if(countword > 1)
-//             {
-//                 parse_status_ = false;
-//                 return(NULL);    
-//             }
-//         }
-//     }
-//     if(i <=1)
-//         parse_status_= false;
-//     return(NULL);
-
-// }
-
-
 
 void ServerConf::handleServerName_(std::string line)
 {
@@ -500,22 +357,6 @@ void ServerConf::handleServerName_(std::string line)
 }
 
 
-// bool static checkIntPort(const long value)
-// {
-//     if(value <= LONG_LONG_MAX && value >= LONG_LONG_MIN)
-//     {
-//         if(value < 0 || value > 65535)
-//          return false;
-//         else 
-//             return true;
-//     }
-//     else
-//     {
-//         return false;   
-//     }
-// }
-
-
 static bool check_format_ip(std::string const id_host)
 {
     int countP = 0;
@@ -551,9 +392,6 @@ static bool check_format_ip(std::string const id_host)
 }
 
 
-
-
-
 void ServerConf::handleListen_(std::string line)
 {
     std::string  ip_host;
@@ -579,7 +417,7 @@ void ServerConf::handleListen_(std::string line)
     }
     while(line[i] != ':')
     {
-        if(!line[i]) // si on est en fin de charactere on quite .
+        if(!line[i]) 
         {
             parse_status_ = false;
             return;
@@ -595,7 +433,7 @@ void ServerConf::handleListen_(std::string line)
     }
     i++; // on skip le ":"
     j = 0;
-    if(line[i] == ':' || line[i] == '\n' || line[i] == '\0') // check si on est en fin de charactere
+    if(line[i] == ':' || line[i] == '\n' || line[i] == '\0') 
     { // verifier qu'il ya pas de double :
         parse_status_ = false;
         return; 
@@ -613,7 +451,6 @@ void ServerConf::handleListen_(std::string line)
     {
         listen_.insert(std::make_pair(ip_host, value));
         Logger::log(LOG_DEBUG) << "ip: " << ip_host << ", " << "port: " << value;
-        // listen_[ip_host] = value;
     }    
     else
     {
@@ -626,12 +463,8 @@ void ServerConf::handleListen_(std::string line)
     {
         Logger::log(LOG_TRACE) << it->first << ": " << it->second;
     }
-
     
 }
-
-
-
 
 static bool checkIntSize(const long value)
 {
@@ -653,7 +486,6 @@ static bool checkIntSize(const long value)
 
 void ServerConf::clientBodySize(std::string line)
 {
-    // std::cout<<line<<std::endl;
     std::istringstream iss(line);
     std::string chunk;
     int i = 0;
@@ -673,7 +505,6 @@ void ServerConf::clientBodySize(std::string line)
         if(i == 2)
         {
             std::string rest;
-            // std::cout<<chunk<<std::endl;
             std::istringstream iss_chunk(chunk);
             while(iss_chunk>>chunk)
                 countword ++;
@@ -700,13 +531,10 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
 {
 
     std::string     line;
-    // std::cout<<line<<std::endl;
 
     while(getline(ifs,line))
     {
         if (parse_state_ == PARSE_LOCATION_ONGOING_ || line.find("location:") != std::string::npos) {
-            // std::cout<< line <<std::endl;
-            // std::cout << "location parsing ongoing" ;
             parseLocationEntry_(line);
         }
         else if(line.find("server_name") != std::string::npos)
@@ -717,8 +545,6 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
         else if (line.find("listen:") != std::string::npos)
          {
             handleListen_(line);
-            // std::cout<< line <<std::endl;
-
          }
 
         
@@ -744,14 +570,11 @@ bool ServerConf::parseConf_(std::ifstream& ifs)
             {
                 root_= handleRoot_(line);
                 Logger::log(LOG_TRACE)<<root_;
-            // else if (line.find("listen"))
-            //     yyuuuu(line);
             }
         }
 
         else if (line.find("allowed_methods:") != std::string::npos)
         {
-            //peut on modifier l autorisation des methodes dans location??
             allowed_methods_ =  handleMethods_(line);
             Logger::log(LOG_TRACE)<< allowed_methods_;
 
@@ -810,7 +633,6 @@ std::string ServerConf::startNewLocation_(std::stringstream& ss)
         return route;
     }
     ss >> word;
-    // NOTE: For now, I don't accept { to be stick to a location like so: /blog/{
     if (word.find("{") != std::string::npos) {
         parse_state_ = PARSE_ERROR_;
         return route;
@@ -858,14 +680,12 @@ std::string ServerConf::addLocationDirective_ (const std::string& key, const std
         { KEY_CGI, &ServerConf::handleCGI_},
         { 0, 0 } // sentinel
     };
-    // std::cout << "Choose location handler" ;
 
     for (int i = 0; handlers[i].key; ++i) {
         if (key == handlers[i].key) {
             return (this->*handlers[i].func)(line);
         }
     }
-    // std::cout << "handler notf found" ;
     return "";
 }
 
@@ -994,7 +814,6 @@ std::string ServerConf::handleAutoindex_(const std::string& value)
     std::string word;
 
 
-    // std::cout << "Start autoindex" ;
     getline(ss, word, ':');
     ss >> word >> std::ws;
     if (word.empty())
@@ -1016,7 +835,6 @@ std::string ServerConf::handleAutoindex_(const std::string& value)
         Logger::log(LOG_ERROR) << "location: autoindex: invalid value '" << word << "'" ;
         return "";
     }
-    // std::cout << "Autoindex ok" ;
     return word;
 }
 
@@ -1144,16 +962,6 @@ std::string ServerConf::handleUpload_(const std::string& value)
     return word;
 
 }
-
-// TODO: make display of error message more accurate & cleaner
-// TODO: make the code cleaner
-// TODO: integrate allowed method
-// TODO: integrate parsing of index
-// TODO: integrate parsing of root
-// TODO: refuse extra entries for (index, root, allowed_methods)
-// TODO: check if error handling on function like getline, etc. is handled correctly
-// ENHANCEMENT: make {} position less rigid
-// TODO: error nginx : nginx: [emerg] invalid number of arguments in "autoindex" directive in /etc/nginx/nginx.conf:24
 void    ServerConf::parseLocationEntry_(const std::string& line)
 {
 
@@ -1161,8 +969,6 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
     std::string         word;
     static std::string  route;
 
-    // std::cout << "line: " << line ;
-    // Skip leading spaces
     ss >> std::ws;
     if (ss.eof()) // if the line was empty
         return ;
@@ -1211,10 +1017,6 @@ void    ServerConf::parseLocationEntry_(const std::string& line)
             return ;
         }
     }
-    // std::cout << "about to add a loc directive" ;
-    // Add directive
-    // getline(ss, value);
-    // std::cout << "value: " << value ;
     location_[route].setDirective(key, value);
 }
 
@@ -1281,21 +1083,3 @@ bool    ServerConf::Location::hasDirective(const std::string& key) const
     }
     return false;
 }
-
-// const std::string& ServerConf::Location::getDirective(const std::string& key) const {
-
-//     if (key == "root") {
-//         return root;
-//     } else if (key == "index") {
-//         return index;
-//     } else if (key == "autoindex") {
-//         return autoindex;
-//     } else if (key == "allowed_methods") {
-//         return allowed_methods;
-//     } else if (key == "return") {
-//         return redir;
-//     } else if (key == "upload") {
-//         return upload;
-//     }
-//     return "";
-// }

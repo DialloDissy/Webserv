@@ -245,7 +245,6 @@ void HandlerCgi::parseStdoutCgi_()
     
     while(std::getline(iss,line))
     {
-        // std::cerr << "getline: '" << line << "'" << std::endl;
         size_t last = line.size()- 1;
         if(line[last] == '\r')
             line.erase(last,1);
@@ -316,10 +315,6 @@ void HandlerCgi::checkTypeResponse(bool &status)
     if(local_redir_response_)
     {
          Logger::log(LOG_TRACE) <<"je suis la--- local redir ";
-        // if(document_response_)
-        //     status_code_ = 500;
-        // if(status)
-        //     status_code_ = 500;
         if(!response_.getMessageBody().empty())
             status_code_ = 500;
         
