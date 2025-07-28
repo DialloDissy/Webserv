@@ -234,10 +234,14 @@ bool HandlerCgi::parseHeaderCgi(std::string &line)
 }
 void HandlerCgi::parseStdoutCgi_()
 {
+    if (isErrorStatus(status_code_)) {
+        return ;
+    }
     std::istringstream iss(stdout_cgi_);
     std::string line;
     bool blank_line = false;
     bool status = false;
+
     
     while(std::getline(iss,line))
     {
@@ -380,7 +384,7 @@ void    HandlerCgi::childProcess_()
     Logger::log(LOG_ERROR) << "Error execle";
 }
 
-void    HandlerCgi::checkCgiExecution_()
+bool    HandlerCgi::isCgiHealthy()
 {
     int status;
     pid_t pid_ret = waitpid(pid_, &status, WNOHANG);
@@ -388,7 +392,7 @@ void    HandlerCgi::checkCgiExecution_()
         status_code_ = 500;
         Logger::log(LOG_ERROR) << "waitpid error";
         cgiExecutionCleanup_();
-        return ;
+        return false;
     }
     if (pid_ret == pid_) {
         int exit_status  = getExitStatus(status);
@@ -396,10 +400,11 @@ void    HandlerCgi::checkCgiExecution_()
             status_code_ = 500;
             Logger::log(LOG_ERROR) << "script cgi did not returned with 0 code";
             cgiExecutionCleanup_();
-            return ;
+            return false;
         }
         cgi_exited_ = true;
     }
+    return true;
 }
 
 void    HandlerCgi::writeToCgiInput_(size_t& start, std::string& buffer)
@@ -483,7 +488,9 @@ void    HandlerCgi::parentProcess_()
         
         // Vérifier si le processus a terminé...     
         if (!cgi_exited_) {
-            checkCgiExecution_();
+            if (!isCgiHealthy()) {
+                return ;
+            }
         }
         
         // Traiter lecture/écriture seulement si select() a indiqué qu'ils sont prêts

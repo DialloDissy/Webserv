@@ -114,12 +114,6 @@ bool    Response::addHeaderField(std::string field_name, const std::string& valu
 }
 
 
-static bool    isErrorStatus(unsigned int code)
-{
-    return (code >= 400 && code <= 599);
-}
-
-
 std::string read_file(const std::string& nom) {
     std::ifstream file(nom.c_str(), std::ios::binary);
     if (!file) return "";

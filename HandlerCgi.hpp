@@ -89,7 +89,7 @@ class HandlerCgi
         void parentProcess_();
         void writeToCgiInput_(size_t& start, std::string& buffer);
         void readCgiOutput_();
-        void checkCgiExecution_();
+        bool isCgiHealthy();
         void cgiExecutionCleanup_();
         bool cgiExecutionSetup_();
 };

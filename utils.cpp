@@ -542,3 +542,7 @@ bool epollAddEvent(int epoll_fd, int socket_fd, uint32_t event_mask) {
 bool epollModifyEvent(int epoll_fd, int socket_fd, uint32_t event_mask) {
     return epollOperation(epoll_fd, socket_fd, event_mask, EPOLL_CTL_MOD);
 }
+
+bool    isErrorStatus(HttpStatusCode code) {
+    return (code >= 400 && code <= 599);
+}
