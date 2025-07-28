@@ -961,8 +961,9 @@ void    Response::getDirectoryListing_() {
             if (filename[0] == '.') {
                 continue;
             }
-            ssize_t    file_size = getFileSizeInBytes(filename);
-            std::string creation_date = getCreationDate(filename);
+            std::string filepath = concatenateURL(target_path_, filename);
+            ssize_t    file_size = getFileSizeInBytes(filepath);
+            std::string creation_date = getCreationDate(filepath);
 
             oss << "<a href=\"" << filename << "\">" << filename << "</a>";
             int padding = FILENAME_COLUMN_SIZE - filename.length();
